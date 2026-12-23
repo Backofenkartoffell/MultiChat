@@ -85,9 +85,13 @@ h2 { font-size: 13px; margin: 0 0 8px; color: var(--dim); font-weight: 600; }
 .toast { background: var(--raised); border: 1px solid var(--line); border-left: 4px solid var(--kick); border-radius: 5px; padding: 9px 12px; }
 .toast.bad { border-left-color: var(--danger); }
 
-dialog { width: min(620px, 94vw); max-height: 92vh; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 20px 22px; }
+dialog { width: min(620px, 94vw); max-height: 92vh; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 0 22px; }
 dialog::backdrop { background: #000a; }
-dialog h1 { font-size: 20px; margin: 0 0 14px; }
+/* Kopf mit X und Fuss mit Speichern bleiben beim Scrollen stehen */
+.dialog-head { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; background: var(--panel); margin: 0 -22px 14px; padding: 12px 12px 12px 22px; border-bottom: 1px solid var(--line); }
+#setup-close { width: 36px; height: 36px; padding: 0; font-size: 16px; line-height: 1; }
+#setup-close:hover { background: var(--danger); border-color: var(--danger); color: #14161a; }
+dialog h1 { font-size: 20px; margin: 0; }
 dialog h2 { font-size: 15px; color: var(--text); margin: 18px 0 8px; }
 dialog label { display: block; color: var(--dim); font-size: 13px; margin-bottom: 10px; }
 dialog label input:not([type=checkbox]) { display: block; width: 100%; margin-top: 3px; color: var(--text); font-size: 14px; }
@@ -102,7 +106,7 @@ code { background: var(--bg); padding: 1px 5px; border-radius: 3px; user-select:
 a { color: #8ec5ff; }
 .hint { color: var(--dim); margin: 0 0 10px; }
 .login { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.actions { display: flex; justify-content: flex-end; gap: 8px; }
+.actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 8px; background: var(--panel); margin: 0 -22px; padding: 12px 22px; border-top: 1px solid var(--line); }
 
 @media (max-width: 760px) {
   body { height: auto; min-height: 100dvh; }

@@ -62,7 +62,7 @@
 
 <dialog id="setup">
   <form id="setup-form" method="dialog" autocomplete="off">
-    <h1>Einstellungen</h1>
+    <div class="dialog-head"><h1>Einstellungen</h1><button type="button" id="setup-close" aria-label="Einstellungen schließen" title="Schließen">✕</button></div>
     <p id="stream-note" hidden>Streaming-Modus ist an: Konten und Zugangsdaten sind ausgeblendet und gesperrt. Zum Ändern oder Anmelden den Modus oben im Fenster ausschalten.</p>
     <h2>Kanäle deines Kumpels</h2>
     <div class="grid">
@@ -107,7 +107,7 @@
     </fieldset>
 
     <p class="hint version"><span id="version"></span> <button type="button" id="check-update">Nach Updates suchen</button></p>
-    <div class="actions"><button type="button" id="setup-close">Schließen</button><button class="primary" id="setup-save">Speichern</button></div>
+    <div class="actions"><button class="primary" id="setup-save">Speichern</button></div>
   </form>
 </dialog>
 <script src="/app.js"></script>
