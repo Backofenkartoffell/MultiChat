@@ -1,0 +1,51 @@
+# MultiChat
+
+Zeigt den Twitch- und Kick-Chat eines Streamers in einem Fenster und lässt dich beide moderieren.
+
+## Installieren
+
+1. [MultiChat-Setup.exe herunterladen](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) und starten.
+2. MultiChat landet im Startmenü und auf dem Desktop und öffnet sich im Browser. Das schwarze Fenster muss offen bleiben. Wenn du es schließt, ist MultiChat beendet.
+
+Die EXE ist nicht signiert. Zeigt Windows „Der Computer wurde durch Windows geschützt“, geht es über „Weitere Informationen“ und „Trotzdem ausführen“ weiter.
+
+**Updates:** Gibt es eine neue Version, erscheint oben der Knopf „Update auf …“. Ein Klick lädt sie, prüft die Prüfsumme und startet MultiChat neu. Einstellungen und Anmeldung bleiben erhalten.
+
+**Entfernen:** Windows-Einstellungen, Apps, MultiChat, Deinstallieren.
+
+## Einrichten
+
+1. In den Einstellungen den Twitch- und Kick-Kanal deines Kumpels eintragen. Zum Mitlesen reicht das.
+2. Dein Kumpel muss dich auf beiden Plattformen zum Mod machen: `/mod deinname` im jeweiligen Chat.
+3. **Twitch:** Auf https://dev.twitch.tv/console/apps/create eine App anlegen (Redirect-URL `http://localhost`, Kategorie Chat Bot, Client-Typ Öffentlich). Client-ID eintragen und auf „Bei Twitch anmelden“ klicken.
+4. **Kick:** Auf https://kick.com/settings/developer eine App anlegen (Redirect-URL `http://localhost:8765/kick/callback`). Rechte: Nutzer lesen, Kanal lesen, Chat schreiben, Bannen, Nachrichten moderieren. Client-ID und Secret eintragen und auf „Bei Kick anmelden“ klicken.
+
+Beide Seiten verlangen Zwei-Faktor-Anmeldung in deinem Konto.
+
+## Bedienen
+
+- **Maus über eine Nachricht:** Antworten, Löschen, 10 Minuten Timeout, Bannen (zweiter Klick bestätigt).
+- **Klick auf einen Namen:** letzte Nachrichten, andere Timeouts, Grund, Verwarnen (nur Twitch), Entsperren.
+- **Mod-Protokoll rechts:** Aktionen aller Mods. „Aufheben“ nimmt einen Bann oder Timeout zurück.
+- **Streaming-Modus:** Der Knopf oben blendet Kontonamen, Client-IDs, Secret, hervorgehobene Wörter und den Text gelöschter Nachrichten aus. Anmelden ist dann gesperrt, weil die Anmeldeseiten Kontodaten zeigen. Kanalnamen, Chat und Mod-Aktionen bleiben sichtbar.
+- **Der Chat hält an,** solange die Maus darüber ist, damit du die richtige Nachricht triffst. Abschaltbar in den Einstellungen.
+
+## Gut zu wissen
+
+- Slow-Mode, Nur-Follower und so weiter lassen sich nur für Twitch umschalten. Kick bietet das für Programme nicht an.
+- Den Kick-Chat liest MultiChat über denselben inoffiziellen Zugang wie die Kick-Webseite. Ändert Kick daran etwas, kann das Mitlesen ausfallen.
+- MultiChat läuft nur auf deinem PC. Kanäle, Einstellungen und Anmeldungen liegen komplett verschlüsselt in `daten.json` im Programmordner, gebunden an dein Windows-Konto. Gib diese Datei trotzdem nicht weiter.
+- Die App spricht nur mit Twitch, Kick (samt dessen Chat-Dienst Pusher) und für Updates mit GitHub.
+
+## Selbst bauen
+
+Braucht Python 3 auf Windows. `start.bat` startet direkt aus dem Quellcode, `bauen.ps1` baut die Setup-Datei:
+
+```powershell
+python -m pip install pyinstaller
+powershell -ExecutionPolicy Bypass -File bauen.ps1
+```
+
+Für ein Update: `VERSION` in `installer.py` erhöhen, bauen und `dist\MultiChat-Setup.exe` als Release mit passendem Tag (z. B. `v1.0.1`) hochladen.
+
+MultiChat ist ein privates Projekt und gehört nicht zu Twitch oder Kick.

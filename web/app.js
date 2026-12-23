@@ -1,0 +1,598 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+const LABEL = { twitch: "Twitch", kick: "Kick" };
+const MAX = 600, HARD_MAX = 3000;
+
+// Alles aus dem Chat landet nur als Text im DOM, nie als HTML.
+function el(tag, props = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") n.className = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else n[k] = v;
+  }
+  n.append(...kids.filter((k) => k !== null && k !== undefined));
+  return n;
+}
+const LOGO = {
+  twitch: "M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z",
+  kick: "M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z",
+};
+function logo(p) {
+  const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), t = document.createElementNS(ns, "title"), d = document.createElementNS(ns, "path");
+  s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "logo " + p); s.setAttribute("role", "img");
+  t.textContent = LABEL[p]; d.setAttribute("d", LOGO[p]);
+  s.append(t, d);
+  return s;
+}
+const clock = (t) => new Date(t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+
+function toast(text, bad) {
+  const t = el("div", { class: "toast" + (bad ? " bad" : "") }, text);
+  $("toasts").append(t);
+  setTimeout(() => t.remove(), bad ? 8000 : 3000);
+}
+
+async function api(path, body) {
+  let r, d;
+  try {
+    r = await fetch(path, body === undefined ? {} : {
+      method: "POST", headers: { "X-MultiChat": "1", "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    d = await r.json();
+  } catch { throw new Error("MultiChat-Server nicht erreichbar. Läuft das schwarze Fenster noch?"); }
+  if (!r.ok) throw new Error(d.error || "Fehler " + r.status);
+  return d;
+}
+
+const prefs = { words: "", hover: true, stream: false }; // liegt verschluesselt beim Server, nichts im Browser
+let state = { channels: {}, users: {}, setup: {} };
+const room = { twitch: { id: null, live: false, text: "" }, kick: { id: null, live: false, text: "" } };
+const messages = []; // {platform,id,userId,name,text,time,node,gone}
+const byId = new Map();
+let twitchModes = {}, card = null, reply = null, twitchMod = null;
+
+/* ---------- Chat-Verlauf ---------- */
+const log = $("log");
+let paused = false, hovering = false, unseen = 0;
+const atBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+const frozen = () => paused || (hovering && prefs.hover);
+
+function showResume() {
+  $("resume").hidden = !frozen() || !unseen;
+  $("resume").textContent = unseen === 1 ? "1 neue Nachricht" : unseen + " neue Nachrichten";
+}
+function follow() {
+  if (frozen()) return;
+  while (messages.length > MAX) drop();
+  log.scrollTop = log.scrollHeight;
+  unseen = 0;
+  showResume();
+}
+function drop() {
+  const m = messages.shift();
+  m.node.remove();
+  byId.delete(m.platform + m.id);
+}
+log.addEventListener("wheel", (e) => { if (e.deltaY < 0) paused = true; });
+log.addEventListener("scroll", () => {
+  if (atBottom()) { paused = false; unseen = 0; } else if (!hovering) paused = true;
+  showResume();
+});
+log.addEventListener("mouseenter", () => { hovering = true; });
+log.addEventListener("mouseleave", () => { hovering = false; follow(); });
+$("resume").onclick = () => { paused = false; hovering = false; follow(); };
+new ResizeObserver(follow).observe(log);
+
+const matches = (m) => {
+  const q = $("search").value.trim().toLowerCase(), f = $("filter").value;
+  return (!f || m.platform === f) && (!q || (m.name + " " + m.text).toLowerCase().includes(q));
+};
+function refilter() { for (const m of messages) m.node.hidden = !matches(m); paused = false; follow(); }
+$("search").oninput = $("filter").onchange = refilter;
+
+function isHit(text) {
+  const t = text.toLowerCase();
+  return prefs.words.toLowerCase().split(",").some((w) => w.trim() && t.includes(w.trim()));
+}
+
+function push(m) {
+  if (m.id && byId.has(m.platform + m.id)) return;
+  m.name = m.name || "";
+  const node = m.node = el("div", { class: "msg " + m.platform + (m.system ? " system" : "") });
+  if (m.quote) node.append(el("span", { class: "quote" }, "Antwort an " + m.quote));
+  node.append(el("time", {}, clock(m.time)));
+  node.append(logo(m.platform));
+  if (m.system) node.append(m.text);
+  else {
+    for (const b of m.badges) node.append(el("span", { class: "badge" + (b === "Mod" || b === "Streamer" ? " mod" : "") }, b));
+    const name = el("button", { class: "name", title: "Profil öffnen", onclick: () => openCard(m) }, m.name);
+    name.style.color = readable(m.color, m.name);
+    node.append(name, el("span", { class: "body" }, ...m.parts));
+    if (isHit(m.text)) node.classList.add("hit");
+    node.append(el("div", { class: "tools" },
+      el("button", { onclick: () => setReply(m), title: "Antworten" }, "Antworten"),
+      el("button", { onclick: () => act("delete", m), title: "Diese Nachricht löschen" }, "Löschen"),
+      el("button", { onclick: () => act("timeout", m, { minutes: 10 }), title: "10 Minuten Timeout" }, "10 min"),
+      banButton(() => act("ban", m))));
+  }
+  node.hidden = !matches(m);
+  messages.push(m);
+  if (m.id) byId.set(m.platform + m.id, m);
+  log.append(node);
+  if (messages.length > HARD_MAX) drop();
+  if (!node.hidden) unseen++;
+  if (card && !m.system && card.platform === m.platform && card.userId === m.userId) renderHistory();
+  follow(); showResume();
+}
+const system = (platform, text) => push({ platform, system: true, text, time: Date.now() });
+
+// Bannen braucht einen zweiten Klick, damit im schnellen Chat nichts schiefgeht.
+function banButton(run) {
+  const b = el("button", { class: "danger" }, "Bannen");
+  let t;
+  b.onclick = () => {
+    if (b.classList.contains("armed")) { clearTimeout(t); reset(); run(); return; }
+    b.classList.add("armed"); b.textContent = "Sicher?";
+    t = setTimeout(reset, 3000);
+  };
+  const reset = () => { b.classList.remove("armed"); b.textContent = "Bannen"; };
+  return b;
+}
+
+// Dunkle Namensfarben aufhellen, sonst sind sie auf dunklem Grund unlesbar.
+function readable(hex, name) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex || "")) {
+    let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
+    return `hsl(${h} 70% 70%)`;
+  }
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+  const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+  const h = !d ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return `hsl(${h * 60} ${s * 100}% ${Math.max(l * 100, 72)}%)`;
+}
+
+function strike(platform, test, note) {
+  for (const m of messages) {
+    if (m.platform !== platform || m.system || m.gone || !test(m)) continue;
+    m.gone = true;
+    m.node.classList.add("gone");
+    m.node.append(el("span", { class: "note" }, note));
+  }
+  if (card) renderHistory();
+}
+
+/* ---------- Mod-Aktionen ---------- */
+const length = (min) => min >= 1440 ? `${+(min / 1440).toFixed(1)} T` : min >= 60 ? `${+(min / 60).toFixed(1)} Std` : min >= 1 ? `${+min.toFixed(1)} min` : `${Math.round(min * 60)} s`;
+async function act(action, m, extra = {}) {
+  const p = m.platform;
+  if (!state.users[p]) { toast(`Zum Moderieren erst bei ${LABEL[p]} anmelden (Einstellungen).`, true); return false; }
+  if (!room[p].id) { toast(`${LABEL[p]}-Kanal ist noch nicht verbunden.`, true); return false; }
+  try {
+    await api("/api/mod", { platform: p, action, channel: room[p].id, user: m.userId, message: m.id, ...extra });
+    toast({
+      delete: `Nachricht von ${m.name} gelöscht`, ban: `${m.name} gebannt`, unban: `${m.name} entsperrt`,
+      timeout: `${m.name}: ${length(extra.minutes || 0)} Timeout`, warn: `${m.name} verwarnt`,
+    }[action] + ` (${LABEL[p]})`);
+    return true;
+  } catch (e) { toast(e.message, true); return false; }
+}
+
+function modlog(platform, text, user, secret) {
+  $("modlog").querySelector(".empty")?.remove();
+  const row = el("div", { class: "entry " + platform }, el("time", {}, clock(Date.now()) + " "), text);
+  if (secret) row.append(el("span", { class: "private" }, ": " + secret));
+  if (user) row.append(el("button", { onclick: async (e) => { const b = e.target; b.disabled = true; if (await act("unban", user)) b.remove(); else b.disabled = false; } }, "Aufheben"));
+  $("modlog").prepend(row);
+  while ($("modlog").children.length > 200) $("modlog").lastChild.remove();
+}
+
+function openCard(m) {
+  card = { platform: m.platform, userId: m.userId, name: m.name };
+  const c = $("card"), who = card;
+  c.className = m.platform; c.hidden = false;
+  const reason = el("input", { placeholder: "Grund (optional)", maxLength: m.platform === "kick" ? 100 : 500 });
+  reason.setAttribute("aria-label", "Grund");
+  const to = (label, minutes) => el("button", { onclick: () => act("timeout", who, { minutes, reason: reason.value }) }, label);
+  c.replaceChildren(
+    el("div", { class: "head" }, el("b", {}, logo(m.platform), m.name), el("button", { onclick: closeCard }, "Schließen")),
+    el("p", { class: "hint" }, LABEL[m.platform] + (m.badges?.length ? ", " + m.badges.join(", ") : "")),
+    reason,
+    el("div", { class: "chips" }, to("1 min", 1), to("10 min", 10), to("1 Std", 60), to("1 Tag", 1440), to("7 Tage", 10080),
+      m.platform === "twitch" ? el("button", { onclick: () => {
+        if (!reason.value.trim()) { toast("Für eine Verwarnung bitte einen Grund eintragen.", true); reason.focus(); } else act("warn", who, { reason: reason.value });
+      } }, "Verwarnen") : null,
+      banButton(() => act("ban", who, { reason: reason.value })),
+      el("button", { onclick: () => act("unban", who) }, "Entsperren")),
+    el("div", { class: "history" }));
+  renderHistory();
+}
+function closeCard() { card = null; $("card").hidden = true; }
+function renderHistory() {
+  const own = messages.filter((m) => !m.system && m.platform === card.platform && m.userId === card.userId).slice(-30).reverse();
+  $("card").querySelector(".history").replaceChildren(el("h2", {}, "Letzte Nachrichten"),
+    ...own.map((m) => el("p", { class: m.gone ? "gone" : "" }, el("time", {}, clock(m.time) + " "), m.text)));
+}
+
+/* ---------- Schreiben ---------- */
+function setReply(m) {
+  reply = m;
+  $("target").value = m.platform; $("target").disabled = true;
+  $("replying").hidden = false;
+  $("replying").replaceChildren(`Antwort an ${m.name} (${LABEL[m.platform]}) `, el("button", { type: "button", onclick: clearReply }, "Abbrechen"));
+  $("text").focus();
+}
+function clearReply() { reply = null; $("target").disabled = false; $("replying").hidden = true; }
+
+$("composer").onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $("text").value.trim(), t = $("target").value;
+  if (!text) return;
+  if (text.startsWith("/")) { toast("Befehle wie /ban gehen hier nicht. Klick auf den Namen oder die Nachricht.", true); return; }
+  const to = t === "both" ? ["twitch", "kick"].filter((p) => state.channels[p]) : [t];
+  const out = to.filter((p) => !state.users[p] || !room[p].id);
+  if (out.length || !to.length) { toast(`Nicht gesendet: ${out.map((p) => LABEL[p]).join(" und ") || "Kein Kanal"} nicht angemeldet oder verbunden.`, true); return; }
+  const replyId = reply?.id;
+  $("text").value = "";
+  const res = await Promise.allSettled(to.map((p) => api("/api/mod", { platform: p, action: "send", channel: room[p].id, text, reply: replyId })));
+  const bad = res.filter((r) => r.status === "rejected");
+  bad.forEach((r) => toast(r.reason.message, true));
+  if (bad.length === to.length) { if (!$("text").value) $("text").value = text; } else clearReply();
+};
+
+/* ---------- Twitch-Chatmodi ---------- */
+const MODES = {
+  slow: (on) => on ? { slow_mode: true, slow_mode_wait_time: 30 } : { slow_mode: false },
+  followers: (on) => on ? { follower_mode: true, follower_mode_duration: 10 } : { follower_mode: false },
+  subs: (on) => ({ subscriber_mode: on }), emote: (on) => ({ emote_mode: on }),
+};
+for (const b of document.querySelectorAll("[data-mode]")) b.onclick = async () => {
+  if (!state.users.twitch || !room.twitch.id) { toast("Dafür bei Twitch anmelden und einen Kanal eintragen.", true); return; }
+  try { await api("/api/mod", { platform: "twitch", action: "settings", channel: room.twitch.id, settings: MODES[b.dataset.mode](!twitchModes[b.dataset.mode]) }); }
+  catch (e) { toast(e.message, true); }
+};
+function showModes() {
+  for (const b of document.querySelectorAll("[data-mode]")) {
+    b.classList.toggle("on", !!twitchModes[b.dataset.mode]);
+    b.setAttribute("aria-pressed", !!twitchModes[b.dataset.mode]);
+  }
+}
+
+/* ---------- Verbindungen ---------- */
+// Haelt eine WebSocket offen und verbindet nach Abbruch neu. stop() beendet endgueltig.
+function connect(platform, url, onopen, ondata) {
+  let ws, timer, stopped = false, wait = 1000, last = Date.now();
+  const open = () => {
+    setRoom(platform, { live: false, text: "verbindet" });
+    ws = new WebSocket(url);
+    last = Date.now();
+    ws.onopen = () => onopen(ws);
+    ws.onmessage = (e) => { last = Date.now(); wait = 1000; try { ondata(e.data, ws); } catch (err) { console.error(platform, err); } };
+    ws.onclose = () => {
+      if (stopped) return;
+      setRoom(platform, { live: false, text: "getrennt, verbindet neu" });
+      timer = setTimeout(open, wait); wait = Math.min(wait * 2, 30000);
+    };
+  };
+  const beat = setInterval(() => {
+    if (ws.readyState !== 1) return;
+    if (Date.now() - last > 90000) ws.close(); // stille Verbindung ist tot
+    else ws.send(platform === "twitch" ? "PING :x" : '{"event":"pusher:ping","data":{}}');
+  }, 30000);
+  open();
+  return () => { stopped = true; clearTimeout(timer); clearInterval(beat); ws.close(); };
+}
+const stops = { twitch: null, kick: null };
+const generation = { twitch: 0, kick: 0 };
+
+function setRoom(p, change) { Object.assign(room[p], change); header(); }
+function header() {
+  for (const p of ["twitch", "kick"]) {
+    const r = room[p], u = state.users[p], c = $("conn-" + p);
+    c.classList.toggle("off", !r.live);
+    const role = !u ? "nur lesen" : prefs.stream ? "angemeldet" : p === "twitch" && twitchMod === false ? `${u}, hier kein Mod` : `als ${u}`;
+    c.replaceChildren(el("b", {}, logo(p), state.channels[p] ? `${LABEL[p]}: ${state.channels[p]}` : LABEL[p]),
+      el("small", {}, state.channels[p] ? `${r.live ? "live verbunden" : r.text}, ${role}` : "kein Kanal eingetragen"));
+  }
+}
+
+/* Twitch: IRC ueber WebSocket, anonym lesend */
+const unesc = (v) => v.replace(/\\(.)/g, (_, c) => ({ s: " ", ":": ";", r: "", n: " " }[c] ?? c));
+function parseIrc(line) {
+  const m = /^(?:@(\S+) )?(?::(\S+) )?(\S+)(?: (.*))?$/.exec(line);
+  if (!m) return null;
+  const tags = {};
+  for (const t of (m[1] || "").split(";")) { const i = t.indexOf("="); if (i > 0) tags[t.slice(0, i)] = unesc(t.slice(i + 1)); }
+  const rest = m[4] || "", i = rest.startsWith(":") ? 0 : rest.indexOf(" :");
+  return { tags, prefix: m[2] || "", cmd: m[3], text: i < 0 ? "" : rest.slice(rest.startsWith(":") ? 1 : i + 2) };
+}
+function twitchParts(text, emotes) {
+  const chars = Array.from(text), spans = []; // Twitch zaehlt Unicode-Zeichen, nicht UTF-16
+  for (const e of (emotes || "").split("/")) {
+    const [id, pos] = e.split(":");
+    for (const r of (pos || "").split(",")) { const [a, b] = r.split("-").map(Number); if (b >= a) spans.push([a, b, id]); }
+  }
+  spans.sort((x, y) => x[0] - y[0]);
+  const out = []; let at = 0;
+  for (const [a, b, id] of spans) {
+    if (a < at) continue;
+    if (a > at) out.push(chars.slice(at, a).join(""));
+    const code = chars.slice(a, b + 1).join("");
+    out.push(el("img", { src: `https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(id)}/default/dark/2.0`, alt: code, title: code }));
+    at = b + 1;
+  }
+  out.push(chars.slice(at).join(""));
+  return out;
+}
+const TWITCH_BADGES = { broadcaster: "Streamer", lead_moderator: "Mod", moderator: "Mod", vip: "VIP", subscriber: "Sub", founder: "Sub" };
+function onTwitch(line, ws, channel) {
+  const m = parseIrc(line);
+  if (!m) return;
+  const t = m.tags;
+  switch (m.cmd) {
+    case "PING": ws.send("PONG :" + m.text); break;
+    case "RECONNECT": ws.close(); break;
+    case "ROOMSTATE":
+      if (t["room-id"]) {
+        const fresh = room.twitch.id !== t["room-id"];
+        setRoom("twitch", { id: t["room-id"], live: true });
+        if (fresh) checkMod();
+      }
+      if (t.slow !== undefined) twitchModes.slow = +t.slow > 0;
+      if (t["followers-only"] !== undefined) twitchModes.followers = +t["followers-only"] >= 0;
+      if (t["subs-only"] !== undefined) twitchModes.subs = t["subs-only"] === "1";
+      if (t["emote-only"] !== undefined) twitchModes.emote = t["emote-only"] === "1";
+      showModes(); break;
+    case "PRIVMSG": {
+      let text = m.text, emotes = t.emotes;
+      const me = /^\x01ACTION (.*)\x01$/.exec(text); if (me) text = me[1];
+      const badges = [...new Set((t.badges || "").split(",").map((b) => TWITCH_BADGES[b.split("/")[0]]).filter(Boolean))];
+      if (t["first-msg"] === "1") badges.push("Erste Nachricht");
+      if (t["source-room-id"] && t["source-room-id"] !== t["room-id"]) badges.push("Shared Chat");
+      push({ platform: "twitch", id: t.id, userId: t["user-id"], name: t["display-name"] || m.prefix.split("!")[0],
+        color: t.color, badges, text, parts: twitchParts(text, emotes), time: +t["tmi-sent-ts"] || Date.now(),
+        quote: t["reply-parent-msg-id"] ? `${t["reply-parent-display-name"]}: ${t["reply-parent-msg-body"]}` : "" });
+      break;
+    }
+    case "USERNOTICE": system("twitch", [t["system-msg"], m.text].filter(Boolean).join(": ")); break;
+    case "NOTICE": if (/suspend|exist/i.test(m.text)) setRoom("twitch", { live: false, text: m.text }); break;
+    case "CLEARMSG": {
+      const x = byId.get("twitch" + t["target-msg-id"]);
+      strike("twitch", (y) => y === x, "gelöscht");
+      modlog("twitch", `Nachricht von ${t.login} gelöscht`, null, m.text); break;
+    }
+    case "CLEARCHAT": {
+      const id = t["target-user-id"];
+      if (!id) { strike("twitch", () => true, "geleert"); modlog("twitch", "Chat geleert"); break; }
+      const d = +t["ban-duration"], what = d ? `Timeout ${length(d / 60)}` : "gebannt";
+      strike("twitch", (y) => y.userId === id, what);
+      modlog("twitch", `${m.text}: ${what}`, { platform: "twitch", userId: id, name: m.text });
+    }
+  }
+}
+function startTwitch(channel) {
+  stops.twitch?.(); stops.twitch = null;
+  twitchModes = {}; twitchMod = null; showModes();
+  setRoom("twitch", { id: null, live: false, text: "verbindet" });
+  if (!channel) return;
+  stops.twitch = connect("twitch", "wss://irc-ws.chat.twitch.tv:443", (ws) => {
+    ws.send("CAP REQ :twitch.tv/tags twitch.tv/commands");
+    ws.send("NICK justinfan" + (10000 + Math.floor(Math.random() * 80000)));
+    ws.send("JOIN #" + channel);
+  }, (data, ws) => { for (const l of data.split("\r\n")) if (l) onTwitch(l, ws, channel); });
+}
+async function checkMod() {
+  const id = room.twitch.id;
+  twitchMod = null;
+  if (id && state.users.twitch) {
+    try { const { mod } = await api("/api/twitch/ismod?channel=" + id); if (id === room.twitch.id) twitchMod = mod; } catch (e) { toast(e.message, true); }
+  }
+  header();
+}
+
+/* Kick: derselbe Pusher-Kanal wie die Kick-Webseite */
+function kickParts(text) {
+  return text.split(/(\[emote:\d+:[^\]]*\])/).map((s) => {
+    const e = /^\[emote:(\d+):([^\]]*)\]$/.exec(s);
+    return e ? el("img", { src: `https://files.kick.com/emotes/${e[1]}/fullsize`, alt: e[2], title: e[2] }) : s;
+  });
+}
+const plainKick = (t) => String(t || "").replace(/\[emote:\d+:([^\]]*)\]/g, "$1");
+const KICK_BADGES = { broadcaster: "Streamer", moderator: "Mod", vip: "VIP", subscriber: "Sub", founder: "Sub", og: "OG" };
+function onKick(raw, ws, info) {
+  const e = JSON.parse(raw), d = typeof e.data === "string" ? JSON.parse(e.data || "{}") : e.data || {};
+  const user = (u) => ({ platform: "kick", userId: String(u.id), name: u.username });
+  switch (e.event.split("\\").pop()) {
+    case "pusher:connection_established":
+      for (const c of [`chatrooms.${info.room}.v2`, `chatrooms.${info.room}`]) ws.send(JSON.stringify({ event: "pusher:subscribe", data: { auth: "", channel: c } }));
+      break;
+    case "pusher_internal:subscription_succeeded": setRoom("kick", { live: true }); break;
+    case "pusher:error": // Schluessel abgelaufen: Zugang neu holen statt denselben zu wiederholen
+      if (d.code >= 4000 && d.code < 4100) { stops.kick?.(); stops.kick = null; setRoom("kick", { live: false, text: "holt neuen Zugang" }); const g = generation.kick; setTimeout(() => g === generation.kick && startKick(state.channels.kick), 15000); }
+      break;
+    case "pusher:ping": ws.send('{"event":"pusher:pong","data":{}}'); break;
+    case "ChatMessageEvent": {
+      const s = d.sender || {}, o = d.metadata?.original_message, os = d.metadata?.original_sender;
+      push({ ...user(s), id: d.id, color: s.identity?.color, text: plainKick(d.content), parts: kickParts(String(d.content || "")),
+        badges: [...new Set([...(s.identity?.badges || []), ...(s.identity?.badges_v2 || [])].map((b) => KICK_BADGES[b.type || b.name]).filter(Boolean))],
+        time: Date.parse(d.created_at) || Date.now(), quote: d.type === "reply" && os ? `${os.username}: ${plainKick(o?.content)}` : "" });
+      break;
+    }
+    case "MessageDeletedEvent": {
+      const x = byId.get("kick" + d.message?.id);
+      if (x?.gone) break;
+      strike("kick", (y) => y === x, "gelöscht");
+      modlog("kick", x ? `Nachricht von ${x.name} gelöscht` : "Nachricht gelöscht", null, x?.text); break;
+    }
+    case "UserBannedEvent": {
+      const min = d.duration || (Date.parse(d.expires_at) - Date.now()) / 60000;
+      const what = d.permanent || !(min > 0) ? "gebannt" : `Timeout ${length(Math.max(1, Math.round(min)))}`;
+      strike("kick", (y) => y.userId === String(d.user.id), what);
+      modlog("kick", `${d.user.username}: ${what}${d.banned_by?.username ? " durch " + d.banned_by.username : ""}`, user(d.user)); break;
+    }
+    case "UserUnbannedEvent": modlog("kick", `${d.user.username} entsperrt${d.unbanned_by?.username ? " durch " + d.unbanned_by.username : ""}`); break;
+    case "ChatroomClearEvent": strike("kick", () => true, "geleert"); modlog("kick", "Chat geleert"); break;
+    case "SubscriptionEvent": system("kick", `${d.username} hat abonniert${d.months ? ` (${d.months} Monate)` : ""}`); break;
+    case "GiftedSubscriptionsEvent": system("kick", `${d.gifter_username} verschenkt ${d.gifted_usernames?.length || ""} Subs`); break;
+    case "StreamHostEvent": system("kick", `${d.host_username} hostet mit ${d.number_viewers} Zuschauern`); break;
+  }
+}
+async function startKick(slug) {
+  const mine = ++generation.kick;
+  stops.kick?.(); stops.kick = null;
+  setRoom("kick", { id: null, live: false, text: "verbindet" });
+  if (!slug) return;
+  try {
+    const info = await api("/api/kick/channel?slug=" + encodeURIComponent(slug));
+    if (mine !== generation.kick) return;
+    setRoom("kick", { id: info.id });
+    stops.kick = connect("kick", info.socket, () => {}, (data, ws) => onKick(data, ws, info));
+  } catch (e) {
+    if (mine !== generation.kick) return;
+    setRoom("kick", { text: e.message });
+    if (!/nicht gefunden/.test(e.message)) setTimeout(() => mine === generation.kick && startKick(slug), 20000);
+  }
+}
+
+/* ---------- Video ---------- */
+$("video").onchange = showVideo;
+function showVideo() {
+  const p = $("video").value, ch = state.channels[p];
+  $("player").hidden = !ch;
+  $("player").replaceChildren();
+  if (p && !ch) toast(`Kein ${LABEL[p]}-Kanal eingetragen.`, true);
+  if (!ch) return;
+  const f = el("iframe", { allow: "autoplay; fullscreen", title: "Stream", src: p === "twitch"
+    ? `https://player.twitch.tv/?channel=${encodeURIComponent(ch)}&parent=localhost&muted=true`
+    : `https://player.kick.com/${encodeURIComponent(ch)}?muted=true` });
+  $("player").append(f);
+}
+
+/* ---------- Einstellungen ---------- */
+const form = $("setup-form"), f = form.elements;
+// Aus "https://www.twitch.tv/name?x=1" wird "name".
+const channelName = (v) => v.trim().replace(/^@/, "").replace(/^(https?:\/\/)?(www\.|m\.)?(twitch\.tv|kick\.com)\//i, "").split(/[/?#]/)[0].toLowerCase();
+
+function applyState(next) {
+  const old = state;
+  state = next;
+  Object.assign(prefs, next.prefs);
+  document.body.classList.toggle("stream", prefs.stream);
+  $("stream").setAttribute("aria-pressed", prefs.stream);
+  if (old.channels.twitch !== next.channels.twitch) { startTwitch(next.channels.twitch); }
+  else if (old.users.twitch !== next.users.twitch) checkMod();
+  if (old.channels.kick !== next.channels.kick) startKick(next.channels.kick);
+  if ($("video").value && old.channels[$("video").value] !== next.channels[$("video").value]) showVideo();
+  header(); showLogins();
+}
+function showLogins() {
+  for (const p of ["twitch", "kick"]) {
+    const u = state.users[p];
+    $("login-" + p).replaceChildren(...(u
+      ? [prefs.stream ? "Angemeldet (Konto ausgeblendet)" : `Angemeldet als ${u}`, el("button", { type: "button", onclick: async () => { try { applyState(await api("/api/logout", { platform: p })); } catch (e) { toast(e.message, true); } } }, "Abmelden")]
+      : [el("button", { type: "button", disabled: prefs.stream, onclick: p === "twitch" ? loginTwitch : loginKick }, `Bei ${LABEL[p]} anmelden`)]));
+  }
+}
+const PRIVATE = ["words", "twitch_client_id", "kick_client_id", "kick_client_secret"];
+function openSetup() {
+  for (const k of ["twitch", "kick"]) { f[k + "_channel"].value = state.channels[k] || ""; f[k + "_client_id"].value = state.setup[k + "_client_id"] || ""; }
+  f.kick_client_secret.value = "";
+  f.kick_client_secret.placeholder = state.setup.kick_has_secret ? "gespeichert" : "";
+  f.words.value = prefs.words;
+  // Im Streaming-Modus kommen private Werte gar nicht erst ins Formular.
+  for (const k of PRIVATE) {
+    f[k].disabled = prefs.stream;
+    if (prefs.stream) { f[k].value = ""; f[k].placeholder = "ausgeblendet"; }
+    else if (k !== "kick_client_secret") f[k].placeholder = k === "words" ? "z. B. dein Name" : "";
+  }
+  $("stream-note").hidden = !prefs.stream;
+  f.hover.checked = prefs.hover;
+  $("redirect").textContent = state.setup.kick_redirect;
+  showLogins();
+  $("version").textContent = `Version ${state.version}`;
+  if (!$("setup").open) $("setup").showModal();
+}
+async function saveSetup() {
+  applyState(await api("/api/config", {
+    hover: f.hover.checked,
+    twitch_channel: channelName(f.twitch_channel.value), kick_channel: channelName(f.kick_channel.value),
+    ...Object.fromEntries(PRIVATE.filter((k) => !f[k].disabled).map((k) => [k, f[k].value])),
+  }));
+}
+$("open-setup").onclick = openSetup;
+$("stream").onclick = async () => {
+  const on = !prefs.stream;
+  // Einschalten wirkt sofort, auch falls das Speichern scheitert.
+  if (on) applyState({ ...state, prefs: { ...state.prefs, stream: true } });
+  try { applyState(await api("/api/config", { stream: on })); } catch (e) { toast(e.message, true); }
+};
+$("setup-close").onclick = () => $("setup").close();
+form.onsubmit = async (e) => { e.preventDefault(); try { await saveSetup(); $("setup").close(); } catch (err) { toast(err.message, true); alertIn(err.message); } };
+// Toasts liegen hinter dem Dialog, darum Fehler zusaetzlich im Dialog zeigen.
+function alertIn(text) {
+  form.querySelector(".formerr")?.remove();
+  const n = el("p", { class: "formerr" }, text); n.style.color = "var(--danger)";
+  form.querySelector(".actions").before(n);
+  setTimeout(() => n.remove(), 8000);
+}
+
+async function loginTwitch() {
+  try {
+    await saveSetup();
+    const d = await api("/api/twitch/login", {});
+    $("login-twitch").replaceChildren(el("button", { type: "button", onclick: () => window.open(d.url, "_blank", "noopener") }, "Twitch öffnen und bestätigen"), `Code: ${d.code}`);
+    const poll = async () => {
+      try {
+        if ((await api("/api/twitch/poll", {})).done) { applyState(await api("/api/status")); toast("Twitch ist verbunden"); }
+        else setTimeout(poll, d.interval * 1000);
+      } catch (e) { alertIn(e.message); showLogins(); }
+    };
+    setTimeout(poll, d.interval * 1000);
+  } catch (e) { alertIn(e.message); }
+}
+async function loginKick() {
+  try {
+    await saveSetup();
+    if (!state.setup.kick_client_id || !state.setup.kick_has_secret) throw new Error("Zuerst Kick Client-ID und Client-Secret eintragen");
+    $("login-kick").replaceChildren(el("a", { href: "/kick/login", target: "_blank", rel: "noopener" }, "Kick öffnen und bestätigen"));
+  } catch (e) { alertIn(e.message); }
+}
+const refresh = async () => { try { const s = await api("/api/status"); if (JSON.stringify(s) !== JSON.stringify(state)) applyState(s); } catch { /* naechster Versuch folgt */ } };
+window.addEventListener("focus", refresh);
+setInterval(refresh, 60000);
+
+/* ---------- Updates ---------- */
+async function checkUpdate(manual) {
+  try {
+    const { new: v } = await api("/api/update");
+    $("update").hidden = !v;
+    if (v) $("update").textContent = `Update auf ${v}`;
+    if (manual) $("version").textContent = v ? `Version ${v} ist da. Der Knopf „Update auf ${v}“ ist jetzt oben im Fenster.` : `Version ${state.version} ist aktuell.`;
+  } catch (e) { if (manual) alertIn(e.message); }
+}
+$("check-update").onclick = () => checkUpdate(true);
+$("update").onclick = async () => {
+  const b = $("update"), label = b.textContent;
+  b.disabled = true; b.textContent = "Update wird geladen";
+  try {
+    const { version } = await api("/api/update", {});
+    b.textContent = "Wird neu gestartet";
+    const end = Date.now() + 60000;
+    const wait = async () => {
+      try { if ((await api("/api/status")).version === version) { location.reload(); return; } } catch { /* startet noch */ }
+      if (Date.now() < end) setTimeout(wait, 1000);
+      else { toast("Neustart dauert zu lange. Bitte MultiChat selbst neu starten.", true); b.disabled = false; b.textContent = label; }
+    };
+    setTimeout(wait, 1500);
+  } catch (e) { toast(e.message, true); b.disabled = false; b.textContent = label; }
+};
+setInterval(() => checkUpdate(), 6 * 3600 * 1000);
+
+(async () => {
+  try {
+    applyState(await api("/api/status"));
+    if (!state.channels.twitch && !state.channels.kick) openSetup();
+  } catch (e) { toast(e.message, true); }
+  checkUpdate();
+})();

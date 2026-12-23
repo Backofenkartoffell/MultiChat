@@ -1,0 +1,8 @@
+daten.json
+daten.tmp
+build/
+dist/
+__pycache__/
+*.exe
+*.unlesbar
+*.neu

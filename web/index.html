@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MultiChat</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="conn twitch" id="conn-twitch"></div>
+  <div class="conn kick" id="conn-kick"></div>
+  <div class="spacer"></div>
+  <input id="search" type="search" placeholder="Name oder Text suchen" aria-label="Chat durchsuchen">
+  <select id="filter" aria-label="Plattform filtern">
+    <option value="">Beide Chats</option><option value="twitch">Nur Twitch</option><option value="kick">Nur Kick</option>
+  </select>
+  <select id="video" aria-label="Stream anzeigen">
+    <option value="">Ohne Video</option><option value="twitch">Video von Twitch</option><option value="kick">Video von Kick</option>
+  </select>
+  <button id="update" class="primary" hidden></button>
+  <button id="stream" aria-pressed="false" title="Blendet Konten, Zugangsdaten und gelöschte Nachrichten aus">Streaming-Modus</button>
+  <button id="open-setup">Einstellungen</button>
+</header>
+
+<main>
+  <section class="chat">
+    <div id="player" hidden></div>
+    <div class="logwrap">
+      <div id="log" tabindex="0" aria-label="Chat"></div>
+      <button id="resume" hidden></button>
+    </div>
+    <form id="composer">
+      <div id="replying" hidden></div>
+      <select id="target" aria-label="Senden an">
+        <option value="both">An beide</option><option value="twitch">An Twitch</option><option value="kick">An Kick</option>
+      </select>
+      <input id="text" maxlength="500" autocomplete="off" placeholder="Nachricht schreiben" aria-label="Nachricht">
+      <button class="primary">Senden</button>
+    </form>
+  </section>
+
+  <aside>
+    <section id="card" hidden></section>
+    <section id="modes">
+      <h2>Twitch-Chatmodus</h2>
+      <div class="chips">
+        <button data-mode="slow">Slow 30 s</button>
+        <button data-mode="followers">Nur Follower</button>
+        <button data-mode="subs">Nur Subs</button>
+        <button data-mode="emote">Nur Emotes</button>
+      </div>
+    </section>
+    <section class="modlog">
+      <h2>Mod-Protokoll</h2>
+      <div id="modlog"><p class="empty">Bans, Timeouts und gelöschte Nachrichten erscheinen hier.</p></div>
+    </section>
+  </aside>
+</main>
+
+<div id="toasts" role="status"></div>
+
+<dialog id="setup">
+  <form id="setup-form" method="dialog" autocomplete="off">
+    <h1>Einstellungen</h1>
+    <p id="stream-note" hidden>Streaming-Modus ist an: Konten und Zugangsdaten sind ausgeblendet und gesperrt. Zum Ändern oder Anmelden den Modus oben im Fenster ausschalten.</p>
+    <h2>Kanäle deines Kumpels</h2>
+    <div class="grid">
+      <label>Twitch-Kanal<input name="twitch_channel" placeholder="Name oder Link"></label>
+      <label>Kick-Kanal<input name="kick_channel" placeholder="Name oder Link"></label>
+    </div>
+    <label>Wörter hervorheben, mit Komma getrennt<input name="words" placeholder="z. B. dein Name"></label>
+    <label class="check"><input type="checkbox" name="hover"> Chat anhalten, solange die Maus darüber ist</label>
+
+    <h2>Anmelden zum Moderieren</h2>
+    <p class="hint">Zum Mitlesen reicht der Kanalname. Zum Moderieren brauchst du je Plattform einmalig eine kostenlose App-Registrierung.</p>
+
+    <fieldset class="twitch">
+      <legend>Twitch</legend>
+      <details>
+        <summary>So bekommst du die Client-ID</summary>
+        <ol>
+          <li><a href="https://dev.twitch.tv/console/apps/create" target="_blank" rel="noopener">Twitch-Konsole öffnen</a>. Twitch verlangt dafür aktivierte Zwei-Faktor-Anmeldung.</li>
+          <li>Name frei wählen, OAuth-Redirect-URL: <code>http://localhost</code>, Kategorie: Chat Bot.</li>
+          <li>Client-Typ: <b>Öffentlich</b>. Danach „Erstellen“, dann „Verwalten“ und die Client-ID kopieren.</li>
+        </ol>
+      </details>
+      <label>Client-ID<input name="twitch_client_id"></label>
+      <div class="login" id="login-twitch"></div>
+    </fieldset>
+
+    <fieldset class="kick">
+      <legend>Kick</legend>
+      <details>
+        <summary>So bekommst du Client-ID und Secret</summary>
+        <ol>
+          <li><a href="https://kick.com/settings/developer" target="_blank" rel="noopener">Kick-Entwicklerseite öffnen</a>. Zwei-Faktor-Anmeldung muss in Kick an sein.</li>
+          <li>App anlegen, Redirect-URL genau so: <code id="redirect"></code></li>
+          <li>Rechte ankreuzen: Nutzer lesen, Kanal lesen, Chat schreiben, Bannen, Nachrichten moderieren.</li>
+        </ol>
+      </details>
+      <div class="grid">
+        <label>Client-ID<input name="kick_client_id"></label>
+        <label>Client-Secret<input name="kick_client_secret" type="password" autocomplete="new-password"></label>
+      </div>
+      <div class="login" id="login-kick"></div>
+    </fieldset>
+
+    <p class="hint version"><span id="version"></span> <button type="button" id="check-update">Nach Updates suchen</button></p>
+    <div class="actions"><button type="button" id="setup-close">Schließen</button><button class="primary" id="setup-save">Speichern</button></div>
+  </form>
+</dialog>
+<script src="/app.js"></script>
+</body>
+</html>

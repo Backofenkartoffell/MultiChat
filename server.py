@@ -1,0 +1,653 @@
+"""MultiChat: Twitch- und Kick-Chat zusammen lesen und moderieren.
+
+Laeuft nur auf diesem PC (localhost). Den Chat liest die Browser-Seite direkt,
+dieser Server kuemmert sich um Anmeldung, Tokens und Mod-Aktionen.
+"""
+import base64
+import ctypes
+import hashlib
+import json
+import os
+import re
+import secrets
+import sys
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import installer
+
+PORT = 8765
+BASE = f"http://localhost:{PORT}"
+# In der EXE liegen die Webseiten-Dateien im entpackten Paket, die Daten neben der EXE.
+FROZEN = getattr(sys, "frozen", False)
+WEB = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "web"
+DATA = (Path(sys.executable) if FROZEN else Path(__file__)).resolve().parent / "daten.json"
+KICK_REDIRECT = f"{BASE}/kick/callback"
+
+TWITCH_SCOPES = " ".join([
+    "user:write:chat", "user:read:moderated_channels",
+    "moderator:manage:banned_users", "moderator:manage:chat_messages",
+    "moderator:manage:chat_settings", "moderator:manage:warnings",
+])
+KICK_SCOPES = "user:read channel:read chat:write moderation:ban moderation:chat_message:manage"
+
+FILES = {
+    "/": ("index.html", "text/html"),
+    "/app.js": ("app.js", "text/javascript"),
+    "/style.css": ("style.css", "text/css"),
+}
+CSP = (
+    "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "connect-src 'self' wss://irc-ws.chat.twitch.tv wss://*.pusher.com; "
+    "img-src 'self' data: https://static-cdn.jtvnw.net https://files.kick.com; "
+    "frame-src https://player.twitch.tv https://player.kick.com; "
+    "frame-ancestors 'none'; base-uri 'none'"
+)
+
+
+class ApiError(Exception):
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status, self.message = status, message
+
+
+# ---------- Verschluesselte Ablage (Windows DPAPI, an dein Benutzerkonto gebunden) ----------
+
+class _Blob(ctypes.Structure):
+    _fields_ = [("size", ctypes.c_uint32), ("data", ctypes.c_void_p)]
+
+
+def _dpapi(name, raw):
+    if sys.platform != "win32":
+        return raw
+    buf = ctypes.create_string_buffer(raw, len(raw))
+    src, out = _Blob(len(raw), ctypes.cast(buf, ctypes.c_void_p)), _Blob()
+    if not getattr(ctypes.windll.crypt32, name)(
+            ctypes.byref(src), None, None, None, None, 1, ctypes.byref(out)):
+        raise OSError("Windows konnte die Zugangsdaten nicht ver- oder entschlüsseln")
+    try:
+        return ctypes.string_at(out.data, out.size)
+    finally:
+        ctypes.windll.kernel32.LocalFree(ctypes.c_void_p(out.data))
+
+
+class Store:
+    """Alle Daten der App, auf der Platte komplett verschluesselt."""
+
+    def __init__(self, path):
+        self.path, self.lock = path, threading.RLock()
+        self.cfg, self.secret = {}, {}
+        if path.exists():
+            try:
+                raw = json.loads(path.read_text("utf-8"))
+                data = json.loads(_dpapi("CryptUnprotectData", base64.b64decode(raw["daten"])))
+                self.cfg, self.secret = data["cfg"], data["secret"]
+            except (OSError, ValueError, KeyError, TypeError) as e:
+                # Zum Beispiel von einem anderen PC kopiert. Nicht ueberschreiben, beiseitelegen.
+                os.replace(path, path.with_suffix(".unlesbar"))
+                print(f"Hinweis: gespeicherte Daten nicht lesbar ({e}). Bitte neu einrichten.")
+
+    def save(self):
+        with self.lock:
+            enc = _dpapi("CryptProtectData", json.dumps({"cfg": self.cfg, "secret": self.secret}).encode())
+            tmp = self.path.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"daten": base64.b64encode(enc).decode()}), "utf-8")
+            os.replace(tmp, self.path)
+
+
+store = Store(DATA)
+
+
+# ---------- HTTP ----------
+
+def http(method, url, headers=None, form=None, body=None):
+    """Gibt (status, json) zurueck; Netzwerkfehler werden zu ApiError."""
+    headers = {"User-Agent": "MultiChat/1.0", "Accept": "application/json", **(headers or {})}
+    data = None
+    if form is not None:
+        data = urllib.parse.urlencode(form).encode()
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    elif body is not None:
+        data = json.dumps(body).encode()
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            status, raw = r.status, r.read()
+    except urllib.error.HTTPError as e:
+        status, raw = e.code, e.read()
+    except OSError as e:
+        raise ApiError(502, f"Keine Verbindung zu {urllib.parse.urlsplit(url).hostname}: {e}")
+    try:
+        parsed = json.loads(raw) if raw else {}
+    except ValueError:
+        parsed = {}
+    return status, parsed if isinstance(parsed, dict) else {"data": parsed}
+
+
+def err_text(d):
+    return str(d.get("message") or d.get("error_description") or d.get("error") or "")
+
+
+class Platform:
+    name = ""
+    token_url = ""
+
+    def __init__(self):
+        self.lock = threading.RLock()
+
+    @property
+    def auth(self):
+        return store.secret.get(self.name)
+
+    def set_auth(self, value):
+        with store.lock:
+            if value is None:
+                store.secret.pop(self.name, None)
+            else:
+                store.secret[self.name] = value
+            store.save()
+
+    def credentials(self):
+        raise NotImplementedError
+
+    def refresh(self, old_token):
+        # Refresh-Tokens sind nur einmal gueltig, deshalb nie zwei gleichzeitig.
+        with self.lock:
+            a = self.auth
+            if not a:
+                raise ApiError(401, f"Nicht bei {self.name.title()} angemeldet")
+            if a["access_token"] != old_token:
+                return
+            st, d = http("POST", self.token_url, form={
+                "grant_type": "refresh_token", "refresh_token": a["refresh_token"],
+                **self.credentials()})
+            if st in (400, 401):
+                self.set_auth(None)
+                raise ApiError(401, f"{self.name.title()}-Anmeldung abgelaufen, bitte neu anmelden")
+            if st != 200:
+                raise ApiError(502, f"{self.name.title()} antwortet gerade nicht ({st})")
+            self.set_auth({**a, "access_token": d["access_token"],
+                           "refresh_token": d.get("refresh_token", a["refresh_token"])})
+
+    def call(self, method, path, query=None, body=None):
+        url = self.api + path + ("?" + urllib.parse.urlencode(query) if query else "")
+        for attempt in (0, 1):
+            a = self.auth
+            if not a:
+                raise ApiError(401, f"Nicht bei {self.name.title()} angemeldet")
+            st, d = http(method, url, self.headers(a["access_token"]), body=body)
+            if st == 401 and attempt == 0:
+                self.refresh(a["access_token"])
+                continue
+            if st >= 400:
+                raise ApiError(st, self.explain(st, err_text(d)))
+            return d
+
+    def explain(self, st, msg):
+        label = self.name.title()
+        if st == 403:
+            return f"{label} lehnt ab: Bist du in diesem Kanal Moderator? ({msg or 403})"
+        if st == 429:
+            return f"{label}: zu viele Aktionen, kurz warten"
+        return f"{label}: {msg or 'Fehler'} ({st})"
+
+
+class Twitch(Platform):
+    name = "twitch"
+    api = "https://api.twitch.tv/helix"
+    token_url = "https://id.twitch.tv/oauth2/token"
+
+    def __init__(self):
+        super().__init__()
+        self.device = None
+        self.validated = 0
+
+    def credentials(self):
+        return {"client_id": store.cfg.get("twitch_client_id", "")}
+
+    def headers(self, token):
+        return {"Authorization": f"Bearer {token}", "Client-Id": store.cfg.get("twitch_client_id", "")}
+
+    def start_login(self):
+        if not store.cfg.get("twitch_client_id"):
+            raise ApiError(400, "Zuerst die Twitch Client-ID eintragen")
+        st, d = http("POST", "https://id.twitch.tv/oauth2/device",
+                     form={**self.credentials(), "scopes": TWITCH_SCOPES})
+        if st != 200:
+            raise ApiError(400, f"Twitch: {err_text(d) or st}. Stimmt die Client-ID?")
+        if not d["verification_uri"].startswith("https://www.twitch.tv/"):
+            raise ApiError(502, "Unerwartete Anmelde-Adresse von Twitch")
+        self.device = d["device_code"]
+        return {"url": d["verification_uri"], "code": d["user_code"], "interval": d.get("interval", 5)}
+
+    def poll_login(self):
+        if not self.device:
+            raise ApiError(400, "Keine Anmeldung aktiv")
+        st, d = http("POST", self.token_url, form={
+            **self.credentials(), "scopes": TWITCH_SCOPES, "device_code": self.device,
+            "grant_type": "urn:ietf:params:oauth:grant-type:device_code"})
+        if st == 200:
+            self.device = None
+            self.finish(d)
+            return {"done": True}
+        if err_text(d) == "authorization_pending":
+            return {"done": False}
+        self.device = None
+        raise ApiError(400, "Twitch-Anmeldung abgelaufen, bitte nochmal starten")
+
+    def finish(self, d):
+        st, v = http("GET", "https://id.twitch.tv/oauth2/validate",
+                     {"Authorization": f"OAuth {d['access_token']}"})
+        if st != 200:
+            raise ApiError(502, "Twitch hat die Anmeldung nicht bestätigt")
+        self.validated = time.time()
+        self.set_auth({"access_token": d["access_token"], "refresh_token": d["refresh_token"],
+                       "id": v["user_id"], "user": v["login"]})
+
+    def validate(self):
+        """Twitch verlangt, dass Apps ihre Tokens stuendlich pruefen."""
+        a = self.auth
+        if a and time.time() - self.validated > 3600:
+            st, _ = http("GET", "https://id.twitch.tv/oauth2/validate",
+                         {"Authorization": f"OAuth {a['access_token']}"})
+            if st == 401:
+                self.refresh(a["access_token"])
+            self.validated = time.time()
+
+    def is_mod(self, channel_id):
+        me = self.auth["id"]
+        if me == channel_id:
+            return True
+        cursor = None
+        while True:
+            q = {"user_id": me, "first": 100, **({"after": cursor} if cursor else {})}
+            d = self.call("GET", "/moderation/channels", q)
+            if any(c["broadcaster_id"] == channel_id for c in d.get("data", [])):
+                return True
+            cursor = d.get("pagination", {}).get("cursor")
+            if not cursor:
+                return False
+
+    def act(self, action, p):
+        if not self.auth:
+            raise ApiError(401, "Nicht bei Twitch angemeldet")
+        me = self.auth["id"]
+        q = {"broadcaster_id": p["channel"], "moderator_id": me}
+        reason = str(p.get("reason") or "")[:500]
+        if action in ("ban", "timeout"):
+            data = {"user_id": p["user"], "reason": reason}
+            if action == "timeout":
+                data["duration"] = minutes(p, 20160) * 60
+            self.call("POST", "/moderation/bans", q, {"data": data})
+        elif action == "unban":
+            self.call("DELETE", "/moderation/bans", {**q, "user_id": p["user"]})
+        elif action == "delete":
+            # Ohne message_id wuerde Twitch den GANZEN Chat leeren.
+            if not p.get("message"):
+                raise ApiError(400, "Nachrichten-ID fehlt")
+            self.call("DELETE", "/moderation/chat", {**q, "message_id": p["message"]})
+        elif action == "warn":
+            if not reason:
+                raise ApiError(400, "Eine Verwarnung braucht einen Grund")
+            self.call("POST", "/moderation/warnings", q, {"data": {"user_id": p["user"], "reason": reason}})
+        elif action == "settings":
+            allowed = {"slow_mode", "slow_mode_wait_time", "follower_mode", "follower_mode_duration",
+                       "subscriber_mode", "emote_mode"}
+            self.call("PATCH", "/chat/settings", q,
+                      {k: v for k, v in (p.get("settings") or {}).items() if k in allowed})
+        elif action == "send":
+            body = {"broadcaster_id": p["channel"], "sender_id": me, "message": p["text"][:500]}
+            if p.get("reply"):
+                body["reply_parent_message_id"] = p["reply"]
+            r = (self.call("POST", "/chat/messages", body=body).get("data") or [{}])[0]
+            if not r.get("is_sent"):
+                why = (r.get("drop_reason") or {}).get("message", "unbekannter Grund")
+                raise ApiError(400, f"Twitch hat die Nachricht nicht gesendet: {why}")
+        else:
+            raise ApiError(400, "Unbekannte Aktion")
+
+
+class Kick(Platform):
+    name = "kick"
+    api = "https://api.kick.com/public/v1"
+    token_url = "https://id.kick.com/oauth/token"
+
+    def __init__(self):
+        super().__init__()
+        self.pending = {}
+
+    def credentials(self):
+        return {"client_id": store.cfg.get("kick_client_id", ""),
+                "client_secret": store.secret.get("kick_client_secret", "")}
+
+    def headers(self, token):
+        return {"Authorization": f"Bearer {token}"}
+
+    def login_url(self):
+        c = self.credentials()
+        if not (c["client_id"] and c["client_secret"]):
+            raise ApiError(400, "Zuerst Kick Client-ID und Client-Secret eintragen")
+        state, verifier = secrets.token_urlsafe(24), secrets.token_urlsafe(64)
+        self.pending = {state: verifier}
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+        return "https://id.kick.com/oauth/authorize?" + urllib.parse.urlencode({
+            "response_type": "code", "client_id": c["client_id"], "redirect_uri": KICK_REDIRECT,
+            "scope": KICK_SCOPES, "state": state,
+            "code_challenge": challenge, "code_challenge_method": "S256"})
+
+    def finish(self, code, state):
+        verifier = self.pending.pop(state, None)
+        if not verifier or not code:
+            raise ApiError(400, "Kick-Anmeldung ungültig oder abgebrochen, bitte nochmal starten")
+        st, d = http("POST", self.token_url, form={
+            "grant_type": "authorization_code", "code": code, "redirect_uri": KICK_REDIRECT,
+            "code_verifier": verifier, **self.credentials()})
+        if st != 200:
+            raise ApiError(400, f"Kick: {err_text(d) or st}. Stimmt das Client-Secret?")
+        st, u = http("GET", self.api + "/users", self.headers(d["access_token"]))
+        me = (u.get("data") or [{}])[0] if st == 200 else {}
+        self.set_auth({"access_token": d["access_token"], "refresh_token": d["refresh_token"],
+                       "id": str(me.get("user_id", "")), "user": me.get("name", "?")})
+
+    def socket_url(self):
+        """Kick wechselt den Chat-Schluessel gelegentlich, deshalb jedes Mal frisch abfragen."""
+        st, d = http("POST", "https://web.kick.com/api/v1/realtime/connection", body={
+            "client": {"id": str(uuid.uuid4()), "type": "web"},
+            "capabilities": {"accepted_providers": [{"provider": "pusher"}]}})
+        for c in (d.get("data") or {}).get("connections") or [] if st == 200 else []:
+            cred = c.get("credentials") or {}
+            key, cluster = str(cred.get("app_key")), str(cred.get("cluster"))
+            if c.get("provider") == "pusher" and re.fullmatch(r"\w+", key) and re.fullmatch(r"[a-z0-9-]+", cluster):
+                return f"wss://ws-{cluster}.pusher.com/app/{key}?protocol=7&client=js&version=8.4.0&flash=false"
+        raise ApiError(502, f"Kick gibt gerade keinen Chat-Zugang heraus ({st})")
+
+    def channel(self, slug):
+        """Chatroom-ID nachschlagen (dieselbe Abfrage wie die Kick-Webseite)."""
+        cache = store.cfg.setdefault("kick_rooms", {})
+        st = 0
+        for s in dict.fromkeys([slug, slug.replace("_", "-")]):
+            try:
+                st, d = http("GET", f"https://kick.com/api/v2/channels/{s}")
+            except ApiError:
+                st, d = 502, {}
+            if st == 200 and d.get("chatroom"):
+                info = {"slug": s, "id": str(d["user_id"]), "room": str(d["chatroom"]["id"])}
+                if cache.get(slug) != info:
+                    cache[slug] = info
+                    store.save()
+                return info
+            if st != 404:
+                break
+        if slug in cache:
+            return cache[slug]
+        raise ApiError(404 if st == 404 else 502,
+                       f"Kick-Kanal '{slug}' nicht gefunden" if st == 404
+                       else f"Kick gibt den Kanal gerade nicht heraus ({st})")
+
+    def act(self, action, p):
+        if action in ("ban", "timeout", "unban"):
+            body = {"broadcaster_user_id": int(p["channel"]), "user_id": int(p["user"])}
+            if action == "unban":
+                self.call("DELETE", "/moderation/bans", body=body)
+                return
+            if p.get("reason"):
+                body["reason"] = str(p["reason"])[:100]
+            if action == "timeout":
+                body["duration"] = minutes(p, 10080)
+            self.call("POST", "/moderation/bans", body=body)
+        elif action == "delete":
+            if not p.get("message"):
+                raise ApiError(400, "Nachrichten-ID fehlt")
+            self.call("DELETE", "/chat/" + urllib.parse.quote(str(p["message"]), safe=""))
+        elif action == "send":
+            body = {"broadcaster_user_id": int(p["channel"]), "content": p["text"][:500], "type": "user"}
+            if p.get("reply"):
+                body["reply_to_message_id"] = p["reply"]
+            r = self.call("POST", "/chat", body=body).get("data") or {}
+            if not r.get("is_sent"):
+                raise ApiError(400, "Kick hat die Nachricht nicht gesendet")
+        else:
+            raise ApiError(400, "Das bietet die Kick-API nicht an")
+
+
+def minutes(p, maximum):
+    # Fehlende Dauer hiesse bei beiden Plattformen "fuer immer", also nie durchlassen.
+    try:
+        n = int(p["minutes"])
+    except (KeyError, TypeError, ValueError):
+        raise ApiError(400, "Timeout-Dauer fehlt")
+    if not 1 <= n <= maximum:
+        raise ApiError(400, f"Timeout muss zwischen 1 und {maximum} Minuten liegen")
+    return n
+
+
+twitch, kick = Twitch(), Kick()
+platforms = {"twitch": twitch, "kick": kick}
+
+
+def status():
+    try:
+        twitch.validate()
+    except ApiError:
+        pass
+    c = store.cfg
+    return {
+        "version": installer.VERSION,
+        "prefs": {"words": c.get("words", ""), "hover": c.get("hover", True),
+                  "stream": c.get("stream", False)},
+        "channels": {"twitch": c.get("twitch_channel", ""), "kick": c.get("kick_channel", "")},
+        "users": {n: (p.auth or {}).get("user") for n, p in platforms.items()},
+        "setup": {"twitch_client_id": c.get("twitch_client_id", ""),
+                  "kick_client_id": c.get("kick_client_id", ""),
+                  "kick_has_secret": bool(store.secret.get("kick_client_secret")),
+                  "kick_redirect": KICK_REDIRECT},
+    }
+
+
+def post_config(p):
+    with store.lock:
+        for key in ("twitch_channel", "kick_channel"):
+            if key in p:
+                v = str(p[key]).strip().lower()
+                if v and not re.fullmatch(r"[a-z0-9_-]{1,40}", v):
+                    raise ApiError(400, f"Ungültiger Kanalname: {v}")
+                store.cfg[key] = v
+        for key in ("twitch_client_id", "kick_client_id"):
+            if key in p:
+                store.cfg[key] = str(p[key]).strip()
+        if "words" in p:
+            store.cfg["words"] = str(p["words"])[:1000]
+        for key in ("hover", "stream"):
+            if key in p:
+                store.cfg[key] = bool(p[key])
+        if p.get("kick_client_secret"):
+            store.secret["kick_client_secret"] = str(p["kick_client_secret"]).strip()
+        store.save()
+    return status()
+
+
+def post_mod(p):
+    plat = platforms.get(p.get("platform"))
+    if not plat:
+        raise ApiError(400, "Unbekannte Plattform")
+    try:
+        plat.act(p.get("action"), p)
+    except (KeyError, TypeError, ValueError):
+        raise ApiError(400, "Angaben unvollständig")
+    return {"ok": True}
+
+
+def post_logout(p):
+    plat = platforms.get(p.get("platform"))
+    if plat:
+        plat.set_auth(None)
+    return status()
+
+
+server = None
+update_lock = threading.Lock()
+
+
+def stop_soon():
+    # Kurz warten, damit die Antwort noch beim Browser ankommt.
+    threading.Timer(0.5, server.shutdown).start()
+
+
+def post_quit(p):
+    stop_soon()
+    return {"ok": True}
+
+
+def check_update():
+    try:
+        return installer.find_update()
+    except (OSError, ValueError) as e:
+        raise ApiError(502, f"Update-Suche fehlgeschlagen: {e}")
+
+
+def post_update(p):
+    if not update_lock.acquire(blocking=False):
+        raise ApiError(409, "Das Update läuft schon")
+    try:
+        found = check_update()
+        if not found:
+            raise ApiError(400, "MultiChat ist schon aktuell")
+        try:
+            installer.start_update(found)
+        except OSError as e:
+            raise ApiError(502, f"Update fehlgeschlagen: {e}")
+    finally:
+        update_lock.release()
+    stop_soon()
+    return {"version": found["version"]}
+
+
+POST = {
+    "/api/quit": post_quit,
+    "/api/update": post_update,
+    "/api/config": post_config,
+    "/api/mod": post_mod,
+    "/api/logout": post_logout,
+    "/api/twitch/login": lambda p: twitch.start_login(),
+    "/api/twitch/poll": lambda p: twitch.poll_login(),
+}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, code, body, ctype="application/json", extra=()):
+        raw = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(code)
+        for k, v in (("Content-Type", f"{ctype}; charset=utf-8"), ("Content-Length", str(len(raw))),
+                     ("Cache-Control", "no-store"), ("Content-Security-Policy", CSP),
+                     ("X-Content-Type-Options", "nosniff"), *extra):
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def guarded(self, fn):
+        # Host-Pruefung: fremde Webseiten sollen diesen Server nicht ansprechen koennen.
+        if self.headers.get("Host") != f"localhost:{PORT}":
+            return self.reply(403, {"error": f"Bitte {BASE} benutzen"})
+        try:
+            fn()
+        except ApiError as e:
+            self.reply(e.status, {"error": e.message})
+        except ConnectionError:
+            pass
+        except Exception as e:
+            print("Fehler:", repr(e))
+            self.reply(500, {"error": "Interner Fehler, Details im schwarzen Fenster"})
+
+    def do_GET(self):
+        self.guarded(self.get)
+
+    def do_POST(self):
+        self.guarded(self.post)
+
+    def get(self):
+        u = urllib.parse.urlsplit(self.path)
+        q = dict(urllib.parse.parse_qsl(u.query))
+        if u.path in FILES:
+            name, ctype = FILES[u.path]
+            self.reply(200, (WEB / name).read_bytes(), ctype)
+        elif u.path == "/api/status":
+            self.reply(200, status())
+        elif u.path == "/api/update":
+            self.reply(200, {"new": (check_update() or {}).get("version")})
+        elif u.path == "/api/kick/channel":
+            slug = q.get("slug", "")
+            if not re.fullmatch(r"[a-z0-9_-]{1,40}", slug):
+                raise ApiError(400, "Ungültiger Kanalname")
+            self.reply(200, {**kick.channel(slug), "socket": kick.socket_url()})
+        elif u.path == "/api/twitch/ismod":
+            self.reply(200, {"mod": bool(twitch.auth) and twitch.is_mod(q.get("channel", ""))})
+        elif u.path == "/kick/login":
+            self.reply(302, b"", extra=(("Location", kick.login_url()),))
+        elif u.path == "/kick/callback":
+            try:
+                kick.finish(q.get("code"), q.get("state"))
+                text = "Kick ist verbunden. Du kannst diesen Tab schlie&szlig;en."
+            except ApiError as e:
+                text = e.message.replace("&", "&amp;").replace("<", "&lt;")
+            self.reply(200, f"<!doctype html><meta charset=utf-8><title>MultiChat</title>"
+                            f"<body style='font:18px system-ui;padding:3em'>{text}".encode(), "text/html")
+        else:
+            self.reply(404, {"error": "Nicht gefunden"})
+
+    def post(self):
+        size = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(size) if size <= 100_000 else b""
+        # Eigener Header: den koennen fremde Webseiten nicht mitschicken.
+        if self.headers.get("X-MultiChat") != "1":
+            raise ApiError(403, "Nicht erlaubt")
+        fn = POST.get(self.path)
+        if not fn:
+            raise ApiError(404, "Nicht gefunden")
+        try:
+            p = json.loads(raw or b"{}")
+        except ValueError:
+            raise ApiError(400, "Ungültige Anfrage")
+        if not isinstance(p, dict):
+            raise ApiError(400, "Ungültige Anfrage")
+        self.reply(200, fn(p))
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = False  # sonst koennte Windows zwei Instanzen zulassen
+
+
+def main():
+    global server
+    if installer.handle(sys.argv[1:], PORT):
+        return
+    quiet = "--kein-browser" in sys.argv
+    try:
+        server = Server(("127.0.0.1", PORT), Handler)
+    except OSError:
+        print("MultiChat läuft schon, ich öffne nur das Fenster.")
+        if not quiet:
+            webbrowser.open(BASE)
+        return
+    print(f"MultiChat {installer.VERSION} läuft: {BASE}\nDieses Fenster offen lassen. Schließen beendet MultiChat.")
+    if not quiet:
+        webbrowser.open(BASE)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()
