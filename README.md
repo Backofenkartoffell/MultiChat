@@ -2,6 +2,24 @@
 
 Zeigt den Twitch- und Kick-Chat eines Streamers in einem Fenster und lässt dich beide moderieren.
 
+![Twitch- und Kick-Chat in einem Fenster, ein Spammer bekommt einen Timeout](docs/chat.gif)
+
+## Vorschau
+
+**Video dazu, Größe ziehen, Chat unten, rechts oder links**
+
+![Die Linie zwischen Video und Chat wird gezogen, der Chat wechselt die Seite](docs/video.gif)
+
+**Farbschemas und Akzentfarben**
+
+![Wechsel zwischen Dunkel, Hell, OLED-Schwarz und Glas](docs/design.gif)
+
+**Streaming-Modus: Konten, Zugangsdaten und gelöschte Texte verschwinden**
+
+![Der Streaming-Modus blendet private Angaben aus](docs/streaming-modus.gif)
+
+<sub>Alle Namen und Nachrichten in den Vorschauen sind erfunden.</sub>
+
 ## Installieren
 
 1. [MultiChat-Setup.exe herunterladen](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) und starten.
@@ -27,6 +45,8 @@ Beide Seiten verlangen Zwei-Faktor-Anmeldung in deinem Konto.
 - **Maus über eine Nachricht:** Antworten, Löschen, 10 Minuten Timeout, Bannen (zweiter Klick bestätigt).
 - **Klick auf einen Namen:** letzte Nachrichten, andere Timeouts, Grund, Verwarnen (nur Twitch), Entsperren.
 - **Mod-Protokoll rechts:** Aktionen aller Mods. „Aufheben“ nimmt einen Bann oder Timeout zurück.
+- **Video:** Oben einschalten und wählen, ob der Chat unten, rechts oder links davon steht. Die Linie zwischen Video und Chat lässt sich ziehen, Doppelklick setzt sie zurück.
+- **Design:** In den Einstellungen gibt es die Farbschemas Dunkel, Hell, OLED-Schwarz und Glas, eine freie Akzentfarbe, farbige Chatnamen an oder aus und abwechselnd hinterlegte Nachrichten.
 - **Seitenleiste:** Am linken Rand ziehen ändert die Breite, Doppelklick setzt sie zurück. Der Knopf ganz rechts oben blendet sie aus. Ein Klick auf einen Namen zeigt sie wieder, solange das Profil offen ist.
 - **Streaming-Modus:** Der Knopf oben blendet Kontonamen, Client-IDs, Secret, hervorgehobene Wörter und den Text gelöschter Nachrichten aus. Anmelden ist dann gesperrt, weil die Anmeldeseiten Kontodaten zeigen. Kanalnamen, Chat und Mod-Aktionen bleiben sichtbar.
 - **Der Chat hält an,** solange die Maus darüber ist, damit du die richtige Nachricht triffst. Abschaltbar in den Einstellungen.

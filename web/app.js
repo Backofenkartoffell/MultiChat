@@ -45,7 +45,7 @@ async function api(path, body) {
   return d;
 }
 
-const prefs = { words: "", hover: true, stream: false, side_hidden: false, side_width: 320 }; // liegt verschluesselt beim Server, nichts in der Seite
+const prefs = { words: "", hover: true, stream: false, side_hidden: false, side_width: 320, chat_pos: "bottom", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, gradient: false }; // liegt verschluesselt beim Server, nichts in der Seite
 let state = { channels: {}, users: {}, setup: {} };
 const room = { twitch: { id: null, live: false, text: "" }, kick: { id: null, live: false, text: "" } };
 const messages = []; // {platform,id,userId,name,text,time,node,gone}
@@ -96,10 +96,11 @@ function isHit(text) {
   return prefs.words.toLowerCase().split(",").some((w) => w.trim() && t.includes(w.trim()));
 }
 
+let alt = false;
 function push(m) {
   if (m.id && byId.has(m.platform + m.id)) return;
   m.name = m.name || "";
-  const node = m.node = el("div", { class: "msg " + m.platform + (m.system ? " system" : "") });
+  const node = m.node = el("div", { class: "msg " + m.platform + (m.system ? " system" : "") + ((alt = !alt) ? " alt" : "") });
   if (m.quote) node.append(el("span", { class: "quote" }, "Antwort an " + m.quote));
   node.append(el("time", {}, clock(m.time)));
   node.append(logo(m.platform));
@@ -140,17 +141,30 @@ function banButton(run) {
   return b;
 }
 
-// Dunkle Namensfarben aufhellen, sonst sind sie auf dunklem Grund unlesbar.
+// Namensfarben an das Farbschema anpassen: auf dunklem Grund aufhellen, auf hellem abdunkeln.
 function readable(hex, name) {
   if (!/^#[0-9a-f]{6}$/i.test(hex || "")) {
     let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
-    return `hsl(${h} 70% 70%)`;
+    return `hsl(${h} 70% ${light() ? 33 : 70}%)`;
   }
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
   const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
   const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
   const h = !d ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return `hsl(${h * 60} ${s * 100}% ${Math.max(l * 100, 72)}%)`;
+  return `hsl(${h * 60} ${s * 100}% ${light() ? Math.min(l * 100, 33) : Math.max(l * 100, 72)}%)`;
+}
+
+const light = () => document.documentElement.dataset.theme === "light";
+function showDesign(d) {
+  const root = document.documentElement, was = light();
+  root.dataset.theme = d.theme;
+  root.style.setProperty("--accent", d.accent);
+  const [r, g, b] = [1, 3, 5].map((i) => (parseInt(d.accent.slice(i, i + 2), 16) / 255) ** 2.2);
+  root.style.setProperty("--on-accent", 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? "#14161a" : "#ffffff");
+  document.body.classList.toggle("plain-names", !d.name_colors);
+  document.body.classList.toggle("zebra", d.zebra);
+  document.body.classList.toggle("gradient", d.gradient);
+  if (was !== light()) for (const m of messages) if (!m.system) m.node.querySelector(".name").style.color = readable(m.color, m.name);
 }
 
 function strike(platform, test, note) {
@@ -231,15 +245,15 @@ function setSide(px) {
   document.documentElement.style.setProperty("--side", w + "px");
   return w;
 }
-async function saveSide(change) {
+async function savePrefs(change) {
   Object.assign(prefs, change); state.prefs = { ...state.prefs, ...change };
-  showSide();
+  showSide(); showLayout();
   try { await api("/api/config", change); } catch (e) { toast(e.message, true); }
 }
 $("toggle-side").onclick = () => {
   const visible = !document.querySelector("main").classList.contains("noside");
   if (visible && card) closeCard();
-  saveSide({ side_hidden: visible });
+  savePrefs({ side_hidden: visible });
 };
 {
   const r = $("resizer");
@@ -248,19 +262,19 @@ $("toggle-side").onclick = () => {
     if (e.button) return;
     e.preventDefault();
     r.setPointerCapture(e.pointerId);
-    dragging = true; r.classList.add("drag");
+    dragging = true; r.classList.add("drag"); document.body.classList.add("resizing");
     width = $("side").offsetWidth; offset = e.clientX + width;
   };
   r.onpointermove = (e) => { if (dragging) width = setSide(offset - e.clientX); };
   r.onlostpointercapture = () => {
     if (!dragging) return;
-    dragging = false; r.classList.remove("drag");
-    if (width !== prefs.side_width) saveSide({ side_width: width });
+    dragging = false; r.classList.remove("drag"); document.body.classList.remove("resizing");
+    if (width !== prefs.side_width) savePrefs({ side_width: width });
   };
-  r.ondblclick = () => saveSide({ side_width: 320 });
+  r.ondblclick = () => savePrefs({ side_width: 320 });
   r.onkeydown = (e) => {
     const step = { ArrowLeft: 20, ArrowRight: -20 }[e.key];
-    if (step) { e.preventDefault(); saveSide({ side_width: setSide($("side").offsetWidth + step) }); }
+    if (step) { e.preventDefault(); savePrefs({ side_width: setSide($("side").offsetWidth + step) }); }
   };
 }
 
@@ -341,6 +355,7 @@ function header() {
     const r = room[p], u = state.users[p], c = $("conn-" + p);
     c.classList.toggle("off", !r.live);
     const role = !u ? "nur lesen" : prefs.stream ? "angemeldet" : p === "twitch" && twitchMod === false ? `${u}, hier kein Mod` : `als ${u}`;
+    c.title = state.channels[p] ? `${LABEL[p]}: ${state.channels[p]}` : ""; // falls der Name abgeschnitten ist
     c.replaceChildren(el("b", {}, logo(p), state.channels[p] ? `${LABEL[p]}: ${state.channels[p]}` : LABEL[p]),
       el("small", {}, state.channels[p] ? `${r.live ? "live verbunden" : r.text}, ${role}` : "kein Kanal eingetragen"));
   }
@@ -506,9 +521,53 @@ async function startKick(slug) {
 
 /* ---------- Video ---------- */
 $("video").onchange = showVideo;
+$("chatpos").onchange = () => savePrefs({ chat_pos: $("chatpos").value });
+const chatBox = document.querySelector(".chat"), vsplit = $("vsplit");
+let vdrag = null;
+// Die Richtung kommt aus dem Layout, weil schmale Fenster immer untereinander anordnen.
+const direction = () => getComputedStyle(chatBox).flexDirection;
+const sizeKey = () => direction() === "column" ? "video_h" : "video_w";
+function showLayout() {
+  chatBox.dataset.pos = prefs.chat_pos;
+  $("chatpos").value = prefs.chat_pos;
+  if (!vdrag) { setVideo("video_h", prefs.video_h); setVideo("video_w", prefs.video_w); }
+  vsplit.setAttribute("aria-orientation", direction() === "column" ? "horizontal" : "vertical");
+}
+function setVideo(key, percent) {
+  const v = Math.round(Math.max(15, Math.min(85, percent)) * 10) / 10;
+  chatBox.style.setProperty(key === "video_h" ? "--vh" : "--vw", v + "%");
+  return v;
+}
+vsplit.onpointerdown = (e) => {
+  if (e.button) return;
+  e.preventDefault();
+  vsplit.setPointerCapture(e.pointerId);
+  vdrag = { key: sizeKey(), value: prefs[sizeKey()] };
+  vsplit.classList.add("drag"); document.body.classList.add("resizing");
+};
+vsplit.onpointermove = (e) => {
+  if (!vdrag) return;
+  const b = chatBox.getBoundingClientRect(), d = direction();
+  const part = d === "column" ? (e.clientY - b.top) / b.height : d === "row" ? (e.clientX - b.left) / b.width : (b.right - e.clientX) / b.width;
+  vdrag.value = setVideo(vdrag.key, part * 100);
+};
+vsplit.onlostpointercapture = () => {
+  if (!vdrag) return;
+  const { key, value } = vdrag;
+  vdrag = null;
+  vsplit.classList.remove("drag"); document.body.classList.remove("resizing");
+  if (value !== prefs[key]) savePrefs({ [key]: value });
+};
+vsplit.ondblclick = () => savePrefs(sizeKey() === "video_h" ? { video_h: 42 } : { video_w: 65 });
+vsplit.onkeydown = (e) => {
+  const d = direction(), grow = { column: "ArrowDown", row: "ArrowRight", "row-reverse": "ArrowLeft" }[d], shrink = { column: "ArrowUp", row: "ArrowLeft", "row-reverse": "ArrowRight" }[d];
+  if (e.key !== grow && e.key !== shrink) return;
+  e.preventDefault();
+  savePrefs({ [sizeKey()]: setVideo(sizeKey(), prefs[sizeKey()] + (e.key === grow ? 3 : -3)) });
+};
 function showVideo() {
   const p = $("video").value, ch = state.channels[p];
-  $("player").hidden = !ch;
+  $("player").hidden = $("vsplit").hidden = $("chatpos").hidden = !ch;
   $("player").replaceChildren();
   if (p && !ch) toast(`Kein ${LABEL[p]}-Kanal eingetragen.`, true);
   if (!ch) return;
@@ -529,7 +588,8 @@ function applyState(next) {
   Object.assign(prefs, next.prefs);
   document.body.classList.toggle("stream", prefs.stream);
   $("stream").setAttribute("aria-pressed", prefs.stream);
-  showSide();
+  if (!$("setup").open) showDesign(prefs);
+  showSide(); showLayout();
   if (old.channels.twitch !== next.channels.twitch) { startTwitch(next.channels.twitch); }
   else if (old.users.twitch !== next.users.twitch) checkMod();
   if (old.channels.kick !== next.channels.kick) startKick(next.channels.kick);
@@ -538,14 +598,40 @@ function applyState(next) {
 }
 function showLogins() {
   for (const p of ["twitch", "kick"]) {
-    const u = state.users[p];
+    const u = state.users[p], dot = document.querySelector(`[data-tab=${p}] .dot`);
+    dot.classList.toggle("on", !!u);
+    dot.title = u ? "angemeldet" : "nicht angemeldet";
     $("login-" + p).replaceChildren(...(u
-      ? [prefs.stream ? "Angemeldet (Konto ausgeblendet)" : `Angemeldet als ${u}`, el("button", { type: "button", onclick: async () => { try { applyState(await api("/api/logout", { platform: p })); } catch (e) { toast(e.message, true); } } }, "Abmelden")]
-      : [el("button", { type: "button", disabled: prefs.stream, onclick: p === "twitch" ? loginTwitch : loginKick }, `Bei ${LABEL[p]} anmelden`)]));
+      ? [el("span", {}, prefs.stream ? "Angemeldet (Konto ausgeblendet)" : `Angemeldet als ${u}`), el("button", { type: "button", onclick: async () => { try { applyState(await api("/api/logout", { platform: p })); } catch (e) { alertIn(e.message); } } }, "Abmelden")]
+      : [el("span", {}, "Nicht angemeldet, nur mitlesen"), el("button", { type: "button", disabled: prefs.stream, onclick: p === "twitch" ? loginTwitch : loginKick }, `Bei ${LABEL[p]} anmelden`)]));
   }
 }
+/* Design: Vorschau sofort, ohne Speichern beim Schliessen zurueck */
+const ACCENTS = { Lila: "#a970ff", Blau: "#4aa3ff", Türkis: "#2dd4bf", Grün: "#53fc18", Gelb: "#ffbf47", Orange: "#ff8f4d", Rot: "#ff5c6c", Pink: "#ff6ec7" };
+for (const [name, color] of Object.entries(ACCENTS)) {
+  const b = el("button", { type: "button", class: "swatch", title: name, onclick: () => { f.accent.value = color; previewDesign(); } });
+  b.dataset.color = color; b.style.background = color; b.setAttribute("aria-label", name);
+  $("accents").querySelector(".custom").before(b);
+}
+const design = () => ({ theme: f.theme.value, accent: f.accent.value, name_colors: f.name_colors.checked, zebra: f.zebra.checked, gradient: f.gradient.checked });
+function previewDesign() {
+  const d = design();
+  f.gradient.disabled = d.theme !== "glass";
+  showDesign(d);
+  for (const b of document.querySelectorAll(".swatch")) { b.classList.toggle("on", b.dataset.color === d.accent); b.setAttribute("aria-pressed", b.dataset.color === d.accent); }
+}
+document.querySelector("[data-panel=design]").addEventListener("input", previewDesign);
+$("setup").addEventListener("close", () => showDesign(prefs));
+
+function showTab(name) {
+  $("setup").dataset.tab = name;
+  for (const b of document.querySelectorAll("[data-tab]")) b.setAttribute("aria-current", b.dataset.tab === name);
+  for (const s of document.querySelectorAll("[data-panel]")) s.hidden = s.dataset.panel !== name;
+  document.querySelector(".set-body").scrollTop = 0;
+}
+for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => showTab(b.dataset.tab);
 const PRIVATE = ["words", "twitch_client_id", "kick_client_id", "kick_client_secret"];
-function openSetup() {
+function openSetup(tab = "channels") {
   for (const k of ["twitch", "kick"]) { f[k + "_channel"].value = state.channels[k] || ""; f[k + "_client_id"].value = state.setup[k + "_client_id"] || ""; }
   f.kick_client_secret.value = "";
   f.kick_client_secret.placeholder = state.setup.kick_has_secret ? "gespeichert" : "";
@@ -557,20 +643,25 @@ function openSetup() {
     else if (k !== "kick_client_secret") f[k].placeholder = k === "words" ? "z. B. dein Name" : "";
   }
   $("stream-note").hidden = !prefs.stream;
-  f.hover.checked = prefs.hover;
+  f.hover.checked = prefs.hover; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos;
+  f.theme.value = prefs.theme; f.accent.value = prefs.accent; f.name_colors.checked = prefs.name_colors; f.zebra.checked = prefs.zebra; f.gradient.checked = prefs.gradient;
+  previewDesign();
   $("redirect").textContent = state.setup.kick_redirect;
   showLogins();
   $("version").textContent = `Version ${state.version}`;
+  $("setup-msg").textContent = "";
+  for (const p of ["twitch", "kick"]) document.querySelector(`[data-panel=${p}] details`).open = !state.users[p];
+  showTab(tab);
   if (!$("setup").open) $("setup").showModal();
 }
 async function saveSetup() {
   applyState(await api("/api/config", {
-    hover: f.hover.checked,
+    hover: f.hover.checked, side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, ...design(),
     twitch_channel: channelName(f.twitch_channel.value), kick_channel: channelName(f.kick_channel.value),
     ...Object.fromEntries(PRIVATE.filter((k) => !f[k].disabled).map((k) => [k, f[k].value])),
   }));
 }
-$("open-setup").onclick = openSetup;
+$("open-setup").onclick = () => openSetup();
 $("stream").onclick = async () => {
   const on = !prefs.stream;
   // Einschalten wirkt sofort, auch falls das Speichern scheitert.
@@ -578,20 +669,20 @@ $("stream").onclick = async () => {
   try { applyState(await api("/api/config", { stream: on })); } catch (e) { toast(e.message, true); }
 };
 $("setup-close").onclick = () => $("setup").close();
-form.onsubmit = async (e) => { e.preventDefault(); try { await saveSetup(); $("setup").close(); } catch (err) { toast(err.message, true); alertIn(err.message); } };
-// Toasts liegen hinter dem Dialog, darum Fehler zusaetzlich im Dialog zeigen.
+form.onsubmit = async (e) => { e.preventDefault(); try { await saveSetup(); $("setup").close(); } catch (err) { alertIn(err.message); } };
+// Toasts liegen hinter dem Dialog, darum Fehler im Dialog zeigen.
+let alertTimer;
 function alertIn(text) {
-  form.querySelector(".formerr")?.remove();
-  const n = el("p", { class: "formerr" }, text); n.style.color = "var(--danger)";
-  form.querySelector(".actions").before(n);
-  setTimeout(() => n.remove(), 8000);
+  $("setup-msg").textContent = text;
+  clearTimeout(alertTimer);
+  alertTimer = setTimeout(() => { $("setup-msg").textContent = ""; }, 8000);
 }
 
 async function loginTwitch() {
   try {
     await saveSetup();
     const d = await api("/api/twitch/login", {});
-    $("login-twitch").replaceChildren(el("button", { type: "button", onclick: () => window.open(d.url, "_blank", "noopener") }, "Twitch öffnen und bestätigen"), `Code: ${d.code}`);
+    $("login-twitch").replaceChildren(el("span", {}, `Code: ${d.code}`), el("button", { type: "button", class: "primary", onclick: () => window.open(d.url, "_blank", "noopener") }, "Twitch öffnen und bestätigen"));
     const poll = async () => {
       try {
         if ((await api("/api/twitch/poll", {})).done) { applyState(await api("/api/status")); toast("Twitch ist verbunden"); }

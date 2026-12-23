@@ -37,6 +37,8 @@ TWITCH_SCOPES = " ".join([
 ])
 KICK_SCOPES = "user:read channel:read chat:write moderation:ban moderation:chat_message:manage"
 
+THEMES = {"dark": "#14161a", "light": "#ffffff", "oled": "#000000", "glass": "#232936"}  # Name: Startfarbe des Fensters
+
 FILES = {
     "/": ("index.html", "text/html"),
     "/app.js": ("app.js", "text/javascript"),
@@ -442,7 +444,12 @@ def status():
         "version": installer.VERSION,
         "prefs": {"words": c.get("words", ""), "hover": c.get("hover", True),
                   "stream": c.get("stream", False),
-                  "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320)},
+                  "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320),
+                  "chat_pos": c.get("chat_pos", "bottom"),
+                  "video_h": c.get("video_h", 42), "video_w": c.get("video_w", 65),
+                  "theme": c.get("theme", "dark"), "accent": c.get("accent", "#a970ff"),
+                  "name_colors": c.get("name_colors", True), "zebra": c.get("zebra", False),
+                  "gradient": c.get("gradient", False)},
         "channels": {"twitch": c.get("twitch_channel", ""), "kick": c.get("kick_channel", "")},
         "users": {n: (p.auth or {}).get("user") for n, p in platforms.items()},
         "setup": {"twitch_client_id": c.get("twitch_client_id", ""),
@@ -465,14 +472,21 @@ def post_config(p):
                 store.cfg[key] = str(p[key]).strip()
         if "words" in p:
             store.cfg["words"] = str(p["words"])[:1000]
-        for key in ("hover", "stream", "side_hidden"):
+        for key in ("hover", "stream", "side_hidden", "name_colors", "zebra", "gradient"):
             if key in p:
                 store.cfg[key] = bool(p[key])
-        if "side_width" in p:
-            try:
-                store.cfg["side_width"] = max(220, min(1600, int(p["side_width"])))
-            except (TypeError, ValueError):
-                raise ApiError(400, "Ungültige Breite")
+        for key, low, high in (("side_width", 220, 1600), ("video_h", 15, 85), ("video_w", 15, 85)):
+            if key in p:
+                try:
+                    store.cfg[key] = max(low, min(high, round(float(p[key]), 1)))
+                except (TypeError, ValueError, OverflowError):
+                    raise ApiError(400, "Ungültige Größe")
+        if p.get("theme") in THEMES:
+            store.cfg["theme"] = p["theme"]
+        if re.fullmatch(r"#[0-9a-f]{6}", str(p.get("accent"))):
+            store.cfg["accent"] = p["accent"]
+        if p.get("chat_pos") in ("bottom", "right", "left"):
+            store.cfg["chat_pos"] = p["chat_pos"]
         if p.get("kick_client_secret"):
             store.secret["kick_client_secret"] = str(p["kick_client_secret"]).strip()
         store.save()
@@ -592,7 +606,10 @@ class Handler(BaseHTTPRequestHandler):
         q = dict(urllib.parse.parse_qsl(u.query))
         if u.path in FILES:
             name, ctype = FILES[u.path]
-            self.reply(200, (WEB / name).read_bytes(), ctype)
+            raw = (WEB / name).read_bytes()
+            if u.path == "/":  # Theme schon beim Laden setzen, sonst blitzt das dunkle kurz auf
+                raw = raw.replace(b'data-theme="dark"', f'data-theme="{store.cfg.get("theme", "dark")}"'.encode())
+            self.reply(200, raw, ctype)
         elif u.path == "/api/status":
             self.reply(200, status())
         elif u.path == "/api/update":
@@ -664,7 +681,7 @@ def main():
     try:
         import webview
         window = webview.create_window("MultiChat", BASE, width=1280, height=820, min_size=(480, 480),
-                                       background_color="#14161a", text_select=True)
+                                       background_color=THEMES[store.cfg.get("theme", "dark")], text_select=True)
         webview.start(gui="edgechromium")  # laeuft, bis das Fenster geschlossen wird
     except Exception as e:
         installer.message("Das MultiChat-Fenster konnte nicht geöffnet werden. Meist fehlt die "

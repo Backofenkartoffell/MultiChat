@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,23 +10,31 @@
 <header>
   <div class="conn twitch" id="conn-twitch"></div>
   <div class="conn kick" id="conn-kick"></div>
-  <div class="spacer"></div>
-  <input id="search" type="search" placeholder="Name oder Text suchen" aria-label="Chat durchsuchen">
-  <select id="filter" aria-label="Plattform filtern">
-    <option value="">Beide Chats</option><option value="twitch">Nur Twitch</option><option value="kick">Nur Kick</option>
-  </select>
-  <select id="video" aria-label="Stream anzeigen">
-    <option value="">Ohne Video</option><option value="twitch">Video von Twitch</option><option value="kick">Video von Kick</option>
-  </select>
-  <button id="update" class="primary" hidden></button>
-  <button id="stream" aria-pressed="false" title="Blendet Konten, Zugangsdaten und gelöschte Nachrichten aus">Streaming-Modus</button>
-  <button id="open-setup">Einstellungen</button>
-  <button id="toggle-side" aria-controls="side"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3.5" width="16" height="13" rx="2"/><path d="M12.5 3.5v13"/></svg></button>
+  <div class="filters">
+    <input id="search" type="search" placeholder="Name oder Text suchen" aria-label="Chat durchsuchen">
+    <select id="filter" aria-label="Plattform filtern">
+      <option value="">Beide Chats</option><option value="twitch">Nur Twitch</option><option value="kick">Nur Kick</option>
+    </select>
+    <select id="video" aria-label="Stream anzeigen">
+      <option value="">Ohne Video</option><option value="twitch">Video von Twitch</option><option value="kick">Video von Kick</option>
+    </select>
+    <select id="chatpos" aria-label="Position des Chats" title="Wo der Chat neben dem Video steht" hidden>
+      <option value="bottom">Chat unten</option><option value="right">Chat rechts</option><option value="left">Chat links</option>
+    </select>
+  </div>
+  <div class="top-actions">
+    <button id="update" class="primary" hidden></button>
+    <button id="stream" class="icon" aria-pressed="false" aria-label="Streaming-Modus" title="Streaming-Modus: blendet Konten, Zugangsdaten und gelöschte Nachrichten aus"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z"/><circle cx="10" cy="10" r="2.3"/><path d="M3.5 16.5l13-13"/></svg><span>Streaming-Modus</span></button>
+    <button id="open-setup" class="icon" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h7m4 0h5M2 14h3m4 0h9"/><circle cx="11" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg><span>Einstellungen</span></button>
+    <button id="toggle-side" class="icon" aria-controls="side"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3.5" width="16" height="13" rx="2"/><path d="M12.5 3.5v13"/></svg></button>
+  </div>
 </header>
 
 <main>
   <section class="chat">
     <div id="player" hidden></div>
+    <div id="vsplit" role="separator" aria-label="Größe des Videos" tabindex="0" title="Ziehen ändert die Größe, Doppelklick setzt sie zurück" hidden></div>
+    <div class="chatcol">
     <div class="logwrap">
       <div id="log" tabindex="0" aria-label="Chat"></div>
       <button id="resume" hidden></button>
@@ -39,6 +47,7 @@
       <input id="text" maxlength="500" autocomplete="off" placeholder="Nachricht schreiben" aria-label="Nachricht">
       <button class="primary">Senden</button>
     </form>
+    </div>
   </section>
 
   <div id="resizer" role="separator" aria-orientation="vertical" aria-label="Breite der Seitenleiste" tabindex="0" title="Ziehen ändert die Breite, Doppelklick setzt sie zurück"></div>
@@ -63,54 +72,104 @@
 
 <div id="toasts" role="status"></div>
 
-<dialog id="setup">
+<dialog id="setup" aria-labelledby="setup-title">
   <form id="setup-form" method="dialog" autocomplete="off">
-    <div class="dialog-head"><h1>Einstellungen</h1><button type="button" id="setup-close" aria-label="Einstellungen schließen" title="Schließen">✕</button></div>
-    <p id="stream-note" hidden>Streaming-Modus ist an: Konten und Zugangsdaten sind ausgeblendet und gesperrt. Zum Ändern oder Anmelden den Modus oben im Fenster ausschalten.</p>
-    <h2>Kanäle deines Kumpels</h2>
-    <div class="grid">
-      <label>Twitch-Kanal<input name="twitch_channel" placeholder="Name oder Link"></label>
-      <label>Kick-Kanal<input name="kick_channel" placeholder="Name oder Link"></label>
+    <div class="set-head">
+      <h1 id="setup-title">Einstellungen</h1>
+      <button type="button" id="setup-close" aria-label="Einstellungen schließen" title="Schließen">✕</button>
     </div>
-    <label>Wörter hervorheben, mit Komma getrennt<input name="words" placeholder="z. B. dein Name"></label>
-    <label class="check"><input type="checkbox" name="hover"> Chat anhalten, solange die Maus darüber ist</label>
 
-    <h2>Anmelden zum Moderieren</h2>
-    <p class="hint">Zum Mitlesen reicht der Kanalname. Zum Moderieren brauchst du je Plattform einmalig eine kostenlose App-Registrierung.</p>
+    <nav class="set-nav" aria-label="Abschnitte">
+      <button type="button" data-tab="channels">Kanäle</button>
+      <button type="button" data-tab="view">Anzeige</button>
+      <button type="button" data-tab="design">Design</button>
+      <button type="button" data-tab="twitch" class="twitch">Twitch <i class="dot"></i></button>
+      <button type="button" data-tab="kick" class="kick">Kick <i class="dot"></i></button>
+      <button type="button" data-tab="updates">Updates</button>
+    </nav>
 
-    <fieldset class="twitch">
-      <legend>Twitch</legend>
-      <details>
-        <summary>So bekommst du die Client-ID</summary>
-        <ol>
-          <li><a href="https://dev.twitch.tv/console/apps/create" target="_blank" rel="noopener">Twitch-Konsole öffnen</a>. Twitch verlangt dafür aktivierte Zwei-Faktor-Anmeldung.</li>
-          <li>Name frei wählen, OAuth-Redirect-URL: <code>http://localhost</code>, Kategorie: Chat Bot.</li>
-          <li>Client-Typ: <b>Öffentlich</b>. Danach „Erstellen“, dann „Verwalten“ und die Client-ID kopieren.</li>
-        </ol>
-      </details>
-      <label>Client-ID<input name="twitch_client_id"></label>
-      <div class="login" id="login-twitch"></div>
-    </fieldset>
+    <div class="set-body">
+      <p id="stream-note" hidden>Streaming-Modus ist an: Konten und Zugangsdaten sind ausgeblendet und gesperrt. Zum Ändern oder Anmelden den Modus oben im Fenster ausschalten.</p>
 
-    <fieldset class="kick">
-      <legend>Kick</legend>
-      <details>
-        <summary>So bekommst du Client-ID und Secret</summary>
-        <ol>
-          <li><a href="https://kick.com/settings/developer" target="_blank" rel="noopener">Kick-Entwicklerseite öffnen</a>. Zwei-Faktor-Anmeldung muss in Kick an sein.</li>
-          <li>App anlegen, Redirect-URL genau so: <code id="redirect"></code></li>
-          <li>Rechte ankreuzen: Nutzer lesen, Kanal lesen, Chat schreiben, Bannen, Nachrichten moderieren.</li>
-        </ol>
-      </details>
-      <div class="grid">
-        <label>Client-ID<input name="kick_client_id"></label>
-        <label>Client-Secret<input name="kick_client_secret" type="password" autocomplete="new-password"></label>
-      </div>
-      <div class="login" id="login-kick"></div>
-    </fieldset>
+      <section data-panel="channels">
+        <h2>Kanäle</h2>
+        <p class="hint">Welche Chats MultiChat zeigt. Zum Mitlesen reicht das schon.</p>
+        <label class="field">Twitch-Kanal<input name="twitch_channel" placeholder="Name oder Link"></label>
+        <label class="field">Kick-Kanal<input name="kick_channel" placeholder="Name oder Link"></label>
+      </section>
 
-    <p class="hint version"><span id="version"></span> <button type="button" id="check-update">Nach Updates suchen</button></p>
-    <div class="actions"><button class="primary" id="setup-save">Speichern</button></div>
+      <section data-panel="view">
+        <h2>Anzeige</h2>
+        <p class="hint">Wie Chat, Video und Seitenleiste aussehen.</p>
+        <label class="field">Wörter hervorheben<input name="words" placeholder="z. B. dein Name"><small>Mehrere Wörter mit Komma trennen.</small></label>
+        <label class="field">Chat neben dem Video
+          <select name="chat_pos"><option value="bottom">Unten</option><option value="right">Rechts</option><option value="left">Links</option></select>
+        </label>
+        <label class="check"><input type="checkbox" name="hover"><span>Chat anhalten, solange die Maus darüber ist<small>So triffst du beim Moderieren die richtige Nachricht.</small></span></label>
+        <label class="check"><input type="checkbox" name="side"><span>Seitenleiste zeigen<small>Mit Chatmodus und Mod-Protokoll.</small></span></label>
+      </section>
+
+      <section data-panel="design">
+        <h2>Design</h2>
+        <p class="hint">Du siehst Änderungen sofort. Erst „Speichern“ behält sie.</p>
+        <fieldset><legend>Farbschema</legend>
+          <div class="themes">
+            <label data-theme="dark"><input type="radio" name="theme" value="dark"><i><b></b><b></b><b></b></i>Dunkel</label>
+            <label data-theme="light"><input type="radio" name="theme" value="light"><i><b></b><b></b><b></b></i>Hell</label>
+            <label data-theme="oled"><input type="radio" name="theme" value="oled"><i><b></b><b></b><b></b></i>OLED-Schwarz</label>
+            <label data-theme="glass"><input type="radio" name="theme" value="glass"><i><b></b><b></b><b></b></i>Glas</label>
+          </div>
+        </fieldset>
+        <fieldset><legend>Akzentfarbe</legend>
+          <div class="accents" id="accents">
+            <label class="custom">Eigene Farbe<input type="color" name="accent"></label>
+          </div>
+        </fieldset>
+        <label class="check"><input type="checkbox" name="name_colors"><span>Farbige Chatnamen<small>Aus: alle Namen in der normalen Textfarbe.</small></span></label>
+        <label class="check"><input type="checkbox" name="zebra"><span>Nachrichten abwechselnd hinterlegen<small>Macht lange Chats leichter lesbar.</small></span></label>
+        <label class="check"><input type="checkbox" name="gradient"><span>Farbverlauf im Glas-Design<small>Färbt den Hintergrund mit der Akzentfarbe. Nur beim Farbschema Glas.</small></span></label>
+      </section>
+
+      <section data-panel="twitch" class="twitch">
+        <h2>Twitch</h2>
+        <p class="hint">Zum Schreiben und Moderieren. Du brauchst einmalig eine kostenlose App-Registrierung.</p>
+        <div class="login" id="login-twitch"></div>
+        <label class="field">Client-ID<input name="twitch_client_id"></label>
+        <details>
+          <summary>So bekommst du die Client-ID</summary>
+          <ol>
+            <li><a href="https://dev.twitch.tv/console/apps/create" target="_blank" rel="noopener">Twitch-Konsole öffnen</a>. Twitch verlangt dafür aktivierte Zwei-Faktor-Anmeldung.</li>
+            <li>Name frei wählen, OAuth-Redirect-URL: <code>http://localhost</code>, Kategorie: Chat Bot.</li>
+            <li>Client-Typ: <b>Öffentlich</b>. Danach „Erstellen“, dann „Verwalten“ und die Client-ID kopieren.</li>
+          </ol>
+        </details>
+      </section>
+
+      <section data-panel="kick" class="kick">
+        <h2>Kick</h2>
+        <p class="hint">Zum Schreiben und Moderieren. Du brauchst einmalig eine kostenlose App-Registrierung.</p>
+        <div class="login" id="login-kick"></div>
+        <label class="field">Client-ID<input name="kick_client_id"></label>
+        <label class="field">Client-Secret<input name="kick_client_secret" type="password" autocomplete="new-password"><small>Bleibt verschlüsselt auf deinem PC. Nie weitergeben.</small></label>
+        <details>
+          <summary>So bekommst du Client-ID und Secret</summary>
+          <ol>
+            <li><a href="https://kick.com/settings/developer" target="_blank" rel="noopener">Kick-Entwicklerseite öffnen</a>. Zwei-Faktor-Anmeldung muss in Kick an sein.</li>
+            <li>App anlegen, Redirect-URL genau so: <code id="redirect"></code></li>
+            <li>Rechte ankreuzen: Nutzer lesen, Kanal lesen, Chat schreiben, Bannen, Nachrichten moderieren.</li>
+          </ol>
+        </details>
+      </section>
+
+      <section data-panel="updates">
+        <h2>Updates</h2>
+        <p class="hint">Neue Versionen kommen von GitHub. Einstellungen und Anmeldungen bleiben dabei erhalten.</p>
+        <p id="version"></p>
+        <button type="button" id="check-update">Nach Updates suchen</button>
+      </section>
+    </div>
+
+    <div class="set-foot"><p id="setup-msg" role="alert"></p><button class="primary" id="setup-save">Speichern</button></div>
   </form>
 </dialog>
 <script src="/app.js"></script>
