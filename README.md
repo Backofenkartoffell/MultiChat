@@ -1,10 +1,14 @@
 # MultiChat
 
-Zeigt den Twitch- und Kick-Chat eines Streamers in einem Fenster und lässt dich beide moderieren.
+Zeigt den Twitch- und Kick-Chat eines Streamers in einem Fenster und lässt dich beide moderieren. Zwischen mehreren Streamern wechselst du mit einem Klick.
 
 ![Twitch- und Kick-Chat in einem Fenster, ein Spammer bekommt einen Timeout](docs/chat.gif)
 
 ## Vorschau
+
+**Ein Profil je Streamer, Mod-Werkzeuge an oder aus**
+
+![Oben wird von einem Streamer zum nächsten gewechselt, dann werden die Mod-Werkzeuge aus- und wieder eingeblendet](docs/streamer.gif)
 
 **Video dazu, Größe ziehen, Chat unten, rechts oder links**
 
@@ -33,7 +37,7 @@ Die EXE ist nicht signiert. Zeigt Windows „Der Computer wurde durch Windows ge
 
 ## Einrichten
 
-1. In den Einstellungen den Twitch- und Kick-Kanal deines Kumpels eintragen. Zum Mitlesen reicht das.
+1. In den Einstellungen unter „Streamer“ ein Profil für deinen Kumpel anlegen und seinen Twitch- und Kick-Kanal eintragen. Zum Mitlesen reicht das.
 2. Dein Kumpel muss dich auf beiden Plattformen zum Mod machen: `/mod deinname` im jeweiligen Chat.
 3. **Twitch:** Auf https://dev.twitch.tv/console/apps/create eine App anlegen (Redirect-URL `http://localhost`, Kategorie Chat Bot, Client-Typ Öffentlich). Client-ID eintragen und auf „Bei Twitch anmelden“ klicken.
 4. **Kick:** Auf https://kick.com/settings/developer eine App anlegen (Redirect-URL `http://localhost:8765/kick/callback`). Rechte: Nutzer lesen, Kanal lesen, Chat schreiben, Bannen, Nachrichten moderieren. Client-ID und Secret eintragen und auf „Bei Kick anmelden“ klicken.
@@ -44,6 +48,8 @@ Beide Seiten verlangen Zwei-Faktor-Anmeldung in deinem Konto.
 
 - **Maus über eine Nachricht:** Antworten, Löschen, 10 Minuten Timeout, Bannen (zweiter Klick bestätigt).
 - **Klick auf einen Namen:** letzte Nachrichten, andere Timeouts, Grund, Verwarnen (nur Twitch), Entsperren.
+- **Streamer wechseln:** Oben links wählst du, wessen Chat du siehst. Weitere Profile legst du in den Einstellungen unter „Streamer“ an. Beim Wechsel beginnt der Chat neu.
+- **Mod an / Mod aus:** Der Knopf neben den Einstellungen blendet alle Mod-Werkzeuge ein oder aus, zum Beispiel wenn du nur zuschauen willst.
 - **Mod-Protokoll rechts:** Aktionen aller Mods. „Aufheben“ nimmt einen Bann oder Timeout zurück.
 - **Video:** Oben einschalten und wählen, ob der Chat unten, rechts oder links davon steht. Die Linie zwischen Video und Chat lässt sich ziehen, Doppelklick setzt sie zurück.
 - **Design:** In den Einstellungen gibt es die Farbschemas Dunkel, Hell, OLED-Schwarz und Glas, eine freie Akzentfarbe, farbige Chatnamen an oder aus und abwechselnd hinterlegte Nachrichten. Beim Farbschema Glas ist das Fenster durchsichtig, mit Reglern für Milchglas und Tönung.

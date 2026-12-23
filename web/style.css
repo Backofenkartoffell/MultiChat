@@ -212,13 +212,13 @@ a { color: var(--link); }
 @media (max-width: 1470px) { .icon span { display: none; } .icon { padding: 6px 8px; } }
 @media (max-width: 1200px) {
   header { flex-wrap: wrap; }
-  .conn { flex: 0 1 auto; max-width: calc((100% - 150px) / 2 - 18px); }
+  .conn { flex: 0 1 auto; max-width: calc((100% - 460px) / 2 - 18px); }
   .top-actions { margin-left: auto; }
   .filters { order: 1; flex: 1 0 100%; min-width: 0; }
   #search { max-width: none; }
   .filters select { flex: 0 1 auto; min-width: 0; }
 }
-@media (max-width: 1200px) { header:has(#update:not([hidden])) .conn { max-width: calc((100% - 310px) / 2 - 18px); } }
+@media (max-width: 1200px) { header:has(#update:not([hidden])) .conn { max-width: calc((100% - 620px) / 2 - 18px); } }
 @media (max-width: 760px) {
   main, main.noside { grid-template-columns: minmax(0, 1fr); }
   main:not(.noside) { grid-template-rows: minmax(0, 1fr) 35%; }
@@ -233,3 +233,30 @@ a { color: var(--link); }
   #setup-form { grid-template: "head" auto "nav" auto "body" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); }
   .set-nav { flex-direction: row; padding: 8px; border-right: 0; border-bottom: 1px solid var(--line); }
 }
+
+/* Streamer-Profile */
+#streamer { flex: 0 1 auto; min-width: 90px; max-width: 210px; font-weight: 600; margin-right: 6px; text-overflow: ellipsis; border-color: var(--accent); }
+#streamer-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+#streamer-list li { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 10px; align-items: end; padding: 10px 12px; border: 1px solid var(--line); border-radius: 7px; }
+#streamer-list li.now { border-color: var(--accent); }
+#streamer-list label span { display: block; font-size: 12.5px; color: var(--dim); margin-bottom: 4px; }
+#streamer-list input { width: 100%; }
+
+/* Mod-Modus */
+.tools .modonly { display: flex; gap: 3px; }
+.nomod .modonly, .nomod #modes, .nomod .modlog { display: none; }
+#modmode b { font-weight: 600; }
+#modmode[aria-pressed=true] { color: var(--accent); border-color: var(--accent); }
+#modmode[aria-pressed=false] { color: var(--dim); }
+#modmode[aria-pressed=false] .tick { display: none; }
+
+/* Schmal: Zeile 1 Streamer und Knoepfe, Zeile 2 Verbindungen, Zeile 3 Suche und Filter */
+@media (max-width: 900px) {
+  #streamer { flex: 1 1 calc(100% - 225px); max-width: none; margin: 0; }
+  .top-actions { order: 1; }
+  header .conn, header:has(#update:not([hidden])) .conn { order: 2; flex: 1 1 40%; max-width: none; }
+  .filters { order: 3; }
+  header:has(#update:not([hidden])) #streamer { max-width: none; flex-basis: 100%; }
+  header:has(#update:not([hidden])) .top-actions { flex: 1 0 100%; justify-content: flex-end; }
+}
+@media (max-width: 620px) { #streamer-list li { grid-template-columns: 1fr 1fr; } }

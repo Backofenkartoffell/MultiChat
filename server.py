@@ -435,23 +435,71 @@ twitch, kick = Twitch(), Kick()
 platforms = {"twitch": twitch, "kick": kick}
 
 
+MAX_STREAMERS = 30
+
+
+def streamers():
+    """Profile: je Streamer ein Twitch- und/oder Kick-Kanal."""
+    c = store.cfg
+    if "streamers" in c:
+        return c["streamers"]
+    # Aeltere Versionen kannten nur einen Kanal je Plattform (die Testversion 1.5 Listen).
+    lists = c.get("channels") or {n: [c[n + "_channel"]] if c.get(n + "_channel") else [] for n in platforms}
+    t, k = lists.get("twitch", []), lists.get("kick", [])
+    if len(t) <= 1 and len(k) <= 1:
+        pairs = [("".join(t), "".join(k))] if t or k else []
+    else:
+        pairs = [(n if n in t else "", n if n in k else "") for n in dict.fromkeys(t + k)]
+    return [{"id": f"s{i}", "name": a or b, "twitch": a, "kick": b} for i, (a, b) in enumerate(pairs, 1)]
+
+
+def active_streamer():
+    found = streamers()
+    return next((x for x in found if x["id"] == store.cfg.get("streamer")), found[0] if found else None)
+
+
+def clean_streamers(value):
+    if not isinstance(value, list) or not all(isinstance(x, dict) for x in value):
+        raise ApiError(400, "Ungültige Streamer-Liste")
+    out, used = [], set()
+    for x in value:
+        chans = {n: str(x.get(n) or "").strip().lower() for n in platforms}
+        name = " ".join(str(x.get("name") or "").split())[:40]
+        for v in chans.values():
+            if v and not re.fullmatch(r"[a-z0-9_-]{1,40}", v):
+                raise ApiError(400, f"Ungültiger Kanalname: {v}")
+        if not any(chans.values()):
+            if name:
+                raise ApiError(400, f"Bei {name} fehlt der Twitch- oder Kick-Kanal")
+            continue  # leere Zeile
+        key = str(x.get("id") or "")
+        if not re.fullmatch(r"[a-z0-9]{1,16}", key) or key in used:
+            key = secrets.token_hex(4)
+        used.add(key)
+        out.append({"id": key, "name": name or chans["twitch"] or chans["kick"], **chans})
+    if len(out) > MAX_STREAMERS:
+        raise ApiError(400, f"Höchstens {MAX_STREAMERS} Streamer")
+    return out
+
+
 def status():
     try:
         twitch.validate()
     except ApiError:
         pass
-    c = store.cfg
+    c, active = store.cfg, active_streamer() or {}
     return {
         "version": installer.VERSION,
         "prefs": {"words": c.get("words", ""), "hover": c.get("hover", True),
-                  "stream": c.get("stream", False),
+                  "stream": c.get("stream", False), "mod": c.get("mod", True),
                   "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320),
                   "chat_pos": c.get("chat_pos", "bottom"),
                   "video_h": c.get("video_h", 42), "video_w": c.get("video_w", 65),
                   "theme": c.get("theme", "dark"), "accent": c.get("accent", "#a970ff"),
                   "name_colors": c.get("name_colors", True), "zebra": c.get("zebra", False),
                   "frost": c.get("frost", 40), "tint": max(50, c.get("tint", 65))},
-        "channels": {"twitch": c.get("twitch_channel", ""), "kick": c.get("kick_channel", "")},
+        "streamers": streamers(), "active": active.get("id"),
+        "channels": {n: active.get(n, "") for n in platforms},
         "users": {n: (p.auth or {}).get("user") for n, p in platforms.items()},
         "setup": {"twitch_client_id": c.get("twitch_client_id", ""),
                   "kick_client_id": c.get("kick_client_id", ""),
@@ -462,18 +510,18 @@ def status():
 
 def post_config(p):
     with store.lock:
-        for key in ("twitch_channel", "kick_channel"):
-            if key in p:
-                v = str(p[key]).strip().lower()
-                if v and not re.fullmatch(r"[a-z0-9_-]{1,40}", v):
-                    raise ApiError(400, f"Ungültiger Kanalname: {v}")
-                store.cfg[key] = v
+        if "streamers" in p:
+            store.cfg["streamers"] = clean_streamers(p["streamers"])
+        if "streamer" in p:
+            if not any(x["id"] == p["streamer"] for x in streamers()):
+                raise ApiError(400, "Diesen Streamer gibt es nicht mehr")
+            store.cfg["streamer"] = p["streamer"]
         for key in ("twitch_client_id", "kick_client_id"):
             if key in p:
                 store.cfg[key] = str(p[key]).strip()
         if "words" in p:
             store.cfg["words"] = str(p["words"])[:1000]
-        for key in ("hover", "stream", "side_hidden", "name_colors", "zebra"):
+        for key in ("hover", "stream", "mod", "side_hidden", "name_colors", "zebra"):
             if key in p:
                 store.cfg[key] = bool(p[key])
         for key, low, high in (("side_width", 220, 1600), ("video_h", 15, 85), ("video_w", 15, 85),

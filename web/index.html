@@ -18,11 +18,12 @@
   </div>
 </div>
 <header>
+  <select id="streamer" aria-label="Streamer wechseln" title="Streamer wechseln"></select>
   <div class="conn twitch" id="conn-twitch"></div>
   <div class="conn kick" id="conn-kick"></div>
   <div class="filters">
     <input id="search" type="search" placeholder="Name oder Text suchen" aria-label="Chat durchsuchen">
-    <select id="filter" aria-label="Plattform filtern">
+    <select id="filter" aria-label="Chats filtern">
       <option value="">Beide Chats</option><option value="twitch">Nur Twitch</option><option value="kick">Nur Kick</option>
     </select>
     <select id="video" aria-label="Stream anzeigen">
@@ -34,6 +35,7 @@
   </div>
   <div class="top-actions">
     <button id="update" class="primary" hidden></button>
+    <button id="modmode" class="icon" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.2l6.5 2.3v4.7c0 4-2.7 7-6.5 8.6-3.8-1.6-6.5-4.6-6.5-8.6V4.5z"/><path class="tick" d="M7 9.8l2.2 2.2L13.2 7.8"/></svg><b id="modtext">Mod an</b></button>
     <button id="open-setup" class="icon" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h7m4 0h5M2 14h3m4 0h9"/><circle cx="11" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg><span>Einstellungen</span></button>
     <button id="toggle-side" class="icon" aria-controls="side"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3.5" width="16" height="13" rx="2"/><path d="M12.5 3.5v13"/></svg></button>
   </div>
@@ -90,7 +92,7 @@
     </div>
 
     <nav class="set-nav" aria-label="Abschnitte">
-      <button type="button" data-tab="channels">Kanäle</button>
+      <button type="button" data-tab="channels">Streamer</button>
       <button type="button" data-tab="view">Anzeige</button>
       <button type="button" data-tab="design">Design</button>
       <button type="button" data-tab="twitch" class="twitch">Twitch <i class="dot"></i></button>
@@ -102,10 +104,10 @@
       <p id="stream-note" hidden>Streaming-Modus ist an: Konten und Zugangsdaten sind ausgeblendet und gesperrt. Zum Ändern oder Anmelden den Modus oben ausschalten.</p>
 
       <section data-panel="channels">
-        <h2>Kanäle</h2>
-        <p class="hint">Welche Chats MultiChat zeigt. Zum Mitlesen reicht das schon.</p>
-        <label class="field">Twitch-Kanal<input name="twitch_channel" placeholder="Name oder Link"></label>
-        <label class="field">Kick-Kanal<input name="kick_channel" placeholder="Name oder Link"></label>
+        <h2>Streamer</h2>
+        <p class="hint">Je Streamer ein Profil mit Twitch, Kick oder beidem. Oben links im Fenster wechselst du zwischen ihnen.</p>
+        <ul id="streamer-list"></ul>
+        <button type="button" id="add-streamer">Streamer hinzufügen</button>
       </section>
 
       <section data-panel="view">
@@ -183,7 +185,7 @@
     </div>
 
     <div class="set-foot"><p id="setup-msg" role="alert"></p><button class="primary" id="setup-save">Speichern</button></div>
-    <div class="set-foot" id="ask-save" role="alertdialog" aria-labelledby="ask-text" hidden><p id="ask-text">Änderungen am Design speichern?</p><button type="button" id="ask-no">Nicht speichern</button><button class="primary" id="ask-yes">Speichern</button></div>
+    <div class="set-foot" id="ask-save" role="alertdialog" aria-labelledby="ask-text" hidden><p id="ask-text">Änderungen speichern?</p><button type="button" id="ask-no">Nicht speichern</button><button class="primary" id="ask-yes">Speichern</button></div>
   </form>
 </dialog>
 <script src="/app.js"></script>
