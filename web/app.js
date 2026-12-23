@@ -40,12 +40,12 @@ async function api(path, body) {
       method: "POST", headers: { "X-MultiChat": "1", "Content-Type": "application/json" }, body: JSON.stringify(body),
     });
     d = await r.json();
-  } catch { throw new Error("MultiChat-Server nicht erreichbar. Läuft das schwarze Fenster noch?"); }
+  } catch { throw new Error("MultiChat reagiert nicht. Bitte neu starten."); }
   if (!r.ok) throw new Error(d.error || "Fehler " + r.status);
   return d;
 }
 
-const prefs = { words: "", hover: true, stream: false }; // liegt verschluesselt beim Server, nichts im Browser
+const prefs = { words: "", hover: true, stream: false }; // liegt verschluesselt beim Server, nichts in der Seite
 let state = { channels: {}, users: {}, setup: {} };
 const room = { twitch: { id: null, live: false, text: "" }, kick: { id: null, live: false, text: "" } };
 const messages = []; // {platform,id,userId,name,text,time,node,gone}

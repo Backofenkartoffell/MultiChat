@@ -1,7 +1,7 @@
 """MultiChat: Twitch- und Kick-Chat zusammen lesen und moderieren.
 
-Laeuft nur auf diesem PC (localhost). Den Chat liest die Browser-Seite direkt,
-dieser Server kuemmert sich um Anmeldung, Tokens und Mod-Aktionen.
+Laeuft nur auf diesem PC (localhost). Das Programmfenster zeigt die Seite aus web/ an
+und liest den Chat direkt, dieser Server kuemmert sich um Anmeldung, Tokens und Mod-Aktionen.
 """
 import base64
 import ctypes
@@ -17,7 +17,6 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -492,13 +491,20 @@ def post_logout(p):
     return status()
 
 
-server = None
+server = window = None
 update_lock = threading.Lock()
 
 
 def stop_soon():
-    # Kurz warten, damit die Antwort noch beim Browser ankommt.
-    threading.Timer(0.5, server.shutdown).start()
+    # Kurz warten, damit die Antwort noch ankommt. Ohne Fenster beendet sich main() von selbst.
+    threading.Timer(0.5, window.destroy).start()
+
+
+def post_show(p):
+    if window:
+        window.restore()
+        window.show()
+    return {"ok": bool(window)}
 
 
 def post_quit(p):
@@ -532,6 +538,7 @@ def post_update(p):
 
 POST = {
     "/api/quit": post_quit,
+    "/api/show": post_show,
     "/api/update": post_update,
     "/api/config": post_config,
     "/api/mod": post_mod,
@@ -566,8 +573,7 @@ class Handler(BaseHTTPRequestHandler):
         except ConnectionError:
             pass
         except Exception as e:
-            print("Fehler:", repr(e))
-            self.reply(500, {"error": "Interner Fehler, Details im schwarzen Fenster"})
+            self.reply(500, {"error": f"Interner Fehler: {e!r}"})
 
     def do_GET(self):
         self.guarded(self.get)
@@ -597,7 +603,7 @@ class Handler(BaseHTTPRequestHandler):
         elif u.path == "/kick/callback":
             try:
                 kick.finish(q.get("code"), q.get("state"))
-                text = "Kick ist verbunden. Du kannst diesen Tab schlie&szlig;en."
+                text = "Kick ist verbunden. Du kannst diese Seite schlie&szlig;en und zu MultiChat zur&uuml;ckgehen."
             except ApiError as e:
                 text = e.message.replace("&", "&amp;").replace("<", "&lt;")
             self.reply(200, f"<!doctype html><meta charset=utf-8><title>MultiChat</title>"
@@ -628,25 +634,36 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = False  # sonst koennte Windows zwei Instanzen zulassen
 
 
+def show_running():
+    """Holt das Fenster einer schon laufenden App nach vorn. False, wenn dort etwas anderes laeuft."""
+    try:
+        st, d = http("POST", f"{BASE}/api/show", {"X-MultiChat": "1"}, body={})
+        return st == 200 and d.get("ok") is True
+    except ApiError:
+        return False
+
+
 def main():
-    global server
+    global server, window
     if installer.handle(sys.argv[1:], PORT):
         return
-    quiet = "--kein-browser" in sys.argv
     try:
         server = Server(("127.0.0.1", PORT), Handler)
     except OSError:
-        print("MultiChat läuft schon, ich öffne nur das Fenster.")
-        if not quiet:
-            webbrowser.open(BASE)
+        if not show_running():
+            installer.message(f"MultiChat kann nicht starten: Port {PORT} wird schon von einem anderen "
+                              "Programm oder einer alten MultiChat-Version benutzt.", error=True)
         return
-    print(f"MultiChat {installer.VERSION} läuft: {BASE}\nDieses Fenster offen lassen. Schließen beendet MultiChat.")
-    if not quiet:
-        webbrowser.open(BASE)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
+        import webview
+        window = webview.create_window("MultiChat", BASE, width=1280, height=820, min_size=(480, 480),
+                                       background_color="#14161a", text_select=True)
+        webview.start(gui="edgechromium")  # laeuft, bis das Fenster geschlossen wird
+    except Exception as e:
+        installer.message("Das MultiChat-Fenster konnte nicht geöffnet werden. Meist fehlt die "
+                          f"Microsoft Edge WebView2-Laufzeit.\n\n{e}", error=True)
+    server.shutdown()
 
 
 if __name__ == "__main__":

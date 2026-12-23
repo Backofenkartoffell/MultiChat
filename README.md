@@ -5,7 +5,7 @@ Zeigt den Twitch- und Kick-Chat eines Streamers in einem Fenster und lässt dich
 ## Installieren
 
 1. [MultiChat-Setup.exe herunterladen](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) und starten.
-2. MultiChat landet im Startmenü und auf dem Desktop und öffnet sich im Browser. Das schwarze Fenster muss offen bleiben. Wenn du es schließt, ist MultiChat beendet.
+2. MultiChat landet im Startmenü und auf dem Desktop und öffnet sich in einem eigenen Fenster. Nur die Anmeldung bei Twitch und Kick läuft einmalig über deinen Browser.
 
 Die EXE ist nicht signiert. Zeigt Windows „Der Computer wurde durch Windows geschützt“, geht es über „Weitere Informationen“ und „Trotzdem ausführen“ weiter.
 
@@ -42,7 +42,7 @@ Beide Seiten verlangen Zwei-Faktor-Anmeldung in deinem Konto.
 Braucht Python 3 auf Windows. `start.bat` startet direkt aus dem Quellcode, `bauen.ps1` baut die Setup-Datei:
 
 ```powershell
-python -m pip install pyinstaller
+python -m pip install pyinstaller pywebview
 powershell -ExecutionPolicy Bypass -File bauen.ps1
 ```
 

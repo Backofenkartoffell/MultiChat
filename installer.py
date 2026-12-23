@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 REPO = "Backofenkartoffell/MultiChat"
 ASSET = "MultiChat-Setup.exe"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\MultiChat"
@@ -27,12 +27,15 @@ def default_dir():
     return Path(os.environ["LOCALAPPDATA"]) / "Programs" / "MultiChat"
 
 
+def message(text, error=False):
+    ctypes.windll.user32.MessageBoxW(None, text, "MultiChat", 0x40010 if error else 0x40040)
+
+
 def _spawn(args):
     # Ohne RESET_ENVIRONMENT wuerde die neue EXE die entpackten Dateien der alten benutzen.
     env = {k: v for k, v in os.environ.items() if not k.startswith("_PYI")}
     env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
-    subprocess.Popen(args, env=env, cwd=tempfile.gettempdir(), close_fds=True,
-                     creationflags=subprocess.CREATE_NEW_CONSOLE)
+    subprocess.Popen(args, env=env, cwd=tempfile.gettempdir(), close_fds=True)
 
 
 # ---------- Updates ----------
@@ -109,7 +112,8 @@ foreach ($d in 'Programs', 'Desktop') {
 def _powershell(script, exe):
     ps = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
     subprocess.run([str(ps), "-NoProfile", "-NonInteractive", "-Command", script], check=True,
-                   capture_output=True, timeout=60, env={**os.environ, "MC_EXE": str(exe), "MC_DIR": str(exe.parent)})
+                   capture_output=True, timeout=60,
+                   creationflags=subprocess.CREATE_NO_WINDOW, env={**os.environ, "MC_EXE": str(exe), "MC_DIR": str(exe.parent)})
 
 
 def _quit_running(port):
@@ -124,7 +128,6 @@ def _quit_running(port):
 def install(target, update, port):
     target = Path(target) if target else default_dir()
     exe, src = target / "MultiChat.exe", Path(sys.executable)
-    print(f"MultiChat {VERSION} wird installiert nach\n{target}\n")
     target.mkdir(parents=True, exist_ok=True)
     tmp = target / "MultiChat.neu"
     shutil.copyfile(src, tmp)
@@ -150,9 +153,7 @@ def install(target, update, port):
                 winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, 1)
         if not update:  # bei Updates geloeschte Verknuepfungen nicht wieder anlegen
             _powershell(SHORTCUTS, exe)
-    print("Fertig. MultiChat startet jetzt.")
-    # Beim Update ist der Browser-Tab noch offen und laedt sich selbst neu.
-    _spawn([str(exe)] + (["--kein-browser"] if update else []))
+    _spawn([str(exe)])
 
 
 def uninstall(port):
@@ -192,6 +193,5 @@ def handle(argv, port):
             target = argv[argv.index("--ziel") + 1] if "--ziel" in argv else None
             install(target, "--update" in argv, port)
     except (OSError, IndexError, subprocess.SubprocessError) as e:
-        print(f"\nDas hat nicht geklappt: {e}")
-        input("Enter drücken zum Schließen.")
+        message(f"Das hat nicht geklappt: {e}", error=True)
     return True
