@@ -24,7 +24,14 @@ header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding:
 .conn small { color: var(--dim); }
 .conn.off { border-left-color: var(--line); }
 
-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 7px min(var(--side, 320px), 65vw); }
+main.noside { grid-template-columns: minmax(0, 1fr); }
+.noside #resizer, .noside aside { display: none; }
+#resizer { cursor: col-resize; background: var(--panel); border-left: 1px solid var(--line); touch-action: none; }
+#resizer:hover, #resizer.drag, #resizer:focus-visible { background: var(--dim); outline: 0; }
+#toggle-side { padding: 6px 8px; line-height: 0; }
+#toggle-side svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+#toggle-side[aria-expanded=false] { color: var(--dim); }
 .chat { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 #player { height: 42%; min-height: 160px; background: #000; flex: none; }
 #player iframe { width: 100%; height: 100%; border: 0; display: block; }
@@ -61,7 +68,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 #text { flex: 1; min-width: 120px; }
 #replying { width: 100%; color: var(--dim); font-size: 13px; }
 
-aside { background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+aside { min-width: 0; background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
 aside > section { padding: 12px; border-bottom: 1px solid var(--line); }
 h2 { font-size: 13px; margin: 0 0 8px; color: var(--dim); font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -111,8 +118,9 @@ a { color: #8ec5ff; }
 @media (max-width: 760px) {
   body { height: auto; min-height: 100dvh; }
   main { grid-template-columns: minmax(0, 1fr); }
+  #resizer { display: none; }
   .chat { height: 75dvh; }
-  aside { border-left: 0; border-top: 1px solid var(--line); }
+  aside { border-top: 1px solid var(--line); }
   #modlog { max-height: 40dvh; }
   .grid { grid-template-columns: 1fr; }
   #search { flex: 1; min-width: 140px; }

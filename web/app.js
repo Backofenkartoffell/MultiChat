@@ -45,7 +45,7 @@ async function api(path, body) {
   return d;
 }
 
-const prefs = { words: "", hover: true, stream: false }; // liegt verschluesselt beim Server, nichts in der Seite
+const prefs = { words: "", hover: true, stream: false, side_hidden: false, side_width: 320 }; // liegt verschluesselt beim Server, nichts in der Seite
 let state = { channels: {}, users: {}, setup: {} };
 const room = { twitch: { id: null, live: false, text: "" }, kick: { id: null, live: false, text: "" } };
 const messages = []; // {platform,id,userId,name,text,time,node,gone}
@@ -191,7 +191,7 @@ function modlog(platform, text, user, secret) {
 function openCard(m) {
   card = { platform: m.platform, userId: m.userId, name: m.name };
   const c = $("card"), who = card;
-  c.className = m.platform; c.hidden = false;
+  c.className = m.platform; c.hidden = false; showSide();
   const reason = el("input", { placeholder: "Grund (optional)", maxLength: m.platform === "kick" ? 100 : 500 });
   reason.setAttribute("aria-label", "Grund");
   const to = (label, minutes) => el("button", { onclick: () => act("timeout", who, { minutes, reason: reason.value }) }, label);
@@ -208,11 +208,60 @@ function openCard(m) {
     el("div", { class: "history" }));
   renderHistory();
 }
-function closeCard() { card = null; $("card").hidden = true; }
+function closeCard() { card = null; $("card").hidden = true; showSide(); }
 function renderHistory() {
   const own = messages.filter((m) => !m.system && m.platform === card.platform && m.userId === card.userId).slice(-30).reverse();
   $("card").querySelector(".history").replaceChildren(el("h2", {}, "Letzte Nachrichten"),
     ...own.map((m) => el("p", { class: m.gone ? "gone" : "" }, el("time", {}, clock(m.time) + " "), m.text)));
+}
+
+/* ---------- Seitenleiste ---------- */
+let dragging = false;
+function showSide() {
+  // Ein geoeffnetes Profil holt die ausgeblendete Leiste zurueck, solange es offen ist.
+  const hidden = prefs.side_hidden && !card, b = $("toggle-side");
+  document.querySelector("main").classList.toggle("noside", hidden);
+  if (!dragging) setSide(prefs.side_width);
+  b.setAttribute("aria-expanded", !hidden);
+  b.title = hidden ? "Seitenleiste einblenden" : "Seitenleiste ausblenden";
+  b.setAttribute("aria-label", b.title);
+}
+function setSide(px) {
+  const w = Math.round(Math.max(220, Math.min(px, innerWidth * 0.65)));
+  document.documentElement.style.setProperty("--side", w + "px");
+  return w;
+}
+async function saveSide(change) {
+  Object.assign(prefs, change); state.prefs = { ...state.prefs, ...change };
+  showSide();
+  try { await api("/api/config", change); } catch (e) { toast(e.message, true); }
+}
+$("toggle-side").onclick = () => {
+  const visible = !document.querySelector("main").classList.contains("noside");
+  if (visible && card) closeCard();
+  saveSide({ side_hidden: visible });
+};
+{
+  const r = $("resizer");
+  let width = 320, offset = 0;
+  r.onpointerdown = (e) => {
+    if (e.button) return;
+    e.preventDefault();
+    r.setPointerCapture(e.pointerId);
+    dragging = true; r.classList.add("drag");
+    width = $("side").offsetWidth; offset = e.clientX + width;
+  };
+  r.onpointermove = (e) => { if (dragging) width = setSide(offset - e.clientX); };
+  r.onlostpointercapture = () => {
+    if (!dragging) return;
+    dragging = false; r.classList.remove("drag");
+    if (width !== prefs.side_width) saveSide({ side_width: width });
+  };
+  r.ondblclick = () => saveSide({ side_width: 320 });
+  r.onkeydown = (e) => {
+    const step = { ArrowLeft: 20, ArrowRight: -20 }[e.key];
+    if (step) { e.preventDefault(); saveSide({ side_width: setSide($("side").offsetWidth + step) }); }
+  };
 }
 
 /* ---------- Schreiben ---------- */
@@ -480,6 +529,7 @@ function applyState(next) {
   Object.assign(prefs, next.prefs);
   document.body.classList.toggle("stream", prefs.stream);
   $("stream").setAttribute("aria-pressed", prefs.stream);
+  showSide();
   if (old.channels.twitch !== next.channels.twitch) { startTwitch(next.channels.twitch); }
   else if (old.users.twitch !== next.users.twitch) checkMod();
   if (old.channels.kick !== next.channels.kick) startKick(next.channels.kick);

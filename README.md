@@ -27,6 +27,7 @@ Beide Seiten verlangen Zwei-Faktor-Anmeldung in deinem Konto.
 - **Maus über eine Nachricht:** Antworten, Löschen, 10 Minuten Timeout, Bannen (zweiter Klick bestätigt).
 - **Klick auf einen Namen:** letzte Nachrichten, andere Timeouts, Grund, Verwarnen (nur Twitch), Entsperren.
 - **Mod-Protokoll rechts:** Aktionen aller Mods. „Aufheben“ nimmt einen Bann oder Timeout zurück.
+- **Seitenleiste:** Am linken Rand ziehen ändert die Breite, Doppelklick setzt sie zurück. Der Knopf ganz rechts oben blendet sie aus. Ein Klick auf einen Namen zeigt sie wieder, solange das Profil offen ist.
 - **Streaming-Modus:** Der Knopf oben blendet Kontonamen, Client-IDs, Secret, hervorgehobene Wörter und den Text gelöschter Nachrichten aus. Anmelden ist dann gesperrt, weil die Anmeldeseiten Kontodaten zeigen. Kanalnamen, Chat und Mod-Aktionen bleiben sichtbar.
 - **Der Chat hält an,** solange die Maus darüber ist, damit du die richtige Nachricht triffst. Abschaltbar in den Einstellungen.
 

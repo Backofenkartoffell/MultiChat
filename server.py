@@ -441,7 +441,8 @@ def status():
     return {
         "version": installer.VERSION,
         "prefs": {"words": c.get("words", ""), "hover": c.get("hover", True),
-                  "stream": c.get("stream", False)},
+                  "stream": c.get("stream", False),
+                  "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320)},
         "channels": {"twitch": c.get("twitch_channel", ""), "kick": c.get("kick_channel", "")},
         "users": {n: (p.auth or {}).get("user") for n, p in platforms.items()},
         "setup": {"twitch_client_id": c.get("twitch_client_id", ""),
@@ -464,9 +465,14 @@ def post_config(p):
                 store.cfg[key] = str(p[key]).strip()
         if "words" in p:
             store.cfg["words"] = str(p["words"])[:1000]
-        for key in ("hover", "stream"):
+        for key in ("hover", "stream", "side_hidden"):
             if key in p:
                 store.cfg[key] = bool(p[key])
+        if "side_width" in p:
+            try:
+                store.cfg["side_width"] = max(220, min(1600, int(p["side_width"])))
+            except (TypeError, ValueError):
+                raise ApiError(400, "Ungültige Breite")
         if p.get("kick_client_secret"):
             store.secret["kick_client_secret"] = str(p["kick_client_secret"]).strip()
         store.save()

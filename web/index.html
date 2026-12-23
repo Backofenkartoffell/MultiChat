@@ -21,6 +21,7 @@
   <button id="update" class="primary" hidden></button>
   <button id="stream" aria-pressed="false" title="Blendet Konten, Zugangsdaten und gelöschte Nachrichten aus">Streaming-Modus</button>
   <button id="open-setup">Einstellungen</button>
+  <button id="toggle-side" aria-controls="side"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3.5" width="16" height="13" rx="2"/><path d="M12.5 3.5v13"/></svg></button>
 </header>
 
 <main>
@@ -40,7 +41,9 @@
     </form>
   </section>
 
-  <aside>
+  <div id="resizer" role="separator" aria-orientation="vertical" aria-label="Breite der Seitenleiste" tabindex="0" title="Ziehen ändert die Breite, Doppelklick setzt sie zurück"></div>
+
+  <aside id="side">
     <section id="card" hidden></section>
     <section id="modes">
       <h2>Twitch-Chatmodus</h2>
