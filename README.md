@@ -10,15 +10,15 @@ Zeigt den Twitch- und Kick-Chat eines Streamers in einem Fenster und lässt dich
 
 ![Die Linie zwischen Video und Chat wird gezogen, der Chat wechselt die Seite](docs/video.gif)
 
-**Farbschemas und Akzentfarben**
+**Farbschemas, Akzentfarben und durchsichtiges Glas**
 
-![Wechsel zwischen Dunkel, Hell, OLED-Schwarz und Glas](docs/design.gif)
+![Wechsel zwischen Dunkel, Hell, OLED-Schwarz und Glas, dann wird das Milchglas stufenlos unschärfer](docs/design.gif)
 
 **Streaming-Modus: Konten, Zugangsdaten und gelöschte Texte verschwinden**
 
 ![Der Streaming-Modus blendet private Angaben aus](docs/streaming-modus.gif)
 
-<sub>Alle Namen und Nachrichten in den Vorschauen sind erfunden.</sub>
+<sub>Alle Namen, Nachrichten und der Desktop hinter dem Glas sind erfunden.</sub>
 
 ## Installieren
 
@@ -46,9 +46,9 @@ Beide Seiten verlangen Zwei-Faktor-Anmeldung in deinem Konto.
 - **Klick auf einen Namen:** letzte Nachrichten, andere Timeouts, Grund, Verwarnen (nur Twitch), Entsperren.
 - **Mod-Protokoll rechts:** Aktionen aller Mods. „Aufheben“ nimmt einen Bann oder Timeout zurück.
 - **Video:** Oben einschalten und wählen, ob der Chat unten, rechts oder links davon steht. Die Linie zwischen Video und Chat lässt sich ziehen, Doppelklick setzt sie zurück.
-- **Design:** In den Einstellungen gibt es die Farbschemas Dunkel, Hell, OLED-Schwarz und Glas, eine freie Akzentfarbe, farbige Chatnamen an oder aus und abwechselnd hinterlegte Nachrichten.
+- **Design:** In den Einstellungen gibt es die Farbschemas Dunkel, Hell, OLED-Schwarz und Glas, eine freie Akzentfarbe, farbige Chatnamen an oder aus und abwechselnd hinterlegte Nachrichten. Beim Farbschema Glas ist das Fenster durchsichtig, mit Reglern für Milchglas und Tönung.
 - **Seitenleiste:** Am linken Rand ziehen ändert die Breite, Doppelklick setzt sie zurück. Der Knopf ganz rechts oben blendet sie aus. Ein Klick auf einen Namen zeigt sie wieder, solange das Profil offen ist.
-- **Streaming-Modus:** Der Knopf oben blendet Kontonamen, Client-IDs, Secret, hervorgehobene Wörter und den Text gelöschter Nachrichten aus. Anmelden ist dann gesperrt, weil die Anmeldeseiten Kontodaten zeigen. Kanalnamen, Chat und Mod-Aktionen bleiben sichtbar.
+- **Streaming-Modus:** Der Knopf oben in den Einstellungen blendet Kontonamen, Client-IDs, Secret, hervorgehobene Wörter und den Text gelöschter Nachrichten aus. Anmelden ist dann gesperrt, weil die Anmeldeseiten Kontodaten zeigen. Kanalnamen, Chat und Mod-Aktionen bleiben sichtbar.
 - **Der Chat hält an,** solange die Maus darüber ist, damit du die richtige Nachricht triffst. Abschaltbar in den Einstellungen.
 
 ## Gut zu wissen

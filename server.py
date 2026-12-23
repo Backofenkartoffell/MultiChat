@@ -20,6 +20,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import fenster
 import installer
 
 PORT = 8765
@@ -449,7 +450,7 @@ def status():
                   "video_h": c.get("video_h", 42), "video_w": c.get("video_w", 65),
                   "theme": c.get("theme", "dark"), "accent": c.get("accent", "#a970ff"),
                   "name_colors": c.get("name_colors", True), "zebra": c.get("zebra", False),
-                  "gradient": c.get("gradient", False)},
+                  "frost": c.get("frost", 40), "tint": max(50, c.get("tint", 65))},
         "channels": {"twitch": c.get("twitch_channel", ""), "kick": c.get("kick_channel", "")},
         "users": {n: (p.auth or {}).get("user") for n, p in platforms.items()},
         "setup": {"twitch_client_id": c.get("twitch_client_id", ""),
@@ -472,10 +473,11 @@ def post_config(p):
                 store.cfg[key] = str(p[key]).strip()
         if "words" in p:
             store.cfg["words"] = str(p["words"])[:1000]
-        for key in ("hover", "stream", "side_hidden", "name_colors", "zebra", "gradient"):
+        for key in ("hover", "stream", "side_hidden", "name_colors", "zebra"):
             if key in p:
                 store.cfg[key] = bool(p[key])
-        for key, low, high in (("side_width", 220, 1600), ("video_h", 15, 85), ("video_w", 15, 85)):
+        for key, low, high in (("side_width", 220, 1600), ("video_h", 15, 85), ("video_w", 15, 85),
+                               ("frost", 0, 100), ("tint", 50, 100)):
             if key in p:
                 try:
                     store.cfg[key] = max(low, min(high, round(float(p[key]), 1)))
@@ -512,12 +514,23 @@ def post_logout(p):
 
 
 server = window = None
+frame = fenster.Frame()
 update_lock = threading.Lock()
 
 
 def stop_soon():
     # Kurz warten, damit die Antwort noch ankommt. Ohne Fenster beendet sich main() von selbst.
     threading.Timer(0.5, window.destroy).start()
+
+
+def post_window(p):
+    frame.action(p.get("action"))
+    return {"native": frame.native}
+
+
+def post_glass(p):
+    ok = frame.glass(bool(p.get("on")), float(p.get("frost") or 0))
+    return {"ok": ok, "smooth": frame.blur is not None}
 
 
 def post_show(p):
@@ -559,6 +572,8 @@ def post_update(p):
 POST = {
     "/api/quit": post_quit,
     "/api/show": post_show,
+    "/api/window": post_window,
+    "/api/glass": post_glass,
     "/api/update": post_update,
     "/api/config": post_config,
     "/api/mod": post_mod,
@@ -682,6 +697,7 @@ def main():
         import webview
         window = webview.create_window("MultiChat", BASE, width=1280, height=820, min_size=(480, 480),
                                        background_color=THEMES[store.cfg.get("theme", "dark")], text_select=True)
+        frame.hook()
         webview.start(gui="edgechromium")  # laeuft, bis das Fenster geschlossen wird
     except Exception as e:
         installer.message("Das MultiChat-Fenster konnte nicht geöffnet werden. Meist fehlt die "

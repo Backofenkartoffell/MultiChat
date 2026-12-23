@@ -7,6 +7,16 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<div id="titlebar" hidden>
+  <i id="tb-resize"></i>
+  <svg class="tb-logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="#a970ff" d="M3 2h13a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7l-3 3v-3H3a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path fill="#53fc18" d="M9 10h12a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2v3l-3-3H9a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2z"/></svg>
+  <span>MultiChat</span>
+  <div class="tb-buttons">
+    <button data-win="min" aria-label="Minimieren" title="Minimieren"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>
+    <button data-win="max" aria-label="Maximieren" title="Maximieren"><svg viewBox="0 0 10 10"><path class="one" d="M.5.5h9v9h-9z"/><path class="two" d="M.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2"/></svg></button>
+    <button data-win="close" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></button>
+  </div>
+</div>
 <header>
   <div class="conn twitch" id="conn-twitch"></div>
   <div class="conn kick" id="conn-kick"></div>
@@ -24,7 +34,6 @@
   </div>
   <div class="top-actions">
     <button id="update" class="primary" hidden></button>
-    <button id="stream" class="icon" aria-pressed="false" aria-label="Streaming-Modus" title="Streaming-Modus: blendet Konten, Zugangsdaten und gelöschte Nachrichten aus"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z"/><circle cx="10" cy="10" r="2.3"/><path d="M3.5 16.5l13-13"/></svg><span>Streaming-Modus</span></button>
     <button id="open-setup" class="icon" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h7m4 0h5M2 14h3m4 0h9"/><circle cx="11" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg><span>Einstellungen</span></button>
     <button id="toggle-side" class="icon" aria-controls="side"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3.5" width="16" height="13" rx="2"/><path d="M12.5 3.5v13"/></svg></button>
   </div>
@@ -76,7 +85,8 @@
   <form id="setup-form" method="dialog" autocomplete="off">
     <div class="set-head">
       <h1 id="setup-title">Einstellungen</h1>
-      <button type="button" id="setup-close" aria-label="Einstellungen schließen" title="Schließen">✕</button>
+      <button type="button" id="stream" aria-pressed="false" title="Blendet Konten, Zugangsdaten und gelöschte Nachrichten aus">Streaming-Modus: aus</button>
+      <button type="button" id="setup-close" autofocus aria-label="Einstellungen schließen" title="Schließen">✕</button>
     </div>
 
     <nav class="set-nav" aria-label="Abschnitte">
@@ -89,7 +99,7 @@
     </nav>
 
     <div class="set-body">
-      <p id="stream-note" hidden>Streaming-Modus ist an: Konten und Zugangsdaten sind ausgeblendet und gesperrt. Zum Ändern oder Anmelden den Modus oben im Fenster ausschalten.</p>
+      <p id="stream-note" hidden>Streaming-Modus ist an: Konten und Zugangsdaten sind ausgeblendet und gesperrt. Zum Ändern oder Anmelden den Modus oben ausschalten.</p>
 
       <section data-panel="channels">
         <h2>Kanäle</h2>
@@ -119,6 +129,10 @@
             <label data-theme="oled"><input type="radio" name="theme" value="oled"><i><b></b><b></b><b></b></i>OLED-Schwarz</label>
             <label data-theme="glass"><input type="radio" name="theme" value="glass"><i><b></b><b></b><b></b></i>Glas</label>
           </div>
+          <div id="glass-sliders" hidden>
+            <label class="slider"><span>Milchglas<small>Wie unscharf alles hinter dem Glas wird. Ganz links ist das Glas klar.</small></span><input type="range" name="frost" min="0" max="100"><output></output></label>
+            <label class="slider"><span>Tönung<small>Wie dunkel das Glas ist. Mehr Tönung macht den Chat besser lesbar. Im Streaming-Modus ist das Fenster nicht durchsichtig.</small></span><input type="range" name="tint" min="50" max="100"><output></output></label>
+          </div>
         </fieldset>
         <fieldset><legend>Akzentfarbe</legend>
           <div class="accents" id="accents">
@@ -127,7 +141,6 @@
         </fieldset>
         <label class="check"><input type="checkbox" name="name_colors"><span>Farbige Chatnamen<small>Aus: alle Namen in der normalen Textfarbe.</small></span></label>
         <label class="check"><input type="checkbox" name="zebra"><span>Nachrichten abwechselnd hinterlegen<small>Macht lange Chats leichter lesbar.</small></span></label>
-        <label class="check"><input type="checkbox" name="gradient"><span>Farbverlauf im Glas-Design<small>Färbt den Hintergrund mit der Akzentfarbe. Nur beim Farbschema Glas.</small></span></label>
       </section>
 
       <section data-panel="twitch" class="twitch">
@@ -170,6 +183,7 @@
     </div>
 
     <div class="set-foot"><p id="setup-msg" role="alert"></p><button class="primary" id="setup-save">Speichern</button></div>
+    <div class="set-foot" id="ask-save" role="alertdialog" aria-labelledby="ask-text" hidden><p id="ask-text">Änderungen am Design speichern?</p><button type="button" id="ask-no">Nicht speichern</button><button class="primary" id="ask-yes">Speichern</button></div>
   </form>
 </dialog>
 <script src="/app.js"></script>

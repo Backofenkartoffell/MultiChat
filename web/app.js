@@ -45,7 +45,7 @@ async function api(path, body) {
   return d;
 }
 
-const prefs = { words: "", hover: true, stream: false, side_hidden: false, side_width: 320, chat_pos: "bottom", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, gradient: false }; // liegt verschluesselt beim Server, nichts in der Seite
+const prefs = { words: "", hover: true, stream: false, side_hidden: false, side_width: 320, chat_pos: "bottom", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
 let state = { channels: {}, users: {}, setup: {} };
 const room = { twitch: { id: null, live: false, text: "" }, kick: { id: null, live: false, text: "" } };
 const messages = []; // {platform,id,userId,name,text,time,node,gone}
@@ -154,6 +154,36 @@ function readable(hex, name) {
   return `hsl(${h * 60} ${s * 100}% ${light() ? Math.min(l * 100, 33) : Math.max(l * 100, 72)}%)`;
 }
 
+/* ---------- Fenster: Titelleiste und Glas ---------- */
+let native = false, glassWant = "", glassBusy = false;
+// Beim Ziehen am Regler laeuft immer nur eine Anfrage, danach zaehlt der neueste Wert.
+async function setGlass(on, frost) {
+  on = on && native;
+  const want = JSON.stringify(on ? { on, frost } : { on });
+  if (!on) document.body.classList.remove("clear");
+  if (want === glassWant) return;
+  glassWant = want;
+  if (glassBusy) return;
+  glassBusy = true;
+  for (let sent = ""; sent !== glassWant;) {
+    sent = glassWant;
+    let ok = false;
+    try { ok = (await api("/api/glass", JSON.parse(sent))).ok; } catch { /* dann bleibt das Glas deckend */ }
+    document.body.classList.toggle("clear", ok && JSON.parse(glassWant).on);
+  }
+  glassBusy = false;
+}
+const winAction = (action) => api("/api/window", { action }).catch((e) => toast(e.message, true));
+for (const b of document.querySelectorAll("[data-win]")) b.onclick = () => winAction(b.dataset.win);
+$("tb-resize").onpointerdown = (e) => { if (!e.button) winAction("resize-top"); };
+function showMaximized() {
+  const max = outerWidth >= screen.availWidth && outerHeight >= screen.availHeight, b = document.querySelector("[data-win=max]");
+  document.body.classList.toggle("maximized", max);
+  b.title = max ? "Verkleinern" : "Maximieren";
+  b.setAttribute("aria-label", b.title);
+}
+addEventListener("resize", showMaximized);
+
 const light = () => document.documentElement.dataset.theme === "light";
 function showDesign(d) {
   const root = document.documentElement, was = light();
@@ -163,7 +193,8 @@ function showDesign(d) {
   root.style.setProperty("--on-accent", 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? "#14161a" : "#ffffff");
   document.body.classList.toggle("plain-names", !d.name_colors);
   document.body.classList.toggle("zebra", d.zebra);
-  document.body.classList.toggle("gradient", d.gradient);
+  root.style.setProperty("--tint", d.tint / 100);
+  setGlass(d.theme === "glass" && !prefs.stream, d.frost);
   if (was !== light()) for (const m of messages) if (!m.system) m.node.querySelector(".name").style.color = readable(m.color, m.name);
 }
 
@@ -583,12 +614,14 @@ const form = $("setup-form"), f = form.elements;
 const channelName = (v) => v.trim().replace(/^@/, "").replace(/^(https?:\/\/)?(www\.|m\.)?(twitch\.tv|kick\.com)\//i, "").split(/[/?#]/)[0].toLowerCase();
 
 function applyState(next) {
-  const old = state;
+  const old = state, wasStream = prefs.stream;
   state = next;
   Object.assign(prefs, next.prefs);
   document.body.classList.toggle("stream", prefs.stream);
   $("stream").setAttribute("aria-pressed", prefs.stream);
+  $("stream").textContent = "Streaming-Modus: " + (prefs.stream ? "an" : "aus");
   if (!$("setup").open) showDesign(prefs);
+  else if (wasStream !== prefs.stream) { showPrivate(); previewDesign(); }
   showSide(); showLayout();
   if (old.channels.twitch !== next.channels.twitch) { startTwitch(next.channels.twitch); }
   else if (old.users.twitch !== next.users.twitch) checkMod();
@@ -613,10 +646,12 @@ for (const [name, color] of Object.entries(ACCENTS)) {
   b.dataset.color = color; b.style.background = color; b.setAttribute("aria-label", name);
   $("accents").querySelector(".custom").before(b);
 }
-const design = () => ({ theme: f.theme.value, accent: f.accent.value, name_colors: f.name_colors.checked, zebra: f.zebra.checked, gradient: f.gradient.checked });
+const design = () => ({ theme: f.theme.value, accent: f.accent.value, name_colors: f.name_colors.checked, zebra: f.zebra.checked,
+  frost: +f.frost.value, tint: +f.tint.value });
 function previewDesign() {
   const d = design();
-  f.gradient.disabled = d.theme !== "glass";
+  $("glass-sliders").hidden = d.theme !== "glass" || !native;
+  for (const n of ["frost", "tint"]) f[n].nextElementSibling.textContent = f[n].value;
   showDesign(d);
   for (const b of document.querySelectorAll(".swatch")) { b.classList.toggle("on", b.dataset.color === d.accent); b.setAttribute("aria-pressed", b.dataset.color === d.accent); }
 }
@@ -631,8 +666,8 @@ function showTab(name) {
 }
 for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => showTab(b.dataset.tab);
 const PRIVATE = ["words", "twitch_client_id", "kick_client_id", "kick_client_secret"];
-function openSetup(tab = "channels") {
-  for (const k of ["twitch", "kick"]) { f[k + "_channel"].value = state.channels[k] || ""; f[k + "_client_id"].value = state.setup[k + "_client_id"] || ""; }
+function showPrivate() {
+  for (const k of ["twitch", "kick"]) { f[k + "_client_id"].value = state.setup[k + "_client_id"] || ""; }
   f.kick_client_secret.value = "";
   f.kick_client_secret.placeholder = state.setup.kick_has_secret ? "gespeichert" : "";
   f.words.value = prefs.words;
@@ -643,14 +678,20 @@ function openSetup(tab = "channels") {
     else if (k !== "kick_client_secret") f[k].placeholder = k === "words" ? "z. B. dein Name" : "";
   }
   $("stream-note").hidden = !prefs.stream;
+}
+function openSetup(tab = "channels") {
+  for (const k of ["twitch", "kick"]) f[k + "_channel"].value = state.channels[k] || "";
+  showPrivate();
   f.hover.checked = prefs.hover; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos;
-  f.theme.value = prefs.theme; f.accent.value = prefs.accent; f.name_colors.checked = prefs.name_colors; f.zebra.checked = prefs.zebra; f.gradient.checked = prefs.gradient;
+  f.theme.value = prefs.theme; f.accent.value = prefs.accent; f.name_colors.checked = prefs.name_colors; f.zebra.checked = prefs.zebra;
+  f.frost.value = prefs.frost; f.tint.value = prefs.tint;
   previewDesign();
   $("redirect").textContent = state.setup.kick_redirect;
   showLogins();
   $("version").textContent = `Version ${state.version}`;
   $("setup-msg").textContent = "";
   for (const p of ["twitch", "kick"]) document.querySelector(`[data-panel=${p}] details`).open = !state.users[p];
+  askSave(false);
   showTab(tab);
   if (!$("setup").open) $("setup").showModal();
 }
@@ -666,10 +707,24 @@ $("stream").onclick = async () => {
   const on = !prefs.stream;
   // Einschalten wirkt sofort, auch falls das Speichern scheitert.
   if (on) applyState({ ...state, prefs: { ...state.prefs, stream: true } });
-  try { applyState(await api("/api/config", { stream: on })); } catch (e) { toast(e.message, true); }
+  try { applyState(await api("/api/config", { stream: on })); } catch (e) { $("setup").open ? alertIn(e.message) : toast(e.message, true); }
 };
-$("setup-close").onclick = () => $("setup").close();
-form.onsubmit = async (e) => { e.preventDefault(); try { await saveSetup(); $("setup").close(); } catch (err) { alertIn(err.message); } };
+// Geaendertes Design beim Schliessen nicht stillschweigend verwerfen.
+function askSave(on) {
+  $("ask-save").hidden = !on;
+  document.querySelector(".set-foot").hidden = on;
+  if (on) $("ask-yes").focus();
+}
+function closeSetup() {
+  if (Object.entries(design()).some(([k, v]) => prefs[k] !== v)) askSave(true);
+  else $("setup").close();
+}
+$("setup-close").onclick = closeSetup;
+$("setup").addEventListener("cancel", (e) => { e.preventDefault(); closeSetup(); });
+$("ask-no").onclick = () => $("setup").close();
+form.addEventListener("input", () => askSave(false));
+$("accents").addEventListener("click", () => askSave(false));
+form.onsubmit = async (e) => { e.preventDefault(); try { await saveSetup(); $("setup").close(); } catch (err) { askSave(false); alertIn(err.message); } };
 // Toasts liegen hinter dem Dialog, darum Fehler im Dialog zeigen.
 let alertTimer;
 function alertIn(text) {
@@ -732,6 +787,9 @@ setInterval(() => checkUpdate(), 6 * 3600 * 1000);
 
 (async () => {
   try {
+    native = (await api("/api/window", { action: "init" })).native;
+    $("titlebar").hidden = !native;
+    showMaximized();
     applyState(await api("/api/status"));
     if (!state.channels.twitch && !state.channels.kick) openSetup();
   } catch (e) { toast(e.message, true); }

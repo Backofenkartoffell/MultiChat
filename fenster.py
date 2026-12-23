@@ -1,0 +1,242 @@
+"""Eigene Titelleiste und durchsichtiges Glas fuer das Programmfenster (Windows 11).
+
+Der normale Fensterrahmen bleibt erhalten, nur die Titelleiste faellt weg. So
+funktionieren Schatten, Andocken und Groesse aendern weiter. Die Leiste selbst
+zeichnet die Seite; Ziehen und Doppelklick uebernimmt WebView2 (app-region: drag).
+"""
+import ctypes
+from ctypes import wintypes
+
+import glas
+
+WM_WINDOWPOSCHANGED, WM_DESTROY = 0x47, 0x02
+WM_NCCALCSIZE, WM_CLOSE, WM_NCLBUTTONDOWN, HTTOP = 0x83, 0x10, 0xA1, 12
+FRAME_CHANGED = 0x0020 | 0x0002 | 0x0001 | 0x0004 | 0x0010  # Position, Groesse, Reihenfolge und Fokus bleiben
+
+user32 = ctypes.WinDLL("user32")
+dwm = ctypes.WinDLL("dwmapi")
+gdi32 = ctypes.WinDLL("gdi32")
+comctl = ctypes.WinDLL("comctl32")
+
+LRESULT = ctypes.c_ssize_t
+SUBCLASS = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM,
+                              ctypes.c_size_t, ctypes.c_size_t)
+comctl.SetWindowSubclass.argtypes = [wintypes.HWND, SUBCLASS, ctypes.c_size_t, ctypes.c_size_t]
+comctl.DefSubclassProc.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+comctl.DefSubclassProc.restype = LRESULT
+user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND] + [ctypes.c_int] * 4 + [wintypes.UINT]
+user32.SendMessageW.argtypes = user32.PostMessageW.argtypes = [
+    wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+for f in (user32.IsWindow, user32.IsZoomed, user32.GetDpiForWindow):
+    f.argtypes = [wintypes.HWND]
+user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+gdi32.CreateRectRgn.restype = wintypes.HRGN
+gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
+dwm.DwmSetWindowAttribute.argtypes = dwm.DwmGetWindowAttribute.argtypes = [
+    wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+
+
+class AccentPolicy(ctypes.Structure):
+    _fields_ = [("state", ctypes.c_int), ("flags", ctypes.c_int), ("color", ctypes.c_uint), ("anim", ctypes.c_int)]
+
+
+class CompositionData(ctypes.Structure):
+    _fields_ = [("attribute", ctypes.c_int), ("data", ctypes.c_void_p), ("size", ctypes.c_size_t)]
+
+
+class BlurBehind(ctypes.Structure):
+    _fields_ = [("flags", wintypes.DWORD), ("enable", wintypes.BOOL), ("region", wintypes.HRGN),
+                ("maximized", wintypes.BOOL)]
+
+
+user32.SetWindowCompositionAttribute.argtypes = [wintypes.HWND, ctypes.POINTER(CompositionData)]
+dwm.DwmEnableBlurBehindWindow.argtypes = [wintypes.HWND, ctypes.POINTER(BlurBehind)]
+
+
+moved = None    # wird aufgerufen, wenn das Fenster bewegt oder vergroessert wurde
+closing = None  # ... und bevor es verschwindet
+
+
+@SUBCLASS
+def _proc(hwnd, msg, wparam, lparam, _id, _ref):
+    if msg == WM_DESTROY and closing:
+        closing()
+    if msg == WM_WINDOWPOSCHANGED and moved:
+        moved()
+    if msg == WM_NCCALCSIZE and wparam:
+        rect = ctypes.cast(lparam, ctypes.POINTER(wintypes.RECT))[0]
+        top = rect.top
+        result = comctl.DefSubclassProc(hwnd, msg, wparam, lparam)
+        if user32.IsZoomed(hwnd):  # maximiert ragt der Rahmen ueber den Bildschirm hinaus
+            dpi = user32.GetDpiForWindow(hwnd)
+            top += user32.GetSystemMetricsForDpi(33, dpi) + user32.GetSystemMetricsForDpi(92, dpi)
+        rect.top = top
+        return result
+    return comctl.DefSubclassProc(hwnd, msg, wparam, lparam)
+
+
+class Frame:
+    """Steuert das Fenster von pywebview. Ohne attach() ist alles wirkungslos."""
+
+    def __init__(self):
+        self.form = self.view = self.hwnd = None
+        self.blur = self.timer = None
+        self.frost = 0
+        self.normal = None  # Farben und Hintergrundart vor dem Glas
+
+    @property
+    def native(self):
+        return self.hwnd is not None
+
+    def hook(self):
+        """Klinkt sich in pywebview ein. Muss vor webview.start() laufen."""
+        from webview.platforms import edgechromium
+        original = edgechromium.EdgeChrome.on_webview_ready
+        frame = self
+
+        def ready(browser, sender, args):
+            if args.IsSuccess:
+                try:
+                    sender.CoreWebView2.Settings.IsNonClientRegionSupportEnabled = True
+                    frame.attach(browser.form, browser.webview)
+                except Exception as e:  # alte WebView2-Version: dann bleibt die Windows-Titelleiste
+                    print("Eigene Titelleiste nicht moeglich:", repr(e))
+            original(browser, sender, args)
+
+        edgechromium.EdgeChrome.on_webview_ready = ready
+
+    def attach(self, form, view):
+        hwnd = form.Handle.ToInt64()
+        if not comctl.SetWindowSubclass(hwnd, _proc, 1, 0):
+            raise OSError("SetWindowSubclass")
+        user32.SetWindowPos(hwnd, None, 0, 0, 0, 0, FRAME_CHANGED)
+        self.form, self.view, self.hwnd = form, view, hwnd
+
+    def _ui(self, fn, wait=True):
+        from System import Action
+        if wait:
+            self.form.Invoke(Action(fn))
+        else:
+            self.form.BeginInvoke(Action(fn))
+
+    def action(self, name):
+        if not self.native:
+            return
+        if name == "min":
+            user32.ShowWindow(self.hwnd, 6)
+        elif name == "max":
+            user32.ShowWindow(self.hwnd, 9 if user32.IsZoomed(self.hwnd) else 3)
+        elif name == "close":
+            user32.PostMessageW(self.hwnd, WM_CLOSE, 0, 0)
+        elif name == "resize-top":
+            self._ui(self._resize_top, wait=False)
+
+    def _resize_top(self):
+        if not user32.GetAsyncKeyState(1) & 0x8000 or user32.IsZoomed(self.hwnd):
+            return  # Maustaste ist schon wieder los
+        p = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(p))
+        user32.ReleaseCapture()
+        user32.SendMessageW(self.hwnd, WM_NCLBUTTONDOWN, HTTOP, (p.y & 0xFFFF) << 16 | p.x & 0xFFFF)
+
+    def glass(self, on, frost):
+        """Fenster durchsichtig machen, frost 0 bis 100. True, wenn es geklappt hat."""
+        if not self.native:
+            return False
+        done = []
+        self._ui(lambda: done.append(self._glass(on, frost)))
+        return done[0]
+
+    def _attr(self, key, value=None):
+        v = ctypes.c_int(0 if value is None else value)
+        call = dwm.DwmGetWindowAttribute if value is None else dwm.DwmSetWindowAttribute
+        call(self.hwnd, key, ctypes.byref(v), 4)
+        return v.value
+
+    def _accent(self, state):
+        p = AccentPolicy(state, 0, 0x01000000 if state else 0, 0)
+        d = CompositionData(19, ctypes.cast(ctypes.byref(p), ctypes.c_void_p), ctypes.sizeof(p))
+        return bool(user32.SetWindowCompositionAttribute(self.hwnd, ctypes.byref(d)))
+
+    def _see_through(self, on):
+        region = gdi32.CreateRectRgn(0, 0, -1, -1)
+        dwm.DwmEnableBlurBehindWindow(self.hwnd, ctypes.byref(BlurBehind(3, on, region, 0)))
+        gdi32.DeleteObject(region)
+
+    def _start_blur(self):
+        global moved, closing
+        try:
+            self.blur = glas.Blur(self.hwnd)
+            self.blur.set(40 * (self.frost / 100) ** 1.5)  # unten feiner, damit der Anfang weich ist
+            moved, closing = self._moved, self._stop_blur
+            if not self.timer:
+                from System import EventHandler
+                from System.Windows.Forms import Timer
+                self.timer = Timer()
+                self.timer.Interval = 50
+                self.timer.Tick += EventHandler(self._tick)
+            self.timer.Start()
+            return True
+        except Exception as e:
+            print("Stufenloses Glas nicht moeglich:", repr(e))
+            self._stop_blur()
+            return False
+
+    def _stop_blur(self):
+        global moved, closing
+        moved = closing = None
+        if self.timer:
+            self.timer.Stop()
+        if self.blur:
+            self.blur.close()
+            self.blur = None
+
+    def _simple(self):
+        return self._accent(4 if self.frost else 0)
+
+    def _moved(self):
+        try:
+            self.blur.sync()
+        except Exception as e:
+            print("Glas:", repr(e))
+
+    def _tick(self, *_):
+        if not self.blur or not user32.IsWindow(self.hwnd):
+            self.timer.Stop()
+            return
+        try:
+            if not self.blur.outdated():
+                self.blur.refresh()
+                return
+        except Exception as e:
+            print("Glas:", repr(e))
+        self._stop_blur()
+        if not self._start_blur():
+            self._simple()
+
+    def _glass(self, on, frost):
+        from System.Drawing import Color
+        if on:
+            self.frost = max(0, min(100, frost))
+            if self.blur:
+                self.blur.set(40 * (self.frost / 100) ** 1.5)
+                return True
+            if not self.normal:
+                self.normal = (self.form.BackColor, self.view.DefaultBackgroundColor, self._attr(38))
+            self.form.BackColor = Color.Black  # Schwarz gilt fuer Windows hier als durchsichtig
+            self.view.DefaultBackgroundColor = Color.Transparent
+            self._attr(38, 1)
+            self._see_through(True)
+            self._accent(0)
+            ok = self._start_blur() or self._simple()
+            self.form.Refresh()
+            return ok
+        if self.normal:
+            self._stop_blur()
+            self._accent(0)
+            self._see_through(False)
+            self.form.BackColor, self.view.DefaultBackgroundColor = self.normal[:2]
+            self._attr(38, self.normal[2])
+            self.normal = None
+            self.form.Refresh()
+        return False
