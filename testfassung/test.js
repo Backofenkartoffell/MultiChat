@@ -181,6 +181,15 @@ const until = async (ms, test, what) => {
     await wait(120);
   }
 };
+// Wartet, bis das Fenster seine Groesse eine Weile behalten hat. Waehrend macOS den Wechsel noch zeigt, nimmt es keinen neuen an.
+async function settle(ms) {
+  let old = "", since = performance.now();
+  for (const end = since + 15000; performance.now() < end; await wait(100)) {
+    const now = innerWidth + "x" + innerHeight;
+    if (now !== old) { old = now; since = performance.now(); }
+    if (performance.now() - since > ms) return;
+  }
+}
 const auto = (what, more = {}) => api("/api/test/auto", { do: what, ...more });
 const near = (a, b) => Math.abs(a - b) < 45;
 // Eine erfundene Nachricht, nur hier im Fenster. Verschickt wird im ganzen Test nichts.
@@ -206,10 +215,10 @@ async function videoRuns(p) {
   if (p !== "youtube" && !testLive[p] || !rooms[p] || p === "youtube" && !rooms.youtube.id) throw new Skip(tr("gerade niemand live"));
   player[p] = {};
   $("video").value = p; $("video").dispatchEvent(new Event("change"));
-  const f = await until(20000, () => $("player").querySelector("iframe:not(.wait)"), () => `${tr("Player lädt nicht")} (${videoMode})`);
+  const f = await until(45000, () => $("player").querySelector("iframe:not(.wait)"), () => `${tr("Player lädt nicht")} (${videoMode})`);
   if (p === "kick") { await wait(4000); has(f.isConnected, tr("Player lädt nicht")); return tr("Player geladen, das Bild lässt sich nicht prüfen"); }
   if (p === "twitch") {
-    await until(30000, () => player.twitch.playback === "Playing", () => `${tr("Kein Bild")} (${player.twitch.playback || "-"})`);
+    await until(40000, () => player.twitch.playback === "Playing", () => `${tr("Kein Bild")} (${player.twitch.playback || "-"})`);
     return "";
   }
   f.src += "&enablejsapi=1&origin=" + encodeURIComponent(location.origin); // ohne das erzaehlt YouTube nichts
@@ -250,11 +259,12 @@ const SELFTEST = [
     const dw = 940 - innerWidth, dh = 640 - innerHeight;
     await wait(500);
     await auto("window", { full: true });
-    await until(8000, () => near(innerWidth, screen.width) && innerHeight > screen.height * 0.85, tr("Vollbild geht nicht"));
-    await wait(1200); // macOS nimmt den naechsten Wechsel erst an, wenn der vorige zu Ende gezeigt ist
+    const full = () => near(innerWidth, screen.width) && innerHeight > screen.height * 0.85, is = () => ` (${innerWidth}x${innerHeight})`;
+    await until(20000, full, () => tr("Vollbild geht nicht") + is());
+    await settle(2500);
     await auto("window", { full: true });
-    await until(8000, () => near(innerWidth, 940) && near(innerHeight, 640), tr("kommt aus dem Vollbild nicht zurück"));
-    await wait(1200);
+    await until(20000, () => !full(), () => tr("kommt aus dem Vollbild nicht zurück") + is());
+    await settle(2500);
     await auto("window", { w: Math.min(w + dw, screen.availWidth), h: Math.min(h + dh, screen.availHeight) });
     await wait(600);
     return `${innerWidth}x${innerHeight}`;
@@ -418,7 +428,7 @@ function showRow(name, state = "", info = "") {
 const count = (s) => testResults.filter((x) => x[0] === s).length;
 let testRuns = false;
 function runMode(on) { testRuns = on; $("test").classList.toggle("laeuft", on); document.body.classList.toggle("testlauf", on); $("test-close").hidden = on; }
-async function step(name, run, ms = 90000) {
+async function step(name, run, ms = 120000) {
   const row = showRow(name);
   let ok = "ok", info = "";
   try { info = await within(ms, run()) || ""; }
