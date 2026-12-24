@@ -100,7 +100,8 @@ let card = null, reply = null;
 const lines = $("lines"), log = $("log");
 let paused = false, hovering = false, unseen = 0;
 const atBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 40;
-const frozen = () => paused || (hovering && prefs.hover);
+// Liegt ein Fenster vor dem Chat, zaehlt die Maus nicht, auch wenn sie noch darueber steht
+const frozen = () => paused || (hovering && prefs.hover && !dialogs.length);
 
 function showResume() {
   $("resume").hidden = !frozen() || !unseen;
@@ -118,17 +119,26 @@ function drop() {
   m.node.remove();
   byId.delete(m.platform + m.id);
 }
-log.addEventListener("wheel", (e) => { if (e.deltaY < 0) paused = true; });
+// Angehalten wird nur, wenn der Nutzer selbst scrollt. Werden Zeilen von allein hoeher (Timeout-Hinweis, geladenes Emote),
+// ist der Chat zwar auch kurz nicht ganz unten, laeuft aber weiter.
+let byHand = 0; // bis wann ein scroll-Ereignis vom Nutzer stammt
+const hand = (ms) => { byHand = performance.now() + ms; };
+log.addEventListener("wheel", (e) => { hand(1000); if (e.deltaY < 0) paused = true; }, { passive: true });
+log.addEventListener("keydown", (e) => { if (/^(Page|Arrow|Home|End| )/.test(e.key)) hand(1000); });
+log.addEventListener("pointerdown", (e) => { hand(e.button === 1 ? 20000 : Infinity); }); // Scrollbalken, Text markieren, Mausrad gedrueckt
+log.addEventListener("touchmove", () => hand(1500), { passive: true });
+for (const end of ["pointerup", "pointercancel"]) addEventListener(end, (e) => { if (byHand === Infinity) hand(300); });
 // Aendert sich die Groesse, verschiebt der Browser den Chat selbst. Das ist kein Hochscrollen von Hand.
 let logSize = "";
 const sizeOf = () => log.clientWidth + "x" + log.clientHeight;
 log.addEventListener("scroll", () => {
   if (sizeOf() !== logSize) return;
-  if (atBottom()) { paused = false; unseen = 0; } else if (!hovering) paused = true;
+  if (atBottom()) { paused = false; unseen = 0; } else if (performance.now() < byHand) { if (!hovering) paused = true; } else follow();
   showResume();
 });
 log.addEventListener("mouseenter", () => { hovering = true; });
 log.addEventListener("mouseleave", () => { hovering = false; follow(); });
+document.documentElement.addEventListener("mouseleave", () => { hovering = false; follow(); });
 $("resume").onclick = () => { paused = false; hovering = false; follow(); };
 new ResizeObserver(() => { logSize = sizeOf(); follow(); }).observe(log);
 new ResizeObserver(() => follow()).observe(lines); // ein geladenes Emote kann eine Zeile umbrechen lassen
@@ -367,6 +377,7 @@ function layerDialogs() {
   $("shade").hidden = !top;
   $("shade").style.zIndex = 10 + (dialogs.length - 1) * 2;
   $("shade").dataset.for = top ? top.id : "";
+  follow();
 }
 // Punkt, aus dem das Einstellungsfenster waechst: die Mitte des Knopfs, gemessen vom Fenster aus
 function growFrom(d, button) {
