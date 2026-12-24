@@ -1,6 +1,8 @@
 """Steuert das Programmfenster unter Linux. Gegenstueck zu fenster.py fuer Windows."""
 import json
+import os
 import threading
+from pathlib import Path
 
 import milchglas
 from webview import WebKit2, ui  # legt die GTK-Fassung fest, darum vor gi.repository
@@ -13,8 +15,33 @@ window.klar.maximized decoration, window.klar.fullscreen decoration, window.klar
 ending = False  # beim Abmelden beendet das System die App selbst
 
 
+def memory():
+    """Arbeitsspeicher von MultiChat samt WebKit in MB."""
+    parents = {}
+    for p in Path("/proc").glob("[0-9]*"):
+        try:
+            parents[int(p.name)] = int((p / "stat").read_text().rpartition(")")[2].split()[1])
+        except (OSError, ValueError, IndexError):
+            pass
+    found, more = {os.getpid()}, True
+    while more:
+        new = {p for p, q in parents.items() if q in found} - found
+        found |= new
+        more = bool(new)
+    total = 0
+    for pid in found:
+        try:  # Pss: gemeinsam genutzter Speicher zaehlt anteilig
+            total += next(int(x.split()[1]) for x in Path(f"/proc/{pid}/smaps_rollup").read_text().splitlines() if x.startswith("Pss:"))
+        except (OSError, StopIteration, ValueError):
+            pass
+    return total / 1024
+
+
 class Frame:
     native = True
+
+    def trim(self):
+        return False  # WebKit raeumt selbst auf
 
     def __init__(self):
         self.main = self.blur = None

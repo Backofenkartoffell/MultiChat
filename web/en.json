@@ -598,5 +598,15 @@
 "Schwanz": "dick",
 "Zuhälter": "pimp",
 "Tier als Schimpfwort": "animal as an insult",
-"Beleidigung der Schwester": "insults the sister"
+"Beleidigung der Schwester": "insults the sister",
+"Arbeitsspeicher": "Memory",
+"Höchstens (MB)": "At most (MB)",
+"Automatisch": "Automatic",
+"Bewegte Emotes": "Animated emotes",
+"Aus: Emotes stehen still. Das spart auf alten Rechnern Leistung und Speicher.": "Off: emotes stand still. This saves performance and memory on old computers.",
+"Gerade braucht MultiChat {0} MB, Video und Emotes mitgerechnet.": "MultiChat is using {0} MB right now, including video and emotes.",
+"Mit Video braucht MultiChat mehr als {0} MB. Ohne Video wird es weniger.": "With video, MultiChat needs more than {0} MB. Without video it will be less.",
+"MultiChat braucht gerade mehr als {0} MB, obwohl es schon spart.": "MultiChat needs more than {0} MB right now, even though it is already saving.",
+"Leer lassen ist richtig für fast alle: MultiChat nimmt sich, was es braucht. Mit einem Wert versucht es, darunter zu bleiben, erst mit kürzerem Chatverlauf, dann mit Emotes als Standbild.": "Leaving this empty is right for almost everyone: MultiChat uses what it needs. With a value, it tries to stay below it, first with a shorter chat history, then with still emotes.",
+"Richtwert: mindestens 400 MB ohne Video, mindestens 800 MB mit Video. Bei sehr großen Chats besser etwas mehr.": "Rule of thumb: at least 400 MB without video, at least 800 MB with video. For very large chats, better a bit more."
 }

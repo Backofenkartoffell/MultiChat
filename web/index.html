@@ -195,6 +195,10 @@
             <select name="on_close"><option value="ask">Nachfragen</option><option value="tray">Neben der Uhr weiterlaufen</option><option value="quit">Ganz beenden</option></select>
           </label>
         </fieldset>
+        <fieldset><legend>Arbeitsspeicher</legend>
+          <label class="field">Höchstens (MB)<input name="ram" type="number" min="300" max="64000" step="50" placeholder="Automatisch"><small>Leer lassen ist richtig für fast alle: MultiChat nimmt sich, was es braucht. Mit einem Wert versucht es, darunter zu bleiben, erst mit kürzerem Chatverlauf, dann mit Emotes als Standbild.</small><small><b>Richtwert: mindestens 400 MB ohne Video, mindestens 800 MB mit Video. Bei sehr großen Chats besser etwas mehr.</b></small></label>
+          <p class="hint" id="ram-now"></p>
+        </fieldset>
         <fieldset><legend>Hilfe</legend>
           <button type="button" id="tour-again">Tour anzeigen</button>
         </fieldset>
@@ -224,6 +228,7 @@
           <label class="check"><input type="checkbox" name="seventv"><span>7TV<small>Lädt Emotes von 7tv.app. Viele davon bewegen sich, das kostet auf alten Rechnern etwas Leistung.</small></span></label>
         </fieldset>
         <fieldset><legend>Verhalten</legend>
+          <label class="check"><input type="checkbox" name="emote_anim"><span>Bewegte Emotes<small>Aus: Emotes stehen still. Das spart auf alten Rechnern Leistung und Speicher.</small></span></label>
           <label class="check"><input type="checkbox" name="suggest"><span>Emotes beim Tippen vorschlagen<small>Schon ab zwei Buchstaben, „ke“ zeigt zum Beispiel KEKW.</small></span></label>
           <label class="check"><input type="checkbox" name="hover"><span>Chat anhalten, solange die Maus darüber ist<small>So triffst du beim Moderieren die richtige Nachricht.</small></span></label>
         </fieldset>

@@ -20,7 +20,9 @@ function tr(text, ...values) {
     for (const a of ["title", "aria-label", "placeholder"]) if (n.hasAttribute(a)) n.setAttribute(a, tr(n.getAttribute(a)));
 }
 const LABEL = { twitch: "Twitch", kick: "Kick", youtube: "YouTube", tiktok: "TikTok" };
-const MAX = 600, HARD_MAX = 3000;
+// Nachrichten im Chat, und hoechstens so viele, solange er angehalten ist. Die hinteren Werte gelten, wenn der Speicher knapp wird.
+const MAX = [600, 300, 150], HARD_MAX = [3000, 1200, 600];
+let saver = 0; // 0: normal, siehe watchMemory()
 
 // Alles aus dem Chat landet nur als Text im DOM, nie als HTML.
 function el(tag, props = {}, ...kids) {
@@ -85,7 +87,7 @@ async function api(path, body) {
   return d;
 }
 
-const prefs = { words: "", people: "", muted: [], side_events: false, hover: true, mentions: true, insults: false, insults_tr: true, suggest: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
+const prefs = { words: "", people: "", muted: [], side_events: false, hover: true, mentions: true, insults: false, insults_tr: true, suggest: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, emote_anim: true, ram: 0, head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
 let state = { channels: {}, streamers: [], users: {}, setup: {} };
 const PLATFORMS = ["twitch", "kick", "youtube", "tiktok"];
 const WRITE = ["twitch", "kick", "youtube"]; // TikTok laesst Programme nur mitlesen
@@ -109,7 +111,7 @@ function showResume() {
 }
 function follow() {
   if (frozen()) return;
-  while (messages.length > MAX) drop();
+  while (messages.length > MAX[saver]) drop();
   log.scrollTop = log.scrollHeight;
   unseen = 0;
   showResume();
@@ -303,7 +305,7 @@ function push(m) {
   if (m.id) byId.set(m.platform + m.id, m);
   const slide = moves("messages") && !document.hidden && !frozen() && !node.hidden;
   lines.append(node);
-  if (messages.length > HARD_MAX) drop();
+  if (messages.length > HARD_MAX[saver]) drop();
   if (!node.hidden) unseen++;
   if (card && !m.system && card.room === m.room && card.userId === m.userId) renderHistory();
   follow(); showResume();
@@ -693,13 +695,31 @@ function renderHistory() {
 const EXTRA = { "7tv": "seventv", bttv: "bttv", ffz: "ffz" }; // Dienst -> Schalter in den Einstellungen
 const extra = Object.fromEntries(Object.keys(EXTRA).map((t) => [t, { channel: [], global: [], load: 0 }]));
 let codes = new Map(); // Name -> Emote. Bei gleichem Namen geht der Kanal vor, sonst der spaetere Dienst.
+// Zu jedem Emote zwei Adressen: bewegt und als Standbild
 const EXTRA_URL = {
-  bttv: (e) => `https://cdn.betterttv.net/emote/${e.id}/2x.webp`,
-  ffz: (e) => `https://cdn.frankerfacez.com/emote/${e.id}/${e.file || "2"}`,
-  "7tv": (e) => `https://cdn.7tv.app/emote/${e.id}/2x.webp`,
+  bttv: (e) => [`https://cdn.betterttv.net/emote/${e.id}/2x.webp`, e.anim && `https://cdn.betterttv.net/emote/${e.id}/static/2x.webp`],
+  ffz: (e) => [`https://cdn.frankerfacez.com/emote/${e.id}/${e.file || "2"}`, e.file?.startsWith("animated/") && `https://cdn.frankerfacez.com/emote/${e.id}/${e.file.slice(9)}`],
+  "7tv": (e) => [`https://cdn.7tv.app/emote/${e.id}/2x.webp`, e.anim && `https://cdn.7tv.app/emote/${e.id}/2x_static.webp`],
 };
+const still = () => !prefs.emote_anim || saver > 1;
+function emotePic([moving, frozen], props) {
+  const n = el("img", props);
+  if (frozen) {
+    n.urls = [moving, frozen];
+    n.onerror = () => { if (n.src !== moving) { n.urls = null; n.src = moving; } }; // doch kein Standbild
+  }
+  n.src = frozen && still() ? frozen : moving;
+  return n;
+}
+let wasStill = false;
+function swapEmotes() {
+  if (wasStill === still()) return;
+  wasStill = still();
+  for (const m of messages) for (const n of m.node.querySelectorAll("img")) if (n.urls) n.src = n.urls[+wasStill];
+  if (!$("picker").hidden) showEmotes();
+}
 const findExtra = (t, e) => [...extra[t].channel, ...extra[t].global].find((x) => x.id === e.id);
-const emoteImg = (e) => el("img", { src: EXTRA_URL[e.t](e), alt: e.code, title: e.code, loading: "lazy" });
+const emoteImg = (e) => emotePic(EXTRA_URL[e.t](e), { alt: e.code, title: e.code, loading: "lazy" });
 function withEmotes(parts) {
   if (!codes.size) return parts;
   const out = [];
@@ -758,8 +778,8 @@ async function loadExtra(t, tries = 0) {
 /* Auswahl neben "Senden" */
 const EMOJI = [..."😀😂🤣😅😊😍😘😎🤔😏😴😢😭😡🤯😱🥳🤡💀👀👋👍👎👏🙏💪🤝🔥❤💜💚💙🎉🎮🏆⭐✅❌❓❗"];
 const EMOTE_URL = {
-  twitch: (e) => `https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(e.id)}/default/dark/2.0`,
-  kick: (e) => `https://files.kick.com/emotes/${encodeURIComponent(e.id)}/fullsize`,
+  twitch: (e) => ["default", "static"].map((x) => `https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(e.id)}/${x}/dark/2.0`),
+  kick: (e) => ["fullsize", "static"].map((x) => `https://files.kick.com/emotes/${encodeURIComponent(e.id)}/${x}`),
 };
 // Favoriten und zuletzt verwendete, gespeichert beim Server
 let mine = null, mineTimer = 0;
@@ -803,7 +823,7 @@ function showEmotes() {
   const button = (t, x) => {
     const e = { t, id: x.id || "", code: x.code, lock: x.lock || "" }, ok = usable(e);
     const title = e.code + (e.lock ? ` (${tr(e.lock)})` : "") + (ok ? "" : tr(" (gibt es bei diesem Streamer nicht)"));
-    const pic = t === "emoji" ? e.code : EXTRA[t] ? emoteImg(findExtra(t, e) || e) : el("img", { src: EMOTE_URL[t](e), alt: e.code, loading: "lazy" });
+    const pic = t === "emoji" ? e.code : EXTRA[t] ? emoteImg(findExtra(t, e) || e) : emotePic(EMOTE_URL[t](e), { alt: e.code, loading: "lazy" });
     const b = el("button", { type: "button", class: "emote", title, disabled: !ok, onclick: () => insertEmote(t, e) }, pic);
     b.setAttribute("aria-label", title);
     const star = el("button", { type: "button", class: "star", tabIndex: -1 }, "★");
@@ -1207,7 +1227,7 @@ function emoteHints(word) {
   const best = out.filter((h) => { const k = h.kind + h.x.code; return !seen.has(k) && seen.add(k); }).slice(0, 7);
   if (best.length === 1 && best[0].x.code === word) return []; // steht schon da
   return best.map((h) => ({ from: EMOTES.includes(h.kind) ? logo(h.kind) : TABS[h.kind], text: h.x.code, note: h.x.lock ? tr(h.x.lock) : "",
-    pic: el("img", { src: url(h), alt: "" }), run: () => insertEmote(h.kind, { t: h.kind, id: h.x.id, code: h.x.code, lock: h.x.lock || "" }) }));
+    pic: emotePic(url(h), { alt: "" }), run: () => insertEmote(h.kind, { t: h.kind, id: h.x.id, code: h.x.code, lock: h.x.lock || "" }) }));
 }
 // Wer zuletzt geschrieben hat, jeder Nutzer einmal
 function chatters(platforms, test) {
@@ -1687,7 +1707,7 @@ function twitchParts(text, emotes) {
     if (a < at) continue;
     if (a > at) out.push(chars.slice(at, a).join(""));
     const code = chars.slice(a, b + 1).join("");
-    out.push(el("img", { src: `https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(id)}/default/dark/2.0`, alt: code, title: code }));
+    out.push(emotePic(EMOTE_URL.twitch({ id }), { alt: code, title: code }));
     at = b + 1;
   }
   out.push(chars.slice(at).join(""));
@@ -1776,7 +1796,7 @@ async function checkMod(room) {
 function kickParts(text) {
   return text.split(/(\[emote:\d+:[^\]]*\])/).map((s) => {
     const e = /^\[emote:(\d+):([^\]]*)\]$/.exec(s);
-    return e ? el("img", { src: `https://files.kick.com/emotes/${e[1]}/fullsize`, alt: e[2], title: e[2] }) : s;
+    return e ? emotePic(EMOTE_URL.kick({ id: e[1] }), { alt: e[2], title: e[2] }) : s;
   });
 }
 const plainKick = (t) => String(t || "").replace(/\[emote:\d+:([^\]]*)\]/g, "$1");
@@ -2098,6 +2118,23 @@ watchOnline(20000);
 addEventListener("offline", () => watchOnline(0));
 addEventListener("online", () => watchOnline(0));
 
+/* ---------- Arbeitsspeicher begrenzen ---------- */
+// Nur mit eingetragener Grenze. Eine harte Grenze kennt der eingebaute Browser nicht, darum wird stufenweise gespart.
+let calm = 0, told = false;
+async function watchMemory() {
+  if (!prefs.ram || DOCK) { calm = 0; told = false; return; }
+  let mb;
+  try { mb = (await api("/api/memory")).mb; } catch { return; }
+  if (mb > prefs.ram) {
+    calm = 0;
+    if (saver < 2) { saver++; follow(); swapEmotes(); }
+    else if (!told) { told = true; toast($("video").value ? tr("Mit Video braucht MultiChat mehr als {0} MB. Ohne Video wird es weniger.", prefs.ram) : tr("MultiChat braucht gerade mehr als {0} MB, obwohl es schon spart.", prefs.ram), true); }
+    api("/api/trim", {}).catch(() => {});
+  } else if (saver && mb < prefs.ram * 0.6) { if (++calm >= 30) { calm = 0; saver--; swapEmotes(); } } // zehn Minuten lang viel Luft
+  else calm = 0;
+}
+setInterval(watchMemory, 20000);
+
 /* ---------- Einstellungen ---------- */
 const form = $("setup-form"), f = form.elements;
 // Aus "https://www.twitch.tv/name?x=1" oder "youtube.com/@name/live" wird "name".
@@ -2128,6 +2165,8 @@ function applyState(next) {
   if (hadEmotes !== Object.values(EXTRA).map((k) => prefs[k]).join()) loadEmotes();
   if (muted !== JSON.stringify(prefs.muted) || !old.setup.kick_redirect) showMuted();
   if (prefs.insults) loadInsults();
+  if (!prefs.ram && saver) saver = 0;
+  swapEmotes();
   if (marks !== marksOf()) { messages.forEach(markHit); card?.showMute?.(); }
   header(); showLogins(); showNews();
 }
@@ -2169,6 +2208,8 @@ function showTab(name) {
   document.querySelector(".set-body").scrollTop = 0;
   if (name === "obs") obsCall("/api/obs");
   if (name === "backup") showBackup();
+  $("ram-now").textContent = "";
+  if (name === "general") api("/api/memory").then((d) => { $("ram-now").textContent = tr("Gerade braucht MultiChat {0} MB, Video und Emotes mitgerechnet.", d.mb); }).catch(() => {});
   if (name === "animation") { showAnimForm(); playDemo(); }
 }
 for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => showTab(b.dataset.tab);
@@ -2294,7 +2335,7 @@ $("add-streamer").onclick = addStreamer;
 function openSetup(tab = "channels") {
   draft = structuredClone(state.streamers); showDraft();
   showPrivate();
-  f.lang.value = LANG; f.hover.checked = prefs.hover; f.mentions.checked = prefs.mentions; f.insults.checked = prefs.insults; f.insults_tr.checked = prefs.insults_tr; f.insults_tr.disabled = !prefs.insults; f.suggest.checked = prefs.suggest; for (const k of Object.values(EXTRA)) f[k].checked = prefs[k]; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos; f.on_close.value = prefs.on_close; f.tray.checked = prefs.tray; f.on_close.disabled = !prefs.tray;
+  f.lang.value = LANG; f.hover.checked = prefs.hover; f.emote_anim.checked = prefs.emote_anim; f.ram.value = prefs.ram || ""; f.mentions.checked = prefs.mentions; f.insults.checked = prefs.insults; f.insults_tr.checked = prefs.insults_tr; f.insults_tr.disabled = !prefs.insults; f.suggest.checked = prefs.suggest; for (const k of Object.values(EXTRA)) f[k].checked = prefs[k]; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos; f.on_close.value = prefs.on_close; f.tray.checked = prefs.tray; f.on_close.disabled = !prefs.tray;
   f.theme.value = prefs.theme; f.accent.value = prefs.accent; f.name_colors.checked = prefs.name_colors; f.zebra.checked = prefs.zebra;
   f.anim.checked = prefs.anim;
   for (const [n] of ANIMS) f["move_" + n].checked = !prefs.anim_off.split(",").includes(n);
@@ -2313,7 +2354,7 @@ function openSetup(tab = "channels") {
 }
 async function saveSetup() {
   applyState(await sendConfig({
-    lang: f.lang.value, hover: f.hover.checked, mentions: f.mentions.checked, insults: f.insults.checked, insults_tr: f.insults_tr.checked, suggest: f.suggest.checked, ...Object.fromEntries(Object.values(EXTRA).map((k) => [k, f[k].checked])), side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, on_close: f.on_close.value, tray: f.tray.checked, ...design(),
+    lang: f.lang.value, hover: f.hover.checked, emote_anim: f.emote_anim.checked, ram: Math.round(+f.ram.value) || 0, mentions: f.mentions.checked, insults: f.insults.checked, insults_tr: f.insults_tr.checked, suggest: f.suggest.checked, ...Object.fromEntries(Object.values(EXTRA).map((k) => [k, f[k].checked])), side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, on_close: f.on_close.value, tray: f.tray.checked, ...design(),
     streamers: cleanDraft(),
     ...Object.fromEntries(PRIVATE.filter((k) => !f[k].disabled).map((k) => [k, f[k].value])),
   }));

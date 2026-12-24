@@ -55,6 +55,8 @@ THEMES = {"dark": "#14161a", "light": "#ffffff", "oled": "#000000", "glass": "#2
 
 CLIENT_IDS = ("twitch_client_id", "kick_client_id", "youtube_client_id")
 
+RAM_MIN = 300  # MB, darunter kaeme nicht einmal der leere Chat aus
+
 TINT_MIN = 50 if sys.platform == "win32" else 15  # so durchsichtig darf das Glas hoechstens werden
 
 FILES = {
@@ -792,7 +794,7 @@ class Extra:
     def _bttv(self, twitch, _kick):
         def tidy(emotes):
             # Modifier wie "w!" veraendern nur das naechste Emote und sind selbst kein Bild.
-            return [{"id": e["id"], "code": e["code"]} for e in emotes or []
+            return [{"id": e["id"], "code": e["code"], **({"anim": True} if e.get("animated") else {})} for e in emotes or []
                     if not e.get("modifier") and re.fullmatch(r"[0-9a-f]{24}", str(e.get("id"))) and e.get("code")]
         api = "https://api.betterttv.net/3/cached"
         d = self.fetch("bttv", f"{api}/users/twitch/{twitch}") if twitch else {}
@@ -818,6 +820,7 @@ class Extra:
         def tidy(found):
             # over: liegt ueber dem Emote davor, z. B. Schnee oder ein Hut
             return [{"id": e["id"], "code": e["name"],
+                     **({"anim": True} if (e.get("data") or {}).get("animated") else {}),
                      **({"over": True} if (e.get("flags") or 0) & 1 or ((e.get("data") or {}).get("flags") or 0) & 256 else {})}
                     for e in (found or {}).get("emotes") or [] if e.get("name") and re.fullmatch(r"[0-9A-Za-z]{20,30}", str(e.get("id")))]
         api = "https://7tv.io/v3"
@@ -857,7 +860,7 @@ def prefs():
     c = store.cfg
     return {"lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "muted": c.get("muted", []), "side_events": c.get("side_events", False), "hover": c.get("hover", True), "mentions": c.get("mentions", True), "insults": c.get("insults", False), "insults_tr": c.get("insults_tr", True), "suggest": c.get("suggest", True),
            "stream": c.get("stream", False), "mod": c.get("mod", True), "bttv": c.get("bttv", True),
-           "ffz": c.get("ffz", True), "seventv": c.get("seventv", True),
+           "ffz": c.get("ffz", True), "seventv": c.get("seventv", True), "emote_anim": c.get("emote_anim", True), "ram": c.get("ram", 0),
            "head_hidden": c.get("head_hidden", False), "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320),
            "side_height": c.get("side_height", 35),
            "chat_pos": c.get("chat_pos", "bottom"), "video": c.get("video", ""), "on_close": c.get("on_close", "ask"), "tray": c.get("tray", True),
@@ -937,7 +940,7 @@ def post_config(p):
                 store.cfg[key] = str(p[key])[:1000]
         if "muted" in p:
             store.cfg["muted"] = clean_muted(p["muted"])
-        for key in ("hover", "mentions", "insults", "insults_tr", "suggest", "stream", "mod", "bttv", "ffz", "seventv", "tray", "head_hidden", "side_hidden", "side_events", "name_colors", "zebra", "anim"):
+        for key in ("hover", "mentions", "insults", "insults_tr", "suggest", "stream", "mod", "bttv", "ffz", "seventv", "emote_anim", "tray", "head_hidden", "side_hidden", "side_events", "name_colors", "zebra", "anim"):
             if key in p:
                 store.cfg[key] = bool(p[key])
         for key, low, high in (("side_width", 220, 1600), ("side_height", 12, 80), ("video_h", 15, 85), ("video_w", 15, 85),
@@ -947,6 +950,12 @@ def post_config(p):
                     store.cfg[key] = max(low, min(high, round(float(p[key]), 1)))
                 except (TypeError, ValueError, OverflowError):
                     raise ApiError(400, tr("Ungültige Größe"))
+        if "ram" in p:  # 0: keine Grenze, MultiChat nimmt sich, was es braucht
+            try:
+                n = int(p["ram"] or 0)
+            except (TypeError, ValueError, OverflowError):
+                raise ApiError(400, tr("Ungültige Größe"))
+            store.cfg["ram"] = max(RAM_MIN, min(64000, n)) if n > 0 else 0
         if p.get("seen"):
             store.cfg["seen"] = installer.VERSION
         if p.get("tour") is False:
@@ -1346,6 +1355,7 @@ POST = {
     "/api/show": post_show,
     "/api/window": post_window,
     "/api/glass": post_glass,
+    "/api/trim": lambda p: {"ok": frame.trim()},
     "/api/update": post_update,
     "/api/config": post_config,
     "/api/mod": post_mod,
@@ -1434,6 +1444,8 @@ class Handler(BaseHTTPRequestHandler):
                 changed.wait_for(lambda: str(revision) != since, timeout=25)
                 now = str(revision)
             self.reply(200, {"revision": now})
+        elif u.path == "/api/memory":
+            self.reply(200, {"mb": round(fenster.memory())})
         elif u.path == "/api/obs":
             self.reply(200, obs_status())
         elif u.path == "/api/online":
