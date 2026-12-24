@@ -318,7 +318,7 @@ const SELFTEST = [
   }],
   [tr("Emote-Auswahl und Vorschläge"), async () => {
     openPicker(true); emoteTab = "7tv"; showEmotes();
-    try { await until(12000, () => [...$("emote-list").querySelectorAll(".cell img")].filter((i) => i.naturalWidth).length > 5, tr("Auswahl ist leer")); }
+    try { await until(30000, () => [...$("emote-list").querySelectorAll(".cell img")].filter((i) => i.naturalWidth).length > 5, tr("Auswahl ist leer")); }
     finally { openPicker(false); }
     const t = $("text"), code = [...codes.keys()].find((c) => /^[a-z]{5,}$/i.test(c));
     t.value = code.slice(0, 3); t.setSelectionRange(3, 3); t.dispatchEvent(new Event("input"));

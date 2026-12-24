@@ -312,11 +312,8 @@ function push(m) {
   if (slide) {
     // Solange der Chat nicht voll ist, rueckt nichts nach oben. Dann bleibt alles stehen, und nur die neue Zeile gleitet herein.
     const moved = Math.min(node.offsetHeight, log.scrollHeight - log.clientHeight);
-    // Auf dem Mac bleibt der Chat sonst zeitweise leer: Safaris Technik kommt mit dem Zeichnen der langen Liste nicht nach,
-    // wenn sie bei jeder Nachricht neu losgleitet. Dort gleitet darum immer nur die neue Zeile.
-    const whole = state.system !== "darwin";
-    if (moved > 0 && whole) slideUp(lines, moved);
-    if (moved < node.offsetHeight || !whole) node.animate([{ opacity: 0, translate: "0 12px" }, { opacity: 1, translate: "0 0" }], { duration: 240 * pace, easing: "cubic-bezier(.2, .7, .3, 1)" });
+    if (moved > 0) slideUp(lines, moved);
+    if (moved < node.offsetHeight) node.animate([{ opacity: 0, translate: "0 12px" }, { opacity: 1, translate: "0 0" }], { duration: 240 * pace, easing: "cubic-bezier(.2, .7, .3, 1)" });
   }
 }
 const system = (room, text, extra) => push({ room, system: true, text, time: Date.now(), ...extra });
