@@ -382,7 +382,7 @@ const SELFTEST = [
     return "";
   }],
   [tr("Anmelde-Server erreichbar"), async () => { const bad = Object.entries(await auto("logins")).filter((x) => x[1]); has(!bad.length, bad.map((x) => x.join(": ")).join("; ")); return ""; }],
-  [tr("Suche nach Updates"), async () => { await api("/api/update"); return ""; }],
+  [tr("Suche nach Updates"), async () => { try { await api("/api/update"); } catch (e) { throw /403|429/.test(e.message) ? new Skip(e.message) : e; } return ""; }],
 ];
 const TODO = [
   ["ton", tr("Video mit Ton"), tr("Hörst du den Ton, wenn du ihn im Player einschaltest?")],
