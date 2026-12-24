@@ -117,12 +117,16 @@ Take the right file from the [downloads](https://github.com/Backofenkartoffell/M
 
 ## Set up
 
-1. In the settings under “Streamers”, create a profile for the streamer and enter their channels. Leave platforms they don't use empty. That is enough for reading along.
-2. The streamer has to make you a mod on each platform: on Twitch and Kick with `/mod yourname` in the chat, on YouTube in YouTube Studio.
-3. **Twitch:** Create an app at https://dev.twitch.tv/console/apps/create (redirect URL `http://localhost`, category Chat Bot, client type Public). Enter the client ID and click “Sign in to Twitch”.
-4. **Kick:** Create an app at https://kick.com/settings/developer (redirect URL `http://localhost:8765/kick/callback`). Permissions: read user, read channel, write to chat, ban, moderate chat messages. Enter the client ID and secret and click “Sign in to Kick”.
+**Just reading:** In the settings under “Streamers”, create a profile and enter the channels. Leave platforms the streamer doesn't use empty. That's it, you don't need to sign in. It works with any channel, not just your own.
+
+**Chatting:** Sign in to the platform once. You don't have to be a mod.
+
+- **Twitch:** Create an app at https://dev.twitch.tv/console/apps/create (redirect URL `http://localhost`, category Chat Bot, client type Public). Enter the client ID and click “Sign in to Twitch”.
+- **Kick:** Create an app at https://kick.com/settings/developer (redirect URL `http://localhost:8765/kick/callback`). Permissions: read user, read channel, write to chat, ban, moderate chat messages. Enter the client ID and secret and click “Sign in to Kick”.
 
 Twitch and Kick require two-factor authentication on your account.
+
+**Moderating:** Only for deleting messages, timeouts and bans does the streamer need to have made you a mod, on Twitch and Kick with `/mod yourname` in the chat, on YouTube in YouTube Studio. In your own channel you don't need that.
 
 <details>
 <summary><b>Set up YouTube for writing and moderating (complicated, optional)</b></summary>

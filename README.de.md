@@ -117,12 +117,16 @@ Bei den [Downloads](https://github.com/Backofenkartoffell/MultiChat/releases/lat
 
 ## Einrichten
 
-1. In den Einstellungen unter „Streamer“ ein Profil für den Streamer anlegen und seine Kanäle eintragen. Plattformen, die er nicht nutzt, lässt du leer. Zum Mitlesen reicht das.
-2. Der Streamer muss dich auf jeder Plattform zum Mod machen: bei Twitch und Kick mit `/mod deinname` im Chat, bei YouTube in YouTube Studio.
-3. **Twitch:** Auf https://dev.twitch.tv/console/apps/create eine App anlegen (Redirect-URL `http://localhost`, Kategorie Chat Bot, Client-Typ Öffentlich). Client-ID eintragen und auf „Bei Twitch anmelden“ klicken.
-4. **Kick:** Auf https://kick.com/settings/developer eine App anlegen (Redirect-URL `http://localhost:8765/kick/callback`). Rechte: Nutzer lesen, Kanal lesen, Chat schreiben, Bannen, Nachrichten moderieren. Client-ID und Secret eintragen und auf „Bei Kick anmelden“ klicken.
+**Nur mitlesen:** In den Einstellungen unter „Streamer“ ein Profil anlegen und die Kanäle eintragen. Plattformen, die der Streamer nicht nutzt, lässt du leer. Fertig, eine Anmeldung brauchst du nicht. Das geht bei jedem Kanal, nicht nur bei deinem eigenen.
+
+**Mitschreiben:** Dafür meldest du dich einmalig bei der Plattform an. Mod musst du nicht sein.
+
+- **Twitch:** Auf https://dev.twitch.tv/console/apps/create eine App anlegen (Redirect-URL `http://localhost`, Kategorie Chat Bot, Client-Typ Öffentlich). Client-ID eintragen und auf „Bei Twitch anmelden“ klicken.
+- **Kick:** Auf https://kick.com/settings/developer eine App anlegen (Redirect-URL `http://localhost:8765/kick/callback`). Rechte: Nutzer lesen, Kanal lesen, Chat schreiben, Bannen, Nachrichten moderieren. Client-ID und Secret eintragen und auf „Bei Kick anmelden“ klicken.
 
 Twitch und Kick verlangen Zwei-Faktor-Anmeldung in deinem Konto.
+
+**Moderieren:** Nur zum Löschen, für Timeouts und Banns muss der Streamer dich zum Mod gemacht haben, bei Twitch und Kick mit `/mod deinname` im Chat, bei YouTube in YouTube Studio. Im eigenen Kanal brauchst du das nicht.
 
 <details>
 <summary><b>YouTube zum Schreiben und Moderieren einrichten (aufwendig, freiwillig)</b></summary>
