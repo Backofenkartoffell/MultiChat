@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: apple, bild: macos-14 }
+          - { name: apple, bild: macos-26 }
           - { name: intel, bild: macos-15-intel }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.bild }}
