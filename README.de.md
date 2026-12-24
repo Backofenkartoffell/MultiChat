@@ -48,6 +48,33 @@ Emotes von Twitch, Kick, BetterTTV, FrankerFaceZ und 7TV, mit Favoriten. Ein Kic
 </details>
 
 <details name="vorschau">
+<summary><b>Vorschläge und Befehle</b> · neu</summary>
+
+Beim Tippen erscheinen passende Emotes, Namen und Befehle. Tab fügt sie ein, Enter sendet weiter deine Nachricht.
+
+![Beim Tippen erscheinen passende Emotes über dem Textfeld, dann bekommt ein Spammer mit dem Befehl /timeout einen Timeout](docs/de/typing.gif)
+
+</details>
+
+<details name="vorschau">
+<summary><b>Umfragen</b> · neu</summary>
+
+`/poll` startet eine Umfrage. Zuschauer schreiben eine Nummer in den Chat, und MultiChat zählt die Stimmen aller Plattformen zusammen.
+
+![Eine Umfrage wird angelegt, die Stimmen von vier Plattformen füllen die Balken, dann steht das Ergebnis im Chat](docs/de/poll.gif)
+
+</details>
+
+<details name="vorschau">
+<summary><b>Antworten und Beleidigungen</b> · neu</summary>
+
+Antworten an dich und @Erwähnungen fallen auf. Für Mods kann MultiChat außerdem Beleidigungen in über 30 Sprachen markieren und zeigen, was sie bedeuten. Im Chat wird nichts zensiert, die Sternchen gibt es nur in diesem Bild.
+
+![Eine Antwort und eine Erwähnung sind lila umrahmt, drei Beleidigungen in verschiedenen Sprachen rot markiert, dann die zwei Schalter in den Einstellungen](docs/de/highlights.gif)
+
+</details>
+
+<details name="vorschau">
 <summary><b>Video</b></summary>
 
 Den Stream dazu ansehen, die Größe ziehen, den Chat unten, rechts oder links zeigen.
@@ -84,6 +111,15 @@ MultiChat direkt in OBS Studio, mit eigenem Streamer, eigenem Design und eigener
 Die obere Leiste lässt sich wegklappen, die Zuschauerzahlen bleiben sichtbar.
 
 ![Das schmale Dock: Chat mit hervorgehobenem Nutzer, die obere Leiste wird weg- und wieder aufgeklappt](docs/de/obs-dock.gif)
+
+</details>
+
+<details name="vorschau">
+<summary><b>Backup</b> · neu</summary>
+
+Alle Einstellungen in eine Datei sichern und auf einem anderen Rechner wiederherstellen. Anmeldungen sind nicht dabei.
+
+![Der Tab Backup in den Einstellungen mit Knöpfen zum Speichern und zum Öffnen eines Backups](docs/de/backup.png)
 
 </details>
 
@@ -196,6 +232,7 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 **Moderation**
 - Maus über eine Nachricht: Antworten, Löschen, Timeout, Bannen. Vor dem Ausführen fragt MultiChat einmal nach.
 - Klick auf einen Namen: letzte Nachrichten, Hervorheben, Ausblenden, Verwarnen (nur Twitch), Entsperren und mehr
+- Auf Wunsch: Beleidigungen in über 30 Sprachen markieren, mit Bedeutung. Nichts wird zensiert, nur Mods sehen es.
 - Protokoll mit den Aktionen aller Mods, „Aufheben“ nimmt einen Bann zurück
 - Befehle wie `/ban`, `/timeout`, `/slow` oder `/announce`. `/poll` startet eine Umfrage, die Stimmen aus allen Chats zählt.
 - „Mod aus“ blendet alle Werkzeuge aus, wenn du nur zuschauen willst

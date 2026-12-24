@@ -48,6 +48,33 @@ Emotes from Twitch, Kick, BetterTTV, FrankerFaceZ and 7TV, with favorites. A Kic
 </details>
 
 <details name="preview">
+<summary><b>Suggestions and commands</b> · new</summary>
+
+Emotes, names and commands show up while you type. Tab inserts them, Enter still sends your message.
+
+![While typing, matching emotes appear above the text field, then a spammer gets a timeout with the /timeout command](docs/typing.gif)
+
+</details>
+
+<details name="preview">
+<summary><b>Polls</b> · new</summary>
+
+`/poll` starts a poll. Viewers type a number in chat, and MultiChat counts the votes from all platforms together.
+
+![A poll is created, the votes from four platforms fill the bars, then the result is posted in chat](docs/poll.gif)
+
+</details>
+
+<details name="preview">
+<summary><b>Replies and insults</b> · new</summary>
+
+Replies to you and @mentions stand out. For mods, MultiChat can also mark insults in over 30 languages and show what they mean. Nothing is censored in chat, the asterisks are only in this picture.
+
+![A reply and a mention are framed in purple, three insults in different languages are marked in red, then the two switches in the settings](docs/highlights.gif)
+
+</details>
+
+<details name="preview">
 <summary><b>Video</b></summary>
 
 Watch the stream alongside, drag the size, place the chat below, right or left.
@@ -74,7 +101,7 @@ Messages, bars, lists and windows glide smoothly. Every animation has its own sw
 
 </details>
 
-<details name="vorschau">
+<details name="preview">
 <summary><b>Docks in OBS</b></summary>
 
 MultiChat right inside OBS Studio, with its own streamer, design and mod view. Events and the mod log each have a dock of their own.
@@ -84,6 +111,15 @@ MultiChat right inside OBS Studio, with its own streamer, design and mod view. E
 The top bar folds away, the viewer counts stay visible.
 
 ![The narrow dock: chat with a highlighted user, the top bar folds away and comes back](docs/obs-dock.gif)
+
+</details>
+
+<details name="preview">
+<summary><b>Backup</b> · new</summary>
+
+Save all settings to a file and restore them on another computer. Sign-ins are not included.
+
+![The Backup tab in the settings with buttons to save and to open a backup](docs/backup.png)
 
 </details>
 
@@ -196,6 +232,7 @@ The setup is cumbersome because Google requires your own project for it. You don
 **Moderation**
 - Hover over a message: reply, delete, timeout, ban. MultiChat asks once before doing it.
 - Click a name: recent messages, highlight, hide, warn (Twitch only), unban and more
+- Optional: mark insults in over 30 languages, with their meaning. Nothing is censored, only mods see it.
 - Log with the actions of all mods, “Undo” reverses a ban
 - Commands like `/ban`, `/timeout`, `/slow` or `/announce`. `/poll` starts a poll that counts the votes from all chats.
 - “Mod off” hides all tools when you just want to watch

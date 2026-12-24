@@ -61,6 +61,7 @@ FILES = {
     "/": ("index.html", "text/html"),
     "/app.js": ("app.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
+    "/insults.txt": ("insults.txt", "text/plain"),
 }
 CSP = (
     "default-src 'self'; style-src 'self' 'unsafe-inline'; "
@@ -854,7 +855,7 @@ def build():
 
 def prefs():
     c = store.cfg
-    return {"lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "muted": c.get("muted", []), "side_events": c.get("side_events", False), "hover": c.get("hover", True), "mentions": c.get("mentions", True), "suggest": c.get("suggest", True),
+    return {"lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "muted": c.get("muted", []), "side_events": c.get("side_events", False), "hover": c.get("hover", True), "mentions": c.get("mentions", True), "insults": c.get("insults", False), "insults_tr": c.get("insults_tr", True), "suggest": c.get("suggest", True),
            "stream": c.get("stream", False), "mod": c.get("mod", True), "bttv": c.get("bttv", True),
            "ffz": c.get("ffz", True), "seventv": c.get("seventv", True),
            "head_hidden": c.get("head_hidden", False), "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320),
@@ -936,7 +937,7 @@ def post_config(p):
                 store.cfg[key] = str(p[key])[:1000]
         if "muted" in p:
             store.cfg["muted"] = clean_muted(p["muted"])
-        for key in ("hover", "mentions", "suggest", "stream", "mod", "bttv", "ffz", "seventv", "tray", "head_hidden", "side_hidden", "side_events", "name_colors", "zebra", "anim"):
+        for key in ("hover", "mentions", "insults", "insults_tr", "suggest", "stream", "mod", "bttv", "ffz", "seventv", "tray", "head_hidden", "side_hidden", "side_events", "name_colors", "zebra", "anim"):
             if key in p:
                 store.cfg[key] = bool(p[key])
         for key, low, high in (("side_width", 220, 1600), ("side_height", 12, 80), ("video_h", 15, 85), ("video_w", 15, 85),

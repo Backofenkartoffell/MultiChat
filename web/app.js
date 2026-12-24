@@ -85,7 +85,7 @@ async function api(path, body) {
   return d;
 }
 
-const prefs = { words: "", people: "", muted: [], side_events: false, hover: true, mentions: true, suggest: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
+const prefs = { words: "", people: "", muted: [], side_events: false, hover: true, mentions: true, insults: false, insults_tr: true, suggest: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
 let state = { channels: {}, streamers: [], users: {}, setup: {} };
 const PLATFORMS = ["twitch", "kick", "youtube", "tiktok"];
 const WRITE = ["twitch", "kick", "youtube"]; // TikTok laesst Programme nur mitlesen
@@ -170,13 +170,90 @@ function forMe(m) {
   }
   return meTest?.test(m.text) ? "mention" : "";
 }
-const marksOf = () => JSON.stringify([prefs.words, prefs.people, prefs.mentions, state.users, state.handles]);
+const marksOf = () => JSON.stringify([prefs.words, prefs.people, prefs.mentions, prefs.insults, prefs.insults_tr, state.users, state.handles]);
+/* Beleidigungen erkennen. Die Liste liegt unlesbar in insults.txt und wird erst geladen, wenn der Haken gesetzt ist:
+   [Sprache (mul: auf Deutsch und Englisch gleich), Bedeutung, Muster ...], wort = ganzes Wort, wort* = Wortanfang, *wort* = irgendwo, sonst Wortfolge */
+const MEANING = { son: tr("Hurensohn"), whore: tr("Hure, Schlampe"), cunt: tr("Fotze"), mother: tr("Beleidigung der Mutter"), mf: tr("Mutterficker"),
+  fmother: tr("Ich ficke deine Mutter"), ass: tr("Arschloch"), wank: tr("Wichser"), idiot: tr("Idiot"), disab: tr("Behinderter, abwertend"), gay: tr("Schwuchtel"),
+  trans: tr("trans, abwertend"), race: tr("rassistisch"), jew: tr("antisemitisch"), scum: tr("Drecksack"), suck: tr("Schwanzlutscher"), fyou: tr("Fick dich"), off: tr("Verpiss dich"),
+  shut: tr("Halt die Fresse"), lick: tr("Leck mich"), die: tr("Stirb, bring dich um"), bast: tr("Bastard"), shit: tr("Stück Scheiße"), pedo: tr("Pädophiler"), incel: "Incel",
+  ill: tr("wünscht Krankheit"), dick: tr("Schwanz"), pimp: tr("Zuhälter"), dog: tr("Tier als Schimpfwort"), sister: tr("Beleidigung der Schwester") };
+const languages = new Intl.DisplayNames([LANG], { type: "language" });
+const PLAIN = { ß: "ss", ı: "i", ł: "l", ø: "o", æ: "ae", đ: "d" }, LEET = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", "@": "a", $: "s", "!": "i" };
+const NO_GAPS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u; // ohne Leerzeichen zwischen den Woertern
+// ohne Akzente und Sonderformen, nur Vietnamesisch braucht sie, sonst waere "me may" schon eine Beleidigung
+const plain = (t) => t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").replace(/[ßıłøæđ]/g, (c) => PLAIN[c]);
+let insults = null, insultsAsked = false;
+async function loadInsults() {
+  if (insults || insultsAsked) return;
+  insultsAsked = true;
+  try {
+    const raw = Uint8Array.from(atob((await (await fetch("/insults.txt")).text()).trim()), (c) => c.charCodeAt(0));
+    const list = { word: new Map(), start: new Map(), any: [], phrase: [], viet: [] };
+    for (const [lang, mean, ...patterns] of JSON.parse(new TextDecoder().decode(raw))) for (const p of patterns) {
+      const hit = { lang, mean }, text = lang === "vi" ? p.normalize("NFC") : plain(p.replaceAll("*", ""));
+      if (lang === "vi") list.viet.push([` ${text} `, hit]);
+      else if (p.startsWith("*") || NO_GAPS.test(p)) list.any.push([text, hit]);
+      else if (p.endsWith("*")) list.start.set(text, hit);
+      else if (p.includes(" ")) list.phrase.push([` ${text} `, hit]);
+      else if (!list.word.has(text)) list.word.set(text, hit);
+    }
+    insults = list;
+    messages.forEach(markHit);
+  } catch (e) { insultsAsked = false; console.error(e); }
+}
+// Gibt { lang, mean, text } der ersten gefundenen Beleidigung zurueck
+function insultIn(m) {
+  // Links zaehlen nicht, Emotes nur als Teil eines ganzen Ausdrucks. Aus "@anna" wird "atname": Bei mehrdeutigen
+  // Kuerzeln wie "hs" (auch Headshot) stehen in der Liste nur Ausdruecke wie "du hs" oder "atname hs".
+  const text = m.parts.filter((p) => typeof p === "string").join(" ").split(/\s+/).filter((w) => w && !/:\/\//.test(w)).map((w) => /^@[\p{L}\p{N}]/u.test(w) ? "atname" : w).join(" ");
+  const emotes = new Set(text.split(" ").filter((w) => codes.has(w)).map(plain));
+  if (!text) return null;
+  const raw = " " + text.toLowerCase().normalize("NFC").replace(/[^\p{L}\p{M}]+/gu, " ") + " ";
+  for (const [p, hit] of insults.viet) if (raw.includes(p)) return { ...hit, text: p.trim() };
+  // "n1ce", "a$$hole": Ziffern und Zeichen nur in Woertern, die auch Buchstaben haben
+  const base = plain(text).split(" ").map((w) => /\p{L}/u.test(w) ? w.replace(/[!]+$/, "").replace(/[013457@$!]/g, (c) => LEET[c]) : w).join(" ");
+  const long = /(\p{L})\1\1/u.test(base), tries = long ? [base.replace(/(\p{L})\1{2,}/gu, "$1"), base.replace(/(\p{L})\1{2,}/gu, "$1$1")] : [base];
+  // "h*rensohn", "f*ck you": jeder Stern steht fuer einen Buchstaben
+  for (const w of base.match(/\p{L}+[*#]+\p{L}[\p{L}*#]*/gu) || []) {
+    if (w.replace(/[*#]/g, "").length < 3) continue;
+    const like = new RegExp("^" + w.replace(/[*#]/g, "\\p{L}"), "u"), same = new RegExp(like.source + "$", "u");
+    const at = [...insults.word].find(([p]) => same.test(p)) || insults.any.find(([p]) => like.test(p) || p.length > 5 && new RegExp("^" + [...p].map((c) => `[${c}*#]`).join("")).test(w))
+      || [...insults.start].find(([p]) => p.length > 3 && new RegExp("^" + [...p].map((c) => `[${c}*#]`).join("")).test(w));
+    if (at) return { ...at[1], text: w };
+  }
+  tries.push(...tries.filter((t) => /f[*#]+ck/.test(t)).map((t) => t.replace(/f[*#]+ck/g, "fuck")));
+  for (const t of tries) {
+    const words = t.split(/[^\p{L}\p{M}]+/u).filter(Boolean);
+    // "h u r e" oder "h.u.r.e" zusammensetzen
+    let single = "";
+    for (const w of [...words, "  "]) if (w.length === 1) single += w; else { if (single.length > 3) words.push(single); single = ""; }
+    // erst ganze Ausdruecke, sonst waere "hijo de puta" nur "puta"
+    const line = ` ${words.join(" ")} `;
+    for (const [p, hit] of insults.phrase) if (line.includes(p)) return { ...hit, text: p.trim() };
+    const own = words.filter((w) => !emotes.has(w));
+    for (const w of own) {
+      const hit = insults.word.get(w);
+      if (hit) return { ...hit, text: w };
+      for (let n = w.length; n > 1; n--) { const h = insults.start.get(w.slice(0, n)); if (h) return { ...h, text: w }; }
+    }
+    for (const [p, hit] of insults.any) if (own.join(" ").includes(p)) return { ...hit, text: p };
+  }
+  return null;
+}
 const listOf = (v) => v.toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
 function markHit(m) {
   if (m.system) return;
   const text = m.text.toLowerCase(), name = m.name.toLowerCase();
   m.node.classList.toggle("hit", listOf(prefs.words).some((w) => text.includes(w)));
   m.node.classList.toggle("person", listOf(prefs.people).some((p) => p.replace(/^@/, "") === name));
+  m.node.querySelector(".insult")?.remove();
+  const bad = prefs.insults && insults && insultIn(m);
+  m.node.classList.toggle("insulting", !!bad);
+  if (bad) {
+    const mean = prefs.insults_tr && ![LANG, "mul"].includes(bad.lang) ? ` (${languages.of(bad.lang)}: ${MEANING[bad.mean]})` : "";
+    m.node.querySelector(".badge, .name").before(el("span", { class: "insult", title: tr("Gefunden: {0}", bad.text) }, "⚠ " + tr("Enthält Beleidigung") + mean));
+  }
   const me = forMe(m);
   m.node.classList.toggle("me", !!me);
   m.node.querySelector(".for-me")?.remove();
@@ -2013,6 +2090,7 @@ function applyState(next) {
   if (JSON.stringify(old.streamers) !== JSON.stringify(next.streamers) || old.users.twitch !== next.users.twitch) loadLive();
   if (hadEmotes !== Object.values(EXTRA).map((k) => prefs[k]).join()) loadEmotes();
   if (muted !== JSON.stringify(prefs.muted) || !old.setup.kick_redirect) showMuted();
+  if (prefs.insults) loadInsults();
   if (marks !== marksOf()) { messages.forEach(markHit); card?.showMute?.(); }
   header(); showLogins(); showNews();
 }
@@ -2179,7 +2257,7 @@ $("add-streamer").onclick = addStreamer;
 function openSetup(tab = "channels") {
   draft = structuredClone(state.streamers); showDraft();
   showPrivate();
-  f.lang.value = LANG; f.hover.checked = prefs.hover; f.mentions.checked = prefs.mentions; f.suggest.checked = prefs.suggest; for (const k of Object.values(EXTRA)) f[k].checked = prefs[k]; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos; f.on_close.value = prefs.on_close; f.tray.checked = prefs.tray; f.on_close.disabled = !prefs.tray;
+  f.lang.value = LANG; f.hover.checked = prefs.hover; f.mentions.checked = prefs.mentions; f.insults.checked = prefs.insults; f.insults_tr.checked = prefs.insults_tr; f.insults_tr.disabled = !prefs.insults; f.suggest.checked = prefs.suggest; for (const k of Object.values(EXTRA)) f[k].checked = prefs[k]; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos; f.on_close.value = prefs.on_close; f.tray.checked = prefs.tray; f.on_close.disabled = !prefs.tray;
   f.theme.value = prefs.theme; f.accent.value = prefs.accent; f.name_colors.checked = prefs.name_colors; f.zebra.checked = prefs.zebra;
   f.anim.checked = prefs.anim;
   for (const [n] of ANIMS) f["move_" + n].checked = !prefs.anim_off.split(",").includes(n);
@@ -2198,7 +2276,7 @@ function openSetup(tab = "channels") {
 }
 async function saveSetup() {
   applyState(await sendConfig({
-    lang: f.lang.value, hover: f.hover.checked, mentions: f.mentions.checked, suggest: f.suggest.checked, ...Object.fromEntries(Object.values(EXTRA).map((k) => [k, f[k].checked])), side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, on_close: f.on_close.value, tray: f.tray.checked, ...design(),
+    lang: f.lang.value, hover: f.hover.checked, mentions: f.mentions.checked, insults: f.insults.checked, insults_tr: f.insults_tr.checked, suggest: f.suggest.checked, ...Object.fromEntries(Object.values(EXTRA).map((k) => [k, f[k].checked])), side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, on_close: f.on_close.value, tray: f.tray.checked, ...design(),
     streamers: cleanDraft(),
     ...Object.fromEntries(PRIVATE.filter((k) => !f[k].disabled).map((k) => [k, f[k].value])),
   }));
@@ -2221,6 +2299,7 @@ function closeSetup() {
   else $("setup").close();
 }
 $("setup-close").onclick = closeSetup;
+f.insults.onchange = () => { f.insults_tr.disabled = !f.insults.checked; };
 f.tray.onchange = () => { f.on_close.disabled = !f.tray.checked; };
 $("setup").addEventListener("cancel", (e) => { e.preventDefault(); closeSetup(); });
 $("ask-no").onclick = () => $("setup").close();

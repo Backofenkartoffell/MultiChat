@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = "io.github.backofenkartoffell.MultiChat"
 VERSION = re.search(r'VERSION = "(.+?)"', (ROOT / "version.py").read_text("utf-8")).group(1)
 SHARED = ("server.py", "sprache.py", "tiktok.py", "youtube.py", "version.py",
-          "web/app.js", "web/en.json", "web/index.html", "web/style.css")
+          "web/app.js", "web/en.json", "web/index.html", "web/insults.txt", "web/style.css")
 LINUX = ("ablage.py", "fenster.py", "installer.py", "milchglas.py", "obs.py", "start.py", "symbol.py", "webview/__init__.py", "webview/errors.py")
 DEPENDS = ("python3 (>= 3.10), python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-secret-1, "
            "gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, gstreamer1.0-libav")
