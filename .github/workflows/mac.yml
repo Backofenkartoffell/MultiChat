@@ -34,12 +34,18 @@ jobs:
           mkdir probe
           if [ -f dist/MultiChat-Test-${{ matrix.name }}.tar.xz ]; then tar -xf dist/MultiChat-Test-${{ matrix.name }}.tar.xz -C probe; else ditto -x -k dist/MultiChat-*-mac-${{ matrix.name }}.zip probe; fi
           codesign --verify --deep --strict probe/MultiChat.app && echo "Signatur heil"
+          # Wie auf einem Mac ohne Python: dessen Zertifikate wegnehmen und zeigen, dass sie wirklich fehlen
+          python3 -c "import ssl;p=ssl.get_default_verify_paths();print(p.openssl_cafile);print(p.openssl_capath)" | while read -r f; do echo "weg: $f"; if [ -e "$f" ]; then sudo mv "$f" "$f.weg"; fi; done
+          if python3 -c "import urllib.request as u;u.urlopen('https://7tv.io/v3/emote-sets/global',timeout=20)" 2>ohne.txt; then echo "Zertifikate sind noch da"; exit 1; fi
+          grep -o "CERTIFICATE_VERIFY_FAILED" ohne.txt | head -1
           open probe/MultiChat.app
           for i in $(seq 1 90); do curl -sf http://localhost:8765/api/status >status.json && break; sleep 1; done
           python3 -c "import json;d=json.load(open('status.json'));print(d['version'],d['system'],'Schluesselbund',d['safe'])"
           curl -sf -X POST -H 'X-MultiChat: 1' -d '{"tour": false, "lang": "de"}' http://localhost:8765/api/config >/dev/null
           sleep 25; screencapture -x ${{ matrix.name }}-app.png
           curl -sf http://localhost:8765/test.js | head -c 60; echo; curl -sf http://localhost:8765/api/report
+          echo
+          python3 mac/netztest.py
           curl -sf -X POST -H 'X-MultiChat: 1' -d '{}' http://localhost:8765/api/quit; sleep 5
           if pgrep -x MultiChat; then echo "beendet sich nicht"; exit 1; fi
       - if: always()

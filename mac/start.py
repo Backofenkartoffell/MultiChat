@@ -1,4 +1,11 @@
 """Startet MultiChat unter macOS."""
+import os
+
+# Das eingepackte Python sucht die Zertifikate dort, wo python.org sie ablegt. Auf einem Mac ohne
+# Python gibt es den Ordner nicht, dann scheitert jede https-Verbindung. Diese Liste gehoert zu macOS.
+if os.path.exists("/etc/ssl/cert.pem"):
+    os.environ.setdefault("SSL_CERT_FILE", "/etc/ssl/cert.pem")
+
 import ablage
 import installer
 

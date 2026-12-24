@@ -25,6 +25,7 @@ Object.assign(I18N, LANG === "en" ? {
  "Einstellungen lassen sich speichern": "Settings can be saved",
  "Twitch erreichbar": "Twitch reachable",
  "Kick erreichbar": "Kick reachable",
+ "Du hast noch nichts ausprobiert. Die Punkte unter dem Selbsttest helfen uns am meisten.": "You have not tried anything yet. The points below the self-test help us most.",
  "Plattformen für das Video": "Platforms for the video",
  "Bilder laden": "Images load",
  "lädt nicht": "does not load",
@@ -168,18 +169,20 @@ function showTodo() {
     return el("li", {}, el("div", {}, el("b", {}, title), el("small", {}, how)), chips);
   }));
 }
+let testRunning;
 async function selfTest() {
   testResults = [];
   const rows = SELFTEST.map(([name]) => el("li", {}, el("i", {}, "…"), el("span", {}, name + " "), el("small", {})));
   $("test-auto").replaceChildren(...rows);
   for (const [i, [name, run]] of SELFTEST.entries()) {
     let ok = true, info = "";
-    try { info = await run() || ""; } catch (e) { ok = false; info = e.message; }
+    try { info = await within(45000, run()) || ""; } catch (e) { ok = false; info = e.message; }
     testResults.push([ok, name, info]);
     rows[i].className = ok ? "gut" : "schlecht"; rows[i].firstChild.textContent = ok ? "✓" : "✕"; rows[i].lastChild.textContent = info;
   }
 }
 async function report() {
+  await testRunning; // sonst fehlen im Bericht die letzten Pruefungen
   const d = await api("/api/report"), a = testData.answers || {}, bad = testResults.filter((x) => !x[0]).length, no = TODO.filter(([id]) => a[id] === "nein");
   const mark = { ja: "[ok]  ", nein: "[FEHLER]", weg: "[--]  " }, line = (k, v) => `${k}: ${v}`;
   const open = PLATFORMS.filter((p) => rooms[p]).map((p) => `${LABEL[p]} ${rooms[p].live ? tr("verbunden") : tr("nicht verbunden")}`).join(", ");
@@ -202,12 +205,12 @@ function openTest() {
   showTodo();
   if (!$("test").open) openDialog($("test"));
   document.querySelector(".test-body").scrollTop = 0;
-  selfTest();
+  testRunning = selfTest();
 }
 $("test-close").onclick = () => $("test").close();
 $("test-note").oninput = keepTest;
 const testDo = async (run) => { for (const b of [$("test-save"), $("test-copy")]) b.disabled = true; try { $("test-msg").textContent = await run() || ""; } catch (e) { $("test-msg").textContent = e.message; } for (const b of [$("test-save"), $("test-copy")]) b.disabled = false; };
-$("test-save").onclick = () => testDo(async () => { const d = await api("/api/report/save", { text: await report() }); return d.name && tr("Gespeichert als {0}. Zieh die Datei einfach in den Discord-Chat.", d.name); });
+$("test-save").onclick = () => testDo(async () => { const d = await api("/api/report/save", { text: await report() }); return d.name && tr("Gespeichert als {0}. Zieh die Datei einfach in den Discord-Chat.", d.name) + (Object.keys(testData.answers).length ? "" : " " + tr("Du hast noch nichts ausprobiert. Die Punkte unter dem Selbsttest helfen uns am meisten.")); });
 $("test-copy").onclick = () => testDo(async () => { await copyText((await api("/api/report/clean", { text: await report() })).text); return tr("Kopiert"); });
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); }
