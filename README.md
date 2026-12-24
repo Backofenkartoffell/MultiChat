@@ -4,29 +4,15 @@
 
 Zeigt den Twitch- und Kick-Chat eines Streamers in einem Fenster und lässt dich beide moderieren. Zwischen mehreren Streamern wechselst du mit einem Klick.
 
-![Twitch- und Kick-Chat in einem Fenster, ein Spammer bekommt einen Timeout](docs/chat.gif)
-
 ## Vorschau
 
-**Ein Profil je Streamer, Mod-Werkzeuge an oder aus**
+<p align="center"><b>Chat und Moderation</b><br>Twitch- und Kick-Chat laufen in einem Fenster. Löschen, Timeout und Bann gehen direkt an der Nachricht.</p>
 
-![Oben wird von einem Streamer zum nächsten gewechselt, dann werden die Mod-Werkzeuge aus- und wieder eingeblendet](docs/streamer.gif)
+<p align="center"><a href="docs/vorschau/streamer.md"><img src="docs/chat.gif" alt="Twitch- und Kick-Chat in einem Fenster, ein Spammer bekommt einen Timeout"></a></p>
 
-**Emotes von Twitch, Kick und BetterTTV, mit Favoriten**
+<p align="center"><a href="docs/vorschau/streaming-modus.md">◀ Zurück</a> &nbsp;&nbsp; <b>1 von 6</b> &nbsp;&nbsp; <a href="docs/vorschau/streamer.md">Weiter ▶</a></p>
 
-![In der Emote-Auswahl wird ein Kick-Emote zum Favoriten und in die Nachricht gesetzt, die dann nur an Kick geht](docs/emotes.gif)
-
-**Video dazu, Größe ziehen, Chat unten, rechts oder links**
-
-![Die Linie zwischen Video und Chat wird gezogen, der Chat wechselt die Seite](docs/video.gif)
-
-**Farbschemas, Akzentfarben und durchsichtiges Glas**
-
-![Wechsel zwischen Dunkel, Hell, OLED-Schwarz und Glas, dann wird das Milchglas stufenlos unschärfer](docs/design.gif)
-
-**Streaming-Modus: Konten, Zugangsdaten und gelöschte Texte verschwinden**
-
-![Der Streaming-Modus blendet private Angaben aus](docs/streaming-modus.gif)
+<p align="center"><sub><b>Chat und Moderation</b> · <a href="docs/vorschau/streamer.md">Streamer wechseln</a> · <a href="docs/vorschau/emotes.md">Emotes</a> · <a href="docs/vorschau/video.md">Video</a> · <a href="docs/vorschau/design.md">Design</a> · <a href="docs/vorschau/streaming-modus.md">Streaming-Modus</a></sub></p>
 
 <sub>Alle Namen, Nachrichten, Emotes und der Desktop hinter dem Glas sind erfunden.</sub>
 
