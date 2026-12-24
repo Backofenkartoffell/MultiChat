@@ -81,6 +81,7 @@ class Frame:
     def __init__(self):
         self.form = self.view = self.hwnd = None
         self.blur = self.timer = None
+        self.main = None  # pywebview-Fenster mit eigener Titelleiste, alle anderen laufen still im Hintergrund
         self.frost = 0
         self.normal = None  # Farben und Hintergrundart vor dem Glas
 
@@ -96,6 +97,10 @@ class Frame:
 
         def ready(browser, sender, args):
             if args.IsSuccess:
+                if frame.main and browser.pywebview_window is not frame.main:
+                    frame.quiet(browser.form, sender.CoreWebView2)
+                    original(browser, sender, args)
+                    return
                 try:
                     sender.CoreWebView2.Settings.IsNonClientRegionSupportEnabled = True
                     frame.attach(browser.form, browser.webview)
@@ -104,6 +109,17 @@ class Frame:
             original(browser, sender, args)
 
         edgechromium.EdgeChrome.on_webview_ready = ready
+
+    @staticmethod
+    def quiet(form, core):
+        """Hintergrundfenster: stumm, nicht in Taskleiste und Alt+Tab."""
+        core.IsMuted = True
+        hwnd, get, put = form.Handle.ToInt64(), user32.GetWindowLongPtrW, user32.SetWindowLongPtrW
+        get.argtypes, get.restype = [wintypes.HWND, ctypes.c_int], ctypes.c_ssize_t
+        put.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
+        user32.ShowWindow(hwnd, 0)
+        put(hwnd, -20, (get(hwnd, -20) | 0x80 | 0x08000000) & ~0x40000)  # TOOLWINDOW, NOACTIVATE, nicht APPWINDOW
+        user32.ShowWindow(hwnd, 4)
 
     def attach(self, form, view):
         hwnd = form.Handle.ToInt64()

@@ -15,7 +15,7 @@ function tr(text, ...values) {
   for (const n of document.querySelectorAll("[title], [aria-label], [placeholder]"))
     for (const a of ["title", "aria-label", "placeholder"]) if (n.hasAttribute(a)) n.setAttribute(a, tr(n.getAttribute(a)));
 }
-const LABEL = { twitch: "Twitch", kick: "Kick" };
+const LABEL = { twitch: "Twitch", kick: "Kick", youtube: "YouTube", tiktok: "TikTok" };
 const MAX = 600, HARD_MAX = 3000;
 
 // Alles aus dem Chat landet nur als Text im DOM, nie als HTML.
@@ -32,6 +32,8 @@ function el(tag, props = {}, ...kids) {
 const LOGO = {
   twitch: "M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z",
   kick: "M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z",
+  youtube: "M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z",
+  tiktok: "M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z",
 };
 function logo(p) {
   const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), t = document.createElementNS(ns, "title"), d = document.createElementNS(ns, "path");
@@ -42,7 +44,6 @@ function logo(p) {
 }
 // Symbole in den Auswahlfeldern der Kopfzeile. Ein <select> kann kein SVG enthalten, darum als Hintergrundbild.
 const ICONS = {
-  person: '<circle cx="10" cy="6.8" r="3.3"/><path d="M3.6 17c.6-3.6 3.2-5.4 6.4-5.4s5.8 1.8 6.4 5.4"/>',
   chats: '<path d="M2.5 3.5h9.5v6.5H6.5L4 12.3V10H2.5z"/><path d="M14.5 7.5h3v6.5H16v2.3L13.5 14H9v-1.5"/>',
   camera: '<rect x="2" y="5" width="11" height="10" rx="2"/><path d="M13 9l5-3v8l-5-3"/>',
   nocamera: '<rect x="2" y="5" width="11" height="10" rx="2"/><path d="M13 9l5-3v8l-5-3M3 17.5L16 2.5"/>',
@@ -55,7 +56,6 @@ function showIcons() {
   const set = (id, svg) => { $(id).style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`; };
   const line = (id, name, c) => set(id, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="${c}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${ICONS[name].replaceAll("COLOR", c)}</svg>`);
   const f = $("filter").value, v = $("video").value;
-  line("streamer", "person", color("accent"));
   if (f) set("filter", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 28 28"><path fill="${color(f)}" d="${LOGO[f]}"/></svg>`);
   else line("filter", "chats", color("text"));
   line("video", v ? "camera" : "nocamera", color(v || "text"));
@@ -83,9 +83,11 @@ async function api(path, body) {
 
 const prefs = { words: "", hover: true, stream: false, mod: true, bttv: true, side_hidden: false, side_width: 320, chat_pos: "bottom", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
 let state = { channels: {}, streamers: [], users: {}, setup: {} };
-const PLATFORMS = ["twitch", "kick"];
+const PLATFORMS = ["twitch", "kick", "youtube", "tiktok"];
+const WRITE = ["twitch", "kick", "youtube"]; // TikTok laesst Programme nur mitlesen
+const EMOTES = ["twitch", "kick"];           // Plattformen mit eigener Emote-Seite
 // Verbundene Kanaele des gewaehlten Streamers. Jede Nachricht kennt ihren Raum, damit Mod-Aktionen nach einem Wechsel nie im falschen Kanal landen.
-const rooms = { twitch: null, kick: null }; // {platform,name,id,live,text,modes,mod,stop,closed}
+const rooms = { twitch: null, kick: null, youtube: null, tiktok: null }; // {platform,name,id,live,text,modes,mod,stop,closed}
 const messages = []; // {room,platform,id,userId,name,text,time,node,gone}
 const byId = new Map();
 let card = null, reply = null;
@@ -152,7 +154,7 @@ function push(m) {
     name.style.color = readable(m.color, m.name);
     node.append(name, el("span", { class: "body" }, ...withEmotes(m.parts)));
     if (isHit(m.text)) node.classList.add("hit");
-    node.append(el("div", { class: "tools" },
+    if (WRITE.includes(m.platform)) node.append(el("div", { class: "tools" },
       el("button", { onclick: () => setReply(m), title: tr("Antworten") }, tr("Antworten")),
       el("span", { class: "modonly" },
         el("button", { onclick: () => act("delete", m), title: tr("Diese Nachricht löschen") }, tr("Löschen")),
@@ -262,7 +264,7 @@ async function act(action, m, extra = {}) {
   if (!state.users[p]) { toast(tr("Zum Moderieren erst bei {0} anmelden (Einstellungen).", LABEL[p]), true); return false; }
   if (!r.id) { toast(tr("{0}-Kanal ist noch nicht verbunden.", LABEL[p]), true); return false; }
   try {
-    await api("/api/mod", { platform: p, action, channel: r.id, user: m.userId, message: m.id, ...extra });
+    await api("/api/mod", { platform: p, action, channel: r.id, user: m.userId, message: m.id, time: m.time, ...extra });
     toast({
       delete: tr("Nachricht von {0} gelöscht", m.name), ban: tr("{0} gebannt", m.name), unban: tr("{0} entsperrt", m.name),
       timeout: `${m.name}: ${length(extra.minutes || 0)} Timeout`, warn: tr("{0} verwarnt", m.name),
@@ -288,17 +290,17 @@ function openCard(m) {
   const reason = el("input", { placeholder: tr("Grund (optional)"), maxLength: m.platform === "kick" ? 100 : 500 });
   reason.setAttribute("aria-label", tr("Grund"));
   const to = (label, minutes) => el("button", { onclick: () => act("timeout", who, { minutes, reason: reason.value }) }, label);
-  c.replaceChildren(
+  c.replaceChildren(...[
     el("div", { class: "head" }, el("b", {}, logo(m.platform), m.name), el("button", { onclick: closeCard }, tr("Schließen"))),
     el("p", { class: "hint" }, LABEL[m.platform] + (m.badges?.length ? ", " + m.badges.join(", ") : "")),
-    el("div", { class: "modonly" }, reason,
-    el("div", { class: "chips" }, to("1 min", 1), to("10 min", 10), to(tr("1 Std"), 60), to(tr("1 Tag"), 1440), to(tr("7 Tage"), 10080),
+    WRITE.includes(m.platform) ? el("div", { class: "modonly" }, reason,
+    el("div", { class: "chips" }, to("1 min", 1), to("10 min", 10), to(tr("1 Std"), 60), to(tr("1 Tag"), 1440), m.platform === "youtube" ? null : to(tr("7 Tage"), 10080),
       m.platform === "twitch" ? el("button", { onclick: () => {
         if (!reason.value.trim()) { toast(tr("Für eine Verwarnung bitte einen Grund eintragen."), true); reason.focus(); } else act("warn", who, { reason: reason.value });
       } }, tr("Verwarnen")) : null,
       banButton(() => act("ban", who, { reason: reason.value })),
-      el("button", { onclick: () => act("unban", who) }, tr("Entsperren")))),
-    el("div", { class: "history" }));
+      el("button", { onclick: () => act("unban", who) }, tr("Entsperren")))) : null,
+    el("div", { class: "history" })].filter(Boolean));
   renderHistory();
 }
 function closeCard() { card = null; $("card").hidden = true; showSide(); }
@@ -386,7 +388,7 @@ function showEmotes() {
   if (!tabs.includes(emoteTab)) emoteTab = mine.fav.length ? "fav" : tabs[1];
   $("emote-tabs").replaceChildren(...tabs.map((t) => {
     const b = el("button", { type: "button", class: t, title: TABS[t], onclick: () => { emoteTab = t; $("emote-search").value = ""; showEmotes(); $("emote-list").scrollTop = 0; } },
-      PLATFORMS.includes(t) ? logo(t) : null, t === "fav" ? "★" : TABS[t]);
+      EMOTES.includes(t) ? logo(t) : null, t === "fav" ? "★" : TABS[t]);
     if (t === "fav") b.setAttribute("aria-label", TABS[t]);
     b.setAttribute("role", "tab"); b.setAttribute("aria-selected", !q && t === emoteTab);
     return b;
@@ -434,17 +436,18 @@ const emotePlatform = () => words($("text").value).map((w) => picked.get(w)?.p).
 function showTarget() {
   const t = $("target"), p = emotePlatform(), force = reply?.platform || p;
   t.value = force || wanted;
+  if (t.selectedIndex < 0) t.selectedIndex = 0;
   t.disabled = !!force;
   t.title = p ? tr("Enthält ein {0}-Emote, geht deshalb nur an {1}", LABEL[p], LABEL[p]) : "";
   // Senden in der Farbe der Plattform. Hat der Streamer nur eine, geht auch "An beide" nur dorthin.
-  const one = PLATFORMS.filter((x) => rooms[x] && (t.value === "both" || t.value === x));
+  const one = WRITE.filter((x) => rooms[x] && (t.value === "both" || t.value === x));
   $("send").className = "primary " + (one.length === 1 ? one[0] : "");
 }
 $("target").onchange = () => { wanted = $("target").value; showTarget(); };
 $("text").addEventListener("input", showTarget);
 function insertEmote(tab, e) {
   const t = $("text"), a = t.value.slice(0, t.selectionStart), b = t.value.slice(t.selectionEnd), code = e.code;
-  const p = PLATFORMS.includes(tab) ? tab : "", bound = reply?.platform || emotePlatform();
+  const p = EMOTES.includes(tab) ? tab : "", bound = reply?.platform || emotePlatform();
   if (p && bound && bound !== p) { toast(reply ? tr("Die Antwort geht an {0}, dort gibt es keine {1}-Emotes.", LABEL[bound], LABEL[p]) : tr("Twitch- und Kick-Emotes gehen nicht zusammen in eine Nachricht."), true); return; }
   const add = (a && !/\s$/.test(a) ? " " : "") + code + (/^\s/.test(b) ? "" : " ");
   if ((a + add + b).length > t.maxLength) { toast(tr("Die Nachricht ist schon zu lang."), true); return; }
@@ -461,7 +464,7 @@ function openPicker(on) {
   $("emotes").setAttribute("aria-expanded", on);
   if (!on) return;
   $("emote-search").value = "";
-  PLATFORMS.forEach(loadOwn);
+  EMOTES.forEach(loadOwn);
   showEmotes();
   $("emote-list").scrollTop = 0; $("emote-search").focus();
 }
@@ -544,14 +547,17 @@ $("composer").onsubmit = async (e) => {
   const content = words(text).map((w) => picked.get(w)?.send ?? w).join("");
   if (!text) return;
   if (text.startsWith("/")) { toast(tr("Befehle wie /ban gehen hier nicht. Klick auf den Namen oder die Nachricht."), true); return; }
-  const to = (t === "both" ? PLATFORMS : [t]).map((p) => rooms[p]).filter(Boolean);
+  const to = (t === "both" ? WRITE : [t]).map((p) => rooms[p]).filter(Boolean);
   const out = to.filter((r) => !state.users[r.platform] || !r.id);
   if (out.length || !to.length) { toast(tr("Nicht gesendet: {0} nicht angemeldet oder verbunden.", out.map((r) => LABEL[r.platform]).join(tr(" und ")) || tr("Kein Kanal")), true); return; }
   if (content.length > 500) { toast(tr("Mit den Emotes ist die Nachricht zu lang."), true); return; }
-  const replyId = reply?.id;
+  // YouTube kennt keine Antworten, dort steht der Name davor.
+  const textFor = (r) => r.platform === "youtube" && reply ? `@${reply.name} ${content}` : content;
+  if (to.some((r) => r.platform === "youtube" && textFor(r).length > 200)) { toast(tr("YouTube erlaubt höchstens 200 Zeichen"), true); return; }
+  const replyId = reply?.id, sends = to.map((r) => ({ platform: r.platform, action: "send", channel: r.id, text: textFor(r), reply: replyId }));
   openPicker(false);
   $("text").value = "";
-  const res = await Promise.allSettled(to.map((r) => api("/api/mod", { platform: r.platform, action: "send", channel: r.id, text: content, reply: replyId })));
+  const res = await Promise.allSettled(sends.map((x) => api("/api/mod", x)));
   const bad = res.filter((r) => r.status === "rejected");
   bad.forEach((r) => toast(r.reason.message, true));
   if (bad.length === to.length) { if (!$("text").value) $("text").value = text; showTarget(); return; }
@@ -606,19 +612,35 @@ function connect(room, url, onopen, ondata) {
 }
 function setRoom(room, change) { if (room.closed) return; Object.assign(room, change); header(); }
 function header() {
-  for (const p of PLATFORMS) {
-    const r = rooms[p], u = state.users[p], c = $("conn-" + p);
-    c.classList.toggle("off", !r?.live);
-    const role = !u ? tr("nur lesen") : prefs.stream ? tr("angemeldet") : r?.mod === false ? tr("{0}, hier kein Mod", u) : tr("als {0}", u);
-    c.title = r ? `${LABEL[p]}: ${r.name}` : ""; // falls der Name abgeschnitten ist
-    c.replaceChildren(el("b", {}, logo(p), r ? `${LABEL[p]}: ${r.name}` : LABEL[p]),
-      el("small", {}, r ? `${r.live ? tr("live verbunden") : r.text}, ${role}` : tr("kein Kanal eingetragen")));
-  }
+  const used = PLATFORMS.filter((p) => rooms[p]);
+  document.querySelector("header").classList.toggle("many", used.length > 2);
+  $("conns").replaceChildren(...used.map((p) => {
+    const r = rooms[p], u = state.users[p];
+    const role = !u ? tr("nur lesen") : prefs.stream ? tr("angemeldet") : r.mod === false ? tr("{0}, hier kein Mod", u) : tr("als {0}", u);
+    const what = `${r.live ? tr("live verbunden") : r.text}, ${role}`;
+    return el("div", { class: `conn ${p}${r.live ? "" : " off"}`, title: `${LABEL[p]}: ${r.name}\n${what}` }, el("b", {}, logo(p), `${LABEL[p]}: ${r.name}`), el("small", {}, what));
+  }));
+  showDots();
+}
+/* Auswahllisten: nur, was der gewaehlte Streamer hat */
+function fill(id, options) {
+  const s = $(id), old = s.value;
+  s.replaceChildren(...options.map(([value, text]) => el("option", { value }, text)));
+  s.value = options.some(([v]) => v === old) ? old : options[0][0];
+}
+function showLists() {
+  const used = PLATFORMS.filter((p) => rooms[p]), write = WRITE.filter((p) => rooms[p]);
+  fill("filter", [["", used.length > 2 ? tr("Alle Chats") : tr("Beide Chats")], ...used.map((p) => [p, tr("Nur {0}", LABEL[p])])]);
+  $("filter").hidden = used.length < 2;
+  fill("video", [["", tr("Ohne Video")], ...write.map((p) => [p, tr("Video von {0}", LABEL[p])])]);
+  fill("target", write.length ? [...(write.length > 1 ? [["both", write.length > 2 ? tr("An alle") : tr("An beide")]] : []), ...write.map((p) => [p, tr("An {0}", LABEL[p])])] : [["", tr("Nur mitlesen")]]);
+  for (const id of ["text", "send", "emotes"]) $(id).disabled = !write.length;
 }
 
+const START = { twitch: startTwitch, kick: startKick, youtube: startYoutube, tiktok: startTiktok };
 function openRoom(platform, name) {
   const room = rooms[platform] = { platform, name, id: null, live: false, text: tr("verbindet"), modes: {}, mod: null, stop: null, closed: false };
-  (platform === "twitch" ? startTwitch : startKick)(room);
+  START[platform](room);
 }
 function closeRoom(platform) {
   const room = rooms[platform];
@@ -636,12 +658,13 @@ function closeRoom(platform) {
 }
 function syncRooms(old, next) {
   const other = old.active !== next.active;
-  for (const p of PLATFORMS) {
-    if (!other && (old.channels[p] || "") === next.channels[p]) continue;
+  const watched = $("video").value, changed = PLATFORMS.filter((p) => other || (old.channels[p] || "") !== next.channels[p]);
+  for (const p of changed) {
     closeRoom(p);
     if (next.channels[p]) openRoom(p, next.channels[p]);
-    if ($("video").value === p) { if (!next.channels[p]) $("video").value = ""; showVideo(); }
   }
+  if (changed.length) { showLists(); header(); showIcons(); }
+  if (changed.includes(watched)) showVideo();
   if (other) setEmotes([], bttv.global);
   if (other || !next.channels.twitch) loadEmotes(); // Kanal-Emotes folgen, sobald Twitch die Kanal-ID nennt
   if (other) { // anderer Streamer: nichts vom vorigen stehen lassen
@@ -651,20 +674,49 @@ function syncRooms(old, next) {
   }
   showModes(); showTarget();
 }
-/* Streamer wechseln */
-const MANAGE = "+";
-function showStreamers() {
-  const s = $("streamer");
-  s.replaceChildren(...state.streamers.map((x) => el("option", { value: x.id }, x.name)), el("option", { value: MANAGE }, tr("Streamer hinzufügen …")));
-  s.value = state.active ?? MANAGE;
-  s.hidden = !state.streamers.length;
+/* Streamer wechseln: eigene Liste, weil eine Windows-Auswahlliste keine farbigen Punkte zeigen kann */
+let liveNow = {}; // Streamer-ID -> Plattformen, auf denen er gerade live ist
+const livesOf = (x) => PLATFORMS.filter((p) => x[p] && (liveNow[x.id]?.includes(p) || (x.id === state.active && (p === "tiktok" || p === "youtube") && rooms[p]?.live)));
+const dots = (x) => el("span", { class: "dots" }, ...livesOf(x).map((p) => el("i", { class: "live " + p, title: tr("Live auf {0}", LABEL[p]) })));
+function showDots() {
+  const now = state.streamers.find((x) => x.id === state.active), b = $("streamer");
+  b.hidden = !state.streamers.length;
+  if (now) b.replaceChildren(el("span", { class: "who" }, now.name), dots(now));
+  for (const row of document.querySelectorAll("#streamer-menu [data-id]")) {
+    const x = state.streamers.find((y) => y.id === row.dataset.id);
+    if (x) row.replaceChildren(el("span", { class: "who" }, x.name), dots(x));
+  }
 }
-$("streamer").onchange = async () => {
-  const id = $("streamer").value;
-  $("streamer").value = state.active;
-  if (id === MANAGE) { openSetup("channels"); addStreamer(); return; }
+function openMenu(on) {
+  const m = $("streamer-menu"), b = $("streamer");
+  b.setAttribute("aria-expanded", on);
+  m.hidden = !on;
+  if (!on) return;
+  const row = (id, text, run) => { const n = el("button", { type: "button", class: id === state.active ? "now" : "", onclick: () => { openMenu(false); b.focus(); run(); } }, text); n.setAttribute("role", "menuitem"); if (id) n.dataset.id = id; return n; };
+  m.replaceChildren(...state.streamers.map((x) => row(x.id, x.name, () => switchTo(x.id))), row("", tr("Streamer hinzufügen …"), () => { openSetup("channels"); addStreamer(); }));
+  showDots();
+  const r = b.getBoundingClientRect();
+  m.style.left = r.left + "px"; m.style.top = r.bottom + 4 + "px"; m.style.minWidth = r.width + "px"; m.style.maxHeight = innerHeight - r.bottom - 16 + "px";
+  (m.querySelector(".now") || m.firstElementChild).focus();
+  loadLive();
+}
+async function switchTo(id) {
+  if (id === state.active) return;
   try { applyState(await api("/api/config", { streamer: id })); } catch (e) { toast(e.message, true); }
+}
+$("streamer").onclick = () => openMenu($("streamer-menu").hidden);
+$("streamer-menu").onkeydown = (e) => {
+  const all = [...$("streamer-menu").children], i = all.indexOf(document.activeElement);
+  const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[e.key];
+  if (to !== undefined) { e.preventDefault(); all[(to + all.length) % all.length].focus(); }
+  if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); openMenu(false); $("streamer").focus(); }
 };
+document.addEventListener("pointerdown", (e) => { if (!$("streamer-menu").hidden && !e.target.closest("#streamer-menu, #streamer")) openMenu(false); });
+addEventListener("resize", () => openMenu(false));
+async function loadLive() {
+  try { liveNow = await api("/api/live"); showDots(); } catch { /* naechster Versuch folgt */ }
+}
+setInterval(loadLive, 60000);
 
 /* Twitch: IRC ueber WebSocket, anonym lesend */
 const unesc = (v) => v.replace(/\\(.)/g, (_, c) => ({ s: " ", ":": ";", r: "", n: " " }[c] ?? c));
@@ -816,6 +868,75 @@ async function startKick(room) {
   }
 }
 
+/* YouTube und TikTok liest der eigene Server, die Seite fragt nur nach */
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+function onYoutube(e, room) {
+  const user = (id, name) => ({ room, platform: "youtube", userId: id, name });
+  if (e.type === "msg") push({ ...user(e.user, e.name), id: e.id, color: "", badges: e.badges, time: e.time || Date.now(),
+    text: e.parts.map((p) => p.alt ?? p).join(""), parts: e.parts.map((p) => typeof p === "string" ? p : el("img", { src: p.img, alt: p.alt, title: p.alt })) });
+  else if (e.type === "sys") system(room, e.text);
+  else if (e.type === "del") {
+    const x = byId.get("youtube" + e.id);
+    if (!x || x.gone) return;
+    strike(room, (y) => y === x, tr("gelöscht"));
+    modlog(room, tr("Nachricht von {0} gelöscht", x.name), null, x.text);
+  } else if (e.type === "ban") {
+    // YouTube nennt weder Dauer noch Grund, nur dass alles von dieser Person verschwindet.
+    const x = messages.find((m) => m.room === room && m.userId === e.user);
+    strike(room, (y) => y.userId === e.user, tr("entfernt"));
+    if (x) modlog(room, tr("{0}: gebannt oder Timeout", x.name), user(e.user, x.name));
+  }
+}
+async function startYoutube(room) {
+  let key = "";
+  while (!room.closed) {
+    try {
+      if (!key) {
+        const d = await api("/api/youtube/open?channel=" + encodeURIComponent(room.name));
+        if (room.closed) return;
+        if (d.offline) { setRoom(room, { id: null, live: false, text: tr("nicht live") }); await wait(60000); continue; }
+        const fresh = room.id !== d.video;
+        key = d.key;
+        setRoom(room, { id: d.video, live: true });
+        d.events.slice(-40).forEach((e) => onYoutube(e, room));
+        if (fresh && $("video").value === "youtube") showVideo();
+      }
+      await wait(2000);
+      if (room.closed) return;
+      const d = await api("/api/youtube/poll", { key });
+      if (room.closed) return;
+      if (d.offline) { key = ""; setRoom(room, { live: false, text: tr("nicht live") }); await wait(20000); continue; }
+      key = d.key;
+      d.events.forEach((e) => onYoutube(e, room));
+    } catch (e) {
+      key = "";
+      setRoom(room, { live: false, text: e.message });
+      if (/nicht gefunden|not found/.test(e.message)) return;
+      await wait(15000);
+    }
+  }
+}
+async function startTiktok(room) {
+  room.stop = () => { api("/api/tiktok/close", { name: room.name }).catch(() => {}); };
+  const TEXT = { connecting: tr("verbindet"), closed: tr("verbindet"), offline: tr("nicht live"), blocked: tr("TikTok verlangt gerade eine Sicherheitsprüfung") };
+  let since = 0;
+  setRoom(room, { id: room.name });
+  while (!room.closed) {
+    try {
+      const d = await api(`/api/tiktok/poll?name=${encodeURIComponent(room.name)}&since=${since}`);
+      if (room.closed) return;
+      if (d.state === "closed") { since = 0; await api("/api/tiktok/open", { name: room.name }); }
+      setRoom(room, { live: d.state === "live", text: TEXT[d.state] || "" });
+      for (const e of d.events) {
+        since = e.seq;
+        push({ room, id: "", userId: e.name, name: e.name, color: "", badges: [], time: e.time, text: e.parts.map((p) => p.alt ?? p).join(""),
+          parts: e.parts.map((p) => typeof p === "string" ? p : el("img", { src: p.img, alt: p.alt, title: p.alt })) });
+      }
+    } catch { /* naechster Versuch folgt */ }
+    await wait(1200);
+  }
+}
+
 /* ---------- Video ---------- */
 $("video").onchange = showVideo;
 $("chatpos").onchange = () => savePrefs({ chat_pos: $("chatpos").value });
@@ -864,22 +985,27 @@ vsplit.onkeydown = (e) => {
   savePrefs({ [sizeKey()]: setVideo(sizeKey(), prefs[sizeKey()] + (e.key === grow ? 3 : -3)) });
 };
 function showVideo() {
-  const p = $("video").value, ch = rooms[p]?.name;
+  const p = $("video").value, ch = p === "youtube" ? rooms.youtube?.id : rooms[p]?.name;
   $("player").hidden = $("vsplit").hidden = $("chatpos").hidden = !ch;
   $("player").replaceChildren();
   showIcons();
-  if (p && !ch) toast(tr("Kein {0}-Kanal eingetragen.", LABEL[p]), true);
+  if (p && !ch) toast(p === "youtube" ? tr("Auf YouTube läuft gerade kein Stream.") : tr("Kein {0}-Kanal eingetragen.", LABEL[p]), true);
   if (!ch) return;
   const f = el("iframe", { allow: "autoplay; fullscreen", title: "Stream", src: p === "twitch"
     ? `https://player.twitch.tv/?channel=${encodeURIComponent(ch)}&parent=localhost&muted=true`
-    : `https://player.kick.com/${encodeURIComponent(ch)}?muted=true` });
+    : p === "kick" ? `https://player.kick.com/${encodeURIComponent(ch)}?muted=true`
+    : `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ch)}?autoplay=1&mute=1` });
+  if (p === "youtube") f.referrerPolicy = "strict-origin-when-cross-origin"; // ohne Herkunft verweigert YouTube das Einbetten
   $("player").append(f);
 }
 
 /* ---------- Einstellungen ---------- */
 const form = $("setup-form"), f = form.elements;
-// Aus "https://www.twitch.tv/name?x=1" wird "name".
-const channelName = (v) => v.trim().replace(/^@/, "").replace(/^(https?:\/\/)?(www\.|m\.)?(twitch\.tv|kick\.com)\//i, "").split(/[/?#]/)[0].toLowerCase();
+// Aus "https://www.twitch.tv/name?x=1" oder "youtube.com/@name/live" wird "name".
+function channelName(value, platform) {
+  const v = value.trim().replace(/^(https?:\/\/)?(www\.|m\.)?(twitch\.tv|kick\.com|youtube\.com|tiktok\.com)\//i, "").replace(/^(channel|c|user)\//i, "").split(/[/?#]/)[0].replace(/^@/, "");
+  return platform === "youtube" && /^UC[\w-]{22}$/.test(v) ? v : v.toLowerCase();
+}
 
 function applyState(next) {
   const old = state, wasStream = prefs.stream, hadEmotes = prefs.bttv;
@@ -893,18 +1019,19 @@ function applyState(next) {
   showSide(); showLayout();
   if (old.users.twitch !== next.users.twitch) if (rooms.twitch) checkMod(rooms.twitch);
   mine ??= next.emotes;
-  syncRooms(old, next); showStreamers();
+  syncRooms(old, next); showDots();
+  if (JSON.stringify(old.streamers) !== JSON.stringify(next.streamers) || old.users.twitch !== next.users.twitch) loadLive();
   if (hadEmotes !== prefs.bttv) loadEmotes();
   header(); showLogins();
 }
 function showLogins() {
-  for (const p of ["twitch", "kick"]) {
+  for (const p of WRITE) {
     const u = state.users[p], dot = document.querySelector(`[data-tab=${p}] .dot`);
     dot.classList.toggle("on", !!u);
     dot.title = u ? tr("angemeldet") : tr("nicht angemeldet");
     $("login-" + p).replaceChildren(...(u
       ? [el("span", {}, prefs.stream ? tr("Angemeldet (Konto ausgeblendet)") : tr("Angemeldet als {0}", u)), el("button", { type: "button", onclick: async () => { try { applyState(await api("/api/logout", { platform: p })); } catch (e) { alertIn(e.message); } } }, tr("Abmelden"))]
-      : [el("span", {}, tr("Nicht angemeldet, nur mitlesen")), el("button", { type: "button", disabled: prefs.stream, onclick: p === "twitch" ? loginTwitch : loginKick }, tr("Bei {0} anmelden", LABEL[p]))]));
+      : [el("span", {}, tr("Nicht angemeldet, nur mitlesen")), el("button", { type: "button", disabled: prefs.stream, onclick: p === "twitch" ? loginTwitch : () => loginWeb(p) }, tr("Bei {0} anmelden", LABEL[p]))]));
   }
 }
 /* Design: Vorschau sofort, ohne Speichern beim Schliessen zurueck */
@@ -934,17 +1061,19 @@ function showTab(name) {
   document.querySelector(".set-body").scrollTop = 0;
 }
 for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => showTab(b.dataset.tab);
-const PRIVATE = ["words", "twitch_client_id", "kick_client_id", "kick_client_secret"];
+const PRIVATE = ["words", "twitch_client_id", "kick_client_id", "kick_client_secret", "youtube_client_id", "youtube_client_secret"];
 function showPrivate() {
-  for (const k of ["twitch", "kick"]) { f[k + "_client_id"].value = state.setup[k + "_client_id"] || ""; }
-  f.kick_client_secret.value = "";
-  f.kick_client_secret.placeholder = state.setup.kick_has_secret ? tr("gespeichert") : "";
+  for (const k of WRITE) { f[k + "_client_id"].value = state.setup[k + "_client_id"] || ""; }
+  for (const k of ["kick", "youtube"]) {
+    f[k + "_client_secret"].value = "";
+    f[k + "_client_secret"].placeholder = state.setup[k + "_has_secret"] ? tr("gespeichert") : "";
+  }
   f.words.value = prefs.words;
   // Im Streaming-Modus kommen private Werte gar nicht erst ins Formular.
   for (const k of PRIVATE) {
     f[k].disabled = prefs.stream;
     if (prefs.stream) { f[k].value = ""; f[k].placeholder = tr("ausgeblendet"); }
-    else if (k !== "kick_client_secret") f[k].placeholder = k === "words" ? tr("z. B. dein Name") : "";
+    else if (!k.endsWith("_secret")) f[k].placeholder = k === "words" ? tr("z. B. dein Name") : "";
   }
   $("stream-note").hidden = !prefs.stream;
 }
@@ -960,12 +1089,12 @@ function showDraft() {
     const del = el("button", { type: "button", onclick: () => { draft = draft.filter((y) => y !== x); askSave(false); showDraft(); } }, tr("Entfernen"));
     del.setAttribute("aria-label", tr("{0} entfernen", x.name || tr("Neuen Streamer")));
     return el("li", { class: x.id && x.id === state.active ? "now" : "" },
-      field("name", "Name", tr("z. B. ein Streamer")), field("twitch", "Twitch", tr("Name oder Link")), field("kick", "Kick", tr("Name oder Link")), del);
+      field("name", "Name", tr("z. B. ein Streamer")), del, ...PLATFORMS.map((p) => field(p, LABEL[p], tr("Name oder Link"))));
   }));
 }
-const cleanDraft = () => draft.map((x) => ({ ...x, name: x.name.trim(), twitch: channelName(x.twitch), kick: channelName(x.kick) }));
+const cleanDraft = () => draft.map((x) => ({ ...x, name: x.name.trim(), ...Object.fromEntries(PLATFORMS.map((p) => [p, channelName(x[p], p)])) }));
 function addStreamer() {
-  draft.push({ id: "", name: "", twitch: "", kick: "" });
+  draft.push({ id: "", name: "", twitch: "", kick: "", youtube: "", tiktok: "" });
   askSave(false); showDraft();
   $("streamer-list").lastElementChild.querySelector("input").focus();
 }
@@ -978,10 +1107,11 @@ function openSetup(tab = "channels") {
   f.font.value = prefs.font; f.frost.value = prefs.frost; f.tint.value = prefs.tint;
   previewDesign();
   $("redirect").textContent = state.setup.kick_redirect;
+  $("redirect-youtube").textContent = state.setup.youtube_redirect;
   showLogins();
   $("version").textContent = `Version ${state.version}`;
   $("setup-msg").textContent = "";
-  for (const p of ["twitch", "kick"]) document.querySelector(`[data-panel=${p}] details`).open = !state.users[p];
+  for (const p of WRITE) document.querySelector(`[data-panel=${p}] details`).open = !state.users[p];
   askSave(false);
   showTab(tab);
   if (!$("setup").open) $("setup").showModal();
@@ -1007,7 +1137,7 @@ function askSave(on) {
   if (on) $("ask-yes").focus();
 }
 function closeSetup() {
-  if (Object.entries(design()).some(([k, v]) => prefs[k] !== v) || JSON.stringify(cleanDraft().filter((x) => x.name || x.twitch || x.kick)) !== JSON.stringify(state.streamers)) askSave(true);
+  if (Object.entries(design()).some(([k, v]) => prefs[k] !== v) || JSON.stringify(cleanDraft().filter((x) => x.name || PLATFORMS.some((p) => x[p]))) !== JSON.stringify(state.streamers)) askSave(true);
   else $("setup").close();
 }
 $("setup-close").onclick = closeSetup;
@@ -1038,11 +1168,11 @@ async function loginTwitch() {
     setTimeout(poll, d.interval * 1000);
   } catch (e) { alertIn(e.message); }
 }
-async function loginKick() {
+async function loginWeb(p) {
   try {
     await saveSetup();
-    if (!state.setup.kick_client_id || !state.setup.kick_has_secret) throw new Error(tr("Zuerst Kick Client-ID und Client-Secret eintragen"));
-    $("login-kick").replaceChildren(el("a", { href: "/kick/login", target: "_blank", rel: "noopener" }, tr("Kick öffnen und bestätigen")));
+    if (!state.setup[p + "_client_id"] || !state.setup[p + "_has_secret"]) throw new Error(tr("Zuerst {0} Client-ID und Client-Secret eintragen", LABEL[p]));
+    $("login-" + p).replaceChildren(el("a", { href: `/${p}/login`, target: "_blank", rel: "noopener" }, tr("{0} öffnen und bestätigen", LABEL[p])));
   } catch (e) { alertIn(e.message); }
 }
 const refresh = async () => { try { const s = await api("/api/status"); if (JSON.stringify(s) !== JSON.stringify(state)) applyState(s); } catch { /* naechster Versuch folgt */ } };

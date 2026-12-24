@@ -18,7 +18,7 @@ from pathlib import Path
 
 from sprache import tr
 
-VERSION = "1.7.0"
+VERSION = "2.0.0"
 REPO = "Backofenkartoffell/MultiChat"
 ASSET = "MultiChat-Setup.exe"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\MultiChat"

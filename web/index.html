@@ -18,17 +18,13 @@
   </div>
 </div>
 <header>
-  <select id="streamer" aria-label="Streamer wechseln" title="Streamer wechseln"></select>
-  <div class="conn twitch" id="conn-twitch"></div>
-  <div class="conn kick" id="conn-kick"></div>
+  <button id="streamer" aria-haspopup="menu" aria-expanded="false" title="Streamer wechseln"></button>
+  <div id="streamer-menu" role="menu" aria-label="Streamer wechseln" hidden></div>
+  <div id="conns"></div>
   <div class="filters">
     <input id="search" type="search" placeholder="Name oder Text suchen" aria-label="Chat durchsuchen">
-    <select id="filter" aria-label="Chats filtern">
-      <option value="">Beide Chats</option><option value="twitch">Nur Twitch</option><option value="kick">Nur Kick</option>
-    </select>
-    <select id="video" aria-label="Stream anzeigen">
-      <option value="">Ohne Video</option><option value="twitch">Video von Twitch</option><option value="kick">Video von Kick</option>
-    </select>
+    <select id="filter" aria-label="Chats filtern"></select>
+    <select id="video" aria-label="Stream anzeigen"></select>
     <select id="chatpos" aria-label="Position des Chats" title="Wo der Chat neben dem Video steht" hidden>
       <option value="bottom">Chat unten</option><option value="right">Chat rechts</option><option value="left">Chat links</option>
     </select>
@@ -52,9 +48,7 @@
     </div>
     <form id="composer">
       <div id="replying" hidden></div>
-      <select id="target" aria-label="Senden an">
-        <option value="both">An beide</option><option value="twitch">An Twitch</option><option value="kick">An Kick</option>
-      </select>
+      <select id="target" aria-label="Senden an"></select>
       <input id="text" maxlength="500" autocomplete="off" placeholder="Nachricht schreiben" aria-label="Nachricht">
       <span class="send">
         <button type="button" id="emotes" class="icon" aria-label="Emotes" title="Emotes" aria-expanded="false" aria-controls="picker"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.6"/><path d="M6.6 11.8c.8 1.5 2 2.2 3.4 2.2s2.6-.7 3.4-2.2M7.3 7.7v.6M12.7 7.7v.6"/></svg></button>
@@ -106,6 +100,7 @@
       <button type="button" data-tab="design">Design</button>
       <button type="button" data-tab="twitch" class="twitch">Twitch <i class="dot"></i></button>
       <button type="button" data-tab="kick" class="kick">Kick <i class="dot"></i></button>
+      <button type="button" data-tab="youtube" class="youtube">YouTube <i class="dot"></i></button>
       <button type="button" data-tab="updates">Updates</button>
     </nav>
 
@@ -114,9 +109,10 @@
 
       <section data-panel="channels">
         <h2>Streamer</h2>
-        <p class="hint">Je Streamer ein Profil mit Twitch, Kick oder beidem. Oben links im Fenster wechselst du zwischen ihnen.</p>
+        <p class="hint">Je Streamer ein Profil, trag nur die Plattformen ein, die er nutzt. Oben links im Fenster wechselst du zwischen ihnen. Zum Mitlesen reicht das, zum Schreiben und Moderieren meldest du dich bei der Plattform an.</p>
         <ul id="streamer-list"></ul>
         <button type="button" id="add-streamer">Streamer hinzufügen</button>
+        <p class="hint" id="tiktok-note">TikTok geht nur zum Mitlesen und inoffiziell: MultiChat öffnet dafür die Live-Seite unsichtbar im Hintergrund, ohne Anmeldung. Das braucht etwas Leistung und kann ausfallen, wenn TikTok etwas ändert.</p>
       </section>
 
       <section data-panel="view">
@@ -190,6 +186,28 @@
             <li>Rechte ankreuzen: Nutzer lesen, Kanal lesen, Chat schreiben, Bannen, Nachrichten moderieren.</li>
           </ol>
         </details>
+      </section>
+
+      <section data-panel="youtube" class="youtube">
+        <h2>YouTube</h2>
+        <p class="hint">Mitlesen geht ohne Einrichtung. Nur zum Schreiben und Moderieren brauchst du ein eigenes Google-Projekt, und das einzurichten ist aufwendig.</p>
+        <div class="login" id="login-youtube"></div>
+        <label class="field">Client-ID<input name="youtube_client_id"></label>
+        <label class="field">Client-Secret<input name="youtube_client_secret" type="password" autocomplete="new-password"><small>Bleibt verschlüsselt auf deinem PC. Nie weitergeben.</small></label>
+        <details>
+          <summary>So bekommst du Client-ID und Secret</summary>
+          <ol>
+            <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google-Projekt anlegen</a></li>
+            <li><a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3 aktivieren</a></li>
+            <li><a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener">Zustimmungsbildschirm einrichten</a>: Name frei wählen, deine E-Mail-Adresse, Zielgruppe „Extern“. Bereiche kannst du überspringen.</li>
+            <li><a href="https://console.cloud.google.com/auth/clients/create" target="_blank" rel="noopener">OAuth-Client-ID erstellen</a>, keinen API-Schlüssel: Mit dem kann man nur lesen. Fragt Google nach den Daten, nimm „Nutzerdaten“.</li>
+            <li>Anwendungstyp „Webanwendung“. Bei „Autorisierte Weiterleitungs-URIs“ genau das eintragen: <code id="redirect-youtube"></code> Das Feld für JavaScript-Quellen bleibt leer.</li>
+            <li>Client-ID und Client-Secret oben eintragen.</li>
+            <li>In der Google-Konsole unter <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noopener">„Zielgruppe“</a> auf „App veröffentlichen“ klicken. Sonst läuft deine Anmeldung jede Woche ab.</li>
+            <li>Beim Anmelden warnt Google vor einer nicht überprüften App. Das ist deine eigene: „Erweitert“, dann weiter.</li>
+          </ol>
+        </details>
+        <p class="hint">Google erlaubt 10.000 Punkte am Tag. Ein Bann oder Timeout kostet 200, eine Nachricht 20. Bei sehr viel Betrieb kann das Limit erreicht werden, mehr musst du bei Google beantragen.</p>
       </section>
 
       <section data-panel="updates">

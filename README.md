@@ -4,7 +4,15 @@
 
 # MultiChat
 
-Shows a streamer's Twitch and Kick chat in one window and lets you moderate both. Switch between several streamers with one click. For Windows, in English and German.
+Shows a streamer's chats from Twitch, Kick, YouTube and TikTok in one window. You can also moderate Twitch, Kick and YouTube. Switch between several streamers with one click. For Windows, in English and German.
+
+| | Read | Write | Moderate | Video |
+|---|---|---|---|---|
+| Twitch, Kick | yes | yes | yes | yes |
+| YouTube | yes | yes, complicated setup | delete, timeout, ban | yes |
+| TikTok | yes, unofficial | no | no | no |
+
+**The chat works without signing in.** Entering a channel is enough to read along. Sending messages and moderating only work once you sign in to that platform.
 
 ## Preview
 
@@ -69,7 +77,7 @@ Accounts, credentials and deleted messages disappear, so nothing shows up on str
 ## Install
 
 1. [Download MultiChat-Setup.exe](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) and run it.
-2. MultiChat is added to the Start menu and the desktop and opens in its own window. Only signing in to Twitch and Kick uses your browser, once.
+2. MultiChat is added to the Start menu and the desktop and opens in its own window. Only signing in to Twitch, Kick and YouTube uses your browser, once.
 
 The EXE is not signed. If Windows shows “Windows protected your PC”, continue with “More info” and “Run anyway”.
 
@@ -79,18 +87,36 @@ The EXE is not signed. If Windows shows “Windows protected your PC”, continu
 
 ## Set up
 
-1. In the settings under “Streamers”, create a profile for the streamer and enter their Twitch and Kick channel. That is enough for reading along.
-2. The streamer has to make you a mod on both platforms: `/mod yourname` in each chat.
+1. In the settings under “Streamers”, create a profile for the streamer and enter their channels. Leave platforms they don't use empty. That is enough for reading along.
+2. The streamer has to make you a mod on each platform: on Twitch and Kick with `/mod yourname` in the chat, on YouTube in YouTube Studio.
 3. **Twitch:** Create an app at https://dev.twitch.tv/console/apps/create (redirect URL `http://localhost`, category Chat Bot, client type Public). Enter the client ID and click “Sign in to Twitch”.
 4. **Kick:** Create an app at https://kick.com/settings/developer (redirect URL `http://localhost:8765/kick/callback`). Permissions: read user, read channel, write to chat, ban, moderate chat messages. Enter the client ID and secret and click “Sign in to Kick”.
 
-Both sites require two-factor authentication on your account.
+Twitch and Kick require two-factor authentication on your account.
+
+<details>
+<summary><b>Set up YouTube for writing and moderating (complicated, optional)</b></summary>
+
+The setup is cumbersome because Google requires your own project for it. You don't need it for reading. You need a free Google project once:
+
+1. [Create a Google project](https://console.cloud.google.com/projectcreate).
+2. [Enable the YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com).
+3. [Set up the consent screen](https://console.cloud.google.com/auth/overview): pick any name, your email address, audience **External**. You can skip the scopes.
+4. [Create an OAuth client ID](https://console.cloud.google.com/auth/clients/create), **not an API key**: that can only read. If Google asks “What data will you be accessing?”, choose **User data**.
+5. Application type **Web application**. Under “Authorized redirect URIs”, enter exactly `http://localhost:8765/youtube/callback`. Leave “Authorized JavaScript origins” empty.
+6. Enter the client ID and client secret in MultiChat under Settings, YouTube. Never share the secret.
+7. In the Google console, under [Audience](https://console.cloud.google.com/auth/audience), click **Publish app**. Otherwise your sign-in expires every week.
+8. Click “Sign in to YouTube” in MultiChat. Google warns about an unverified app. That is your own app: **Advanced**, then continue.
+
+**Daily limit:** Google allows 10,000 points per day. A ban or timeout costs 200, a message 20, so that is about 50 bans at most. On very busy days you can hit the limit, and writing and moderating only work again the next day. For more, you have to [apply to Google and pass an audit](https://developers.google.com/youtube/data/guides/quota_and_compliance_audits). Reading always keeps working.
+
+</details>
 
 ## Use
 
 - **Hover over a message:** reply, delete, 10 minute timeout, ban (a second click confirms).
 - **Click a name:** recent messages, other timeouts, reason, warn (Twitch only), unban.
-- **Switch streamers:** Choose whose chat you see at the top left. Add more profiles in the settings under “Streamers”. The chat starts over when you switch.
+- **Switch streamers:** Choose whose chat you see at the top left. Colored dots show on which platforms someone is live right now (on TikTok only for the selected streamer). Add more profiles in the settings under “Streamers”. The chat starts over when you switch.
 - **Emotes:** BetterTTV emotes appear in the chat as images. The smiley next to “Send” opens the picker, sorted into favorites, Twitch, Kick, BetterTTV and emojis. The star on an emote or a right-click makes it a favorite, and recently used ones are at the top of each page. A message with a Kick emote only goes to Kick, one with a Twitch emote only to Twitch. BetterTTV can be turned off in the settings under “Display”.
 - **Mod on / Mod off:** The button next to the settings shows or hides all mod tools, for example when you just want to watch.
 - **Mod log on the right:** actions by all mods. “Undo” reverses a ban or timeout.
@@ -107,7 +133,9 @@ Both sites require two-factor authentication on your account.
 - Slow mode, followers only and so on can only be changed for Twitch. Kick does not offer this to apps.
 - MultiChat reads the Kick chat through the same unofficial access as the Kick website. If Kick changes it, reading may stop working.
 - MultiChat only runs on your PC. Channels, settings and sign-ins are stored fully encrypted in `daten.json` in the program folder, tied to your Windows account. Still, don't share this file.
-- The app only talks to Twitch, Kick (including its chat service Pusher), BetterTTV for the emotes, and GitHub for updates.
+- MultiChat reads YouTube through the same request as the YouTube website, and writes and moderates through the official API. Only bans made through MultiChat can be undone there.
+- TikTok has no API for its live chat. MultiChat opens the live page silently and invisibly in the background, without signing in, and only reads. This is unofficial, takes some performance and may stop working.
+- The app only talks to the platforms you enter (for Kick including its chat service Pusher), BetterTTV for the emotes, and GitHub for updates.
 - BetterTTV only has channel emotes for Twitch channels. MultiChat also shows them in the same streamer's Kick chat.
 
 ## Build it yourself
@@ -123,4 +151,4 @@ The texts in the code are German, the English version is in `web/en.json`.
 
 For an update: raise `VERSION` in `installer.py`, build, and upload `dist\MultiChat-Setup.exe` as a release with a matching tag (e.g. `v1.0.1`).
 
-MultiChat is a private project and is not affiliated with Twitch, Kick or BetterTTV.
+MultiChat is a private project and is not affiliated with Twitch, Kick, YouTube, TikTok or BetterTTV.

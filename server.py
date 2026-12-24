@@ -5,6 +5,7 @@ und liest den Chat direkt, dieser Server kuemmert sich um Anmeldung, Tokens und 
 """
 import base64
 import ctypes
+import datetime
 import hashlib
 import json
 import os
@@ -23,6 +24,8 @@ from pathlib import Path
 import fenster
 import installer
 import sprache
+import tiktok
+import youtube
 from sprache import tr
 
 PORT = 8765
@@ -32,6 +35,8 @@ FROZEN = getattr(sys, "frozen", False)
 WEB = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "web"
 DATA = (Path(sys.executable) if FROZEN else Path(__file__)).resolve().parent / "daten.json"
 KICK_REDIRECT = f"{BASE}/kick/callback"
+YOUTUBE_REDIRECT = f"{BASE}/youtube/callback"
+CHANNELS = ("twitch", "kick", "youtube", "tiktok")  # lesen geht bei allen, schreiben nicht bei TikTok
 
 TWITCH_SCOPES = " ".join([
     "user:write:chat", "user:read:moderated_channels",
@@ -50,8 +55,10 @@ FILES = {
 CSP = (
     "default-src 'self'; style-src 'self' 'unsafe-inline'; "
     "connect-src 'self' wss://irc-ws.chat.twitch.tv wss://*.pusher.com; "
-    "img-src 'self' data: https://static-cdn.jtvnw.net https://files.kick.com https://cdn.betterttv.net; "
-    "frame-src https://player.twitch.tv https://player.kick.com; "
+    "img-src 'self' data: https://static-cdn.jtvnw.net https://files.kick.com https://cdn.betterttv.net "
+    "https://yt3.ggpht.com https://yt4.ggpht.com https://*.googleusercontent.com https://www.gstatic.com "
+    "https://*.tiktokcdn.com https://*.tiktokcdn-eu.com https://*.tiktokcdn-us.com; "
+    "frame-src https://player.twitch.tv https://player.kick.com https://www.youtube-nocookie.com; "
     "frame-ancestors 'none'; base-uri 'none'"
 )
 
@@ -141,11 +148,13 @@ def http(method, url, headers=None, form=None, body=None):
 
 
 def err_text(d):
+    if isinstance(d.get("error"), dict):  # Google
+        return str(d["error"].get("message") or "")
     return str(d.get("message") or d.get("error_description") or d.get("error") or "")
 
 
 class Platform:
-    name = ""
+    name = label = ""
     token_url = ""
 
     def __init__(self):
@@ -171,7 +180,7 @@ class Platform:
         with self.lock:
             a = self.auth
             if not a:
-                raise ApiError(401, tr("Nicht bei {0} angemeldet", self.name.title()))
+                raise ApiError(401, tr("Nicht bei {0} angemeldet", self.label))
             if a["access_token"] != old_token:
                 return
             st, d = http("POST", self.token_url, form={
@@ -179,9 +188,9 @@ class Platform:
                 **self.credentials()})
             if st in (400, 401):
                 self.set_auth(None)
-                raise ApiError(401, tr("{0}-Anmeldung abgelaufen, bitte neu anmelden", self.name.title()))
+                raise ApiError(401, tr("{0}-Anmeldung abgelaufen, bitte neu anmelden", self.label))
             if st != 200:
-                raise ApiError(502, tr("{0} antwortet gerade nicht ({1})", self.name.title(), st))
+                raise ApiError(502, tr("{0} antwortet gerade nicht ({1})", self.label, st))
             self.set_auth({**a, "access_token": d["access_token"],
                            "refresh_token": d.get("refresh_token", a["refresh_token"])})
 
@@ -190,7 +199,7 @@ class Platform:
         for attempt in (0, 1):
             a = self.auth
             if not a:
-                raise ApiError(401, tr("Nicht bei {0} angemeldet", self.name.title()))
+                raise ApiError(401, tr("Nicht bei {0} angemeldet", self.label))
             st, d = http(method, url, self.headers(a["access_token"]), body=body)
             if st == 401 and attempt == 0:
                 self.refresh(a["access_token"])
@@ -200,7 +209,7 @@ class Platform:
             return d
 
     def explain(self, st, msg):
-        label = self.name.title()
+        label = self.label
         if st == 403:
             return tr("{0} lehnt ab: Bist du in diesem Kanal Moderator? ({1})", label, msg or 403)
         if st == 429:
@@ -209,7 +218,7 @@ class Platform:
 
 
 class Twitch(Platform):
-    name = "twitch"
+    name, label = "twitch", "Twitch"
     api = "https://api.twitch.tv/helix"
     token_url = "https://id.twitch.tv/oauth2/token"
 
@@ -335,7 +344,7 @@ class Twitch(Platform):
 
 
 class Kick(Platform):
-    name = "kick"
+    name, label = "kick", "Kick"
     api = "https://api.kick.com/public/v1"
     token_url = "https://id.kick.com/oauth/token"
 
@@ -449,6 +458,125 @@ class Kick(Platform):
             raise ApiError(400, tr("Das bietet die Kick-API nicht an"))
 
 
+class Youtube(Platform):
+    name, label = "youtube", "YouTube"
+    api = "https://www.googleapis.com/youtube/v3"
+    token_url = "https://oauth2.googleapis.com/token"
+    scope = "https://www.googleapis.com/auth/youtube.force-ssl"
+
+    def __init__(self):
+        super().__init__()
+        self.pending = {}
+        self.chats = {}  # Video -> ID seines Livechats
+
+    def credentials(self):
+        return {"client_id": store.cfg.get("youtube_client_id", ""),
+                "client_secret": store.secret.get("youtube_client_secret", "")}
+
+    def headers(self, token):
+        return {"Authorization": f"Bearer {token}"}
+
+    def explain(self, st, msg):
+        if st == 403 and "quota" in msg.lower():
+            return tr("YouTube: Das Tageslimit deiner Google-App ist aufgebraucht. Morgen geht es weiter.")
+        return super().explain(st, re.sub(r"<[^>]+>", "", msg))
+
+    def login_url(self):
+        c = self.credentials()
+        if not (c["client_id"] and c["client_secret"]):
+            raise ApiError(400, tr("Zuerst YouTube Client-ID und Client-Secret eintragen"))
+        state, verifier = secrets.token_urlsafe(24), secrets.token_urlsafe(64)
+        self.pending = {state: verifier}
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+        return "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
+            "response_type": "code", "client_id": c["client_id"], "redirect_uri": YOUTUBE_REDIRECT,
+            "scope": self.scope, "state": state, "access_type": "offline", "prompt": "consent",
+            "code_challenge": challenge, "code_challenge_method": "S256"})
+
+    def finish(self, code, state):
+        verifier = self.pending.pop(state, None)
+        if not verifier or not code:
+            raise ApiError(400, tr("YouTube-Anmeldung ungültig oder abgebrochen, bitte nochmal starten"))
+        st, d = http("POST", self.token_url, form={
+            "grant_type": "authorization_code", "code": code, "redirect_uri": YOUTUBE_REDIRECT,
+            "code_verifier": verifier, **self.credentials()})
+        if st != 200 or not d.get("refresh_token"):
+            raise ApiError(400, tr("YouTube: {0}. Stimmt das Client-Secret?", err_text(d) or d.get("error_description") or st))
+        st, u = http("GET", self.api + "/channels?part=snippet&mine=true", self.headers(d["access_token"]))
+        if st != 200:
+            raise ApiError(400, self.explain(st, err_text(u)))
+        if not u.get("items"):
+            raise ApiError(400, tr("Dieses Google-Konto hat keinen YouTube-Kanal"))
+        me = u["items"][0]
+        self.set_auth({"access_token": d["access_token"], "refresh_token": d["refresh_token"],
+                       "id": me["id"], "user": me["snippet"]["title"]})
+
+    def chat_id(self, video):
+        if video not in self.chats:
+            if not re.fullmatch(r"[\w-]{11}", str(video)):
+                raise ApiError(400, tr("Ungültiger Kanal"))
+            found = self.call("GET", "/videos", {"part": "liveStreamingDetails", "id": video}).get("items") or [{}]
+            chat = (found[0].get("liveStreamingDetails") or {}).get("activeLiveChatId")
+            if not chat:
+                raise ApiError(400, tr("Dieser Livechat ist nicht mehr offen"))
+            self.chats[video] = chat
+        return self.chats[video]
+
+    def message_id(self, chat, p):
+        """Beim Mitlesen heissen Nachrichten anders als in der offiziellen Schnittstelle: ueber Absender und Zeit zuordnen."""
+        best, page = None, None
+        for _ in range(3):
+            d = self.call("GET", "/liveChat/messages", {"liveChatId": chat, "part": "snippet", "maxResults": 2000,
+                                                        **({"pageToken": page} if page else {})})
+            for m in d.get("items", []):
+                sn = m["snippet"]
+                if sn.get("authorChannelId") != p["user"]:
+                    continue
+                sent = datetime.datetime.fromisoformat(sn["publishedAt"].replace("Z", "+00:00")).timestamp()
+                off = abs(sent - float(p["time"]) / 1000)
+                if off < 1.5 and (best is None or off < best[0]):
+                    best = (off, m["id"])
+            page = d.get("nextPageToken")
+            if best or not page or not d.get("items"):
+                break
+        if not best:
+            raise ApiError(404, tr("YouTube kennt diese Nachricht nicht mehr"))
+        return best[1]
+
+    def act(self, action, p):
+        if not self.auth:
+            raise ApiError(401, tr("Nicht bei {0} angemeldet", self.label))
+        bans = store.cfg.setdefault("youtube_bans", {})  # YouTube hebt Banns nur ueber deren ID auf
+        if action == "unban":
+            if p["user"] not in bans:
+                raise ApiError(400, tr("Bei YouTube lassen sich nur Banns aufheben, die über MultiChat kamen. Sonst geht es in YouTube Studio."))
+            self.call("DELETE", "/liveChat/bans", {"id": bans[p["user"]]})
+            bans.pop(p["user"], None)
+            store.save()
+            return
+        chat = self.chat_id(p["channel"])
+        if action in ("ban", "timeout"):
+            sn = {"liveChatId": chat, "type": "permanent", "bannedUserDetails": {"channelId": p["user"]}}
+            if action == "timeout":
+                sn.update(type="temporary", banDurationSeconds=str(minutes(p, 1440) * 60))
+            ban = self.call("POST", "/liveChat/bans", {"part": "snippet"}, {"snippet": sn}).get("id")
+            if ban:
+                bans[p["user"]] = ban
+                while len(bans) > 500:
+                    bans.pop(next(iter(bans)))
+                store.save()
+        elif action == "delete":
+            self.call("DELETE", "/liveChat/messages", {"id": self.message_id(chat, p)})
+        elif action == "send":
+            text = str(p["text"])
+            if len(text) > 200:
+                raise ApiError(400, tr("YouTube erlaubt höchstens 200 Zeichen"))
+            self.call("POST", "/liveChat/messages", {"part": "snippet"}, {"snippet": {
+                "liveChatId": chat, "type": "textMessageEvent", "textMessageDetails": {"messageText": text}}})
+        else:
+            raise ApiError(400, tr("Das bietet die YouTube-Schnittstelle nicht an"))
+
+
 def minutes(p, maximum):
     # Fehlende Dauer hiesse bei beiden Plattformen "fuer immer", also nie durchlassen.
     try:
@@ -460,8 +588,65 @@ def minutes(p, maximum):
     return n
 
 
-twitch, kick = Twitch(), Kick()
-platforms = {"twitch": twitch, "kick": kick}
+twitch, kick, yt = Twitch(), Kick(), Youtube()
+platforms = {"twitch": twitch, "kick": kick, "youtube": yt}
+tiktok_reader = tiktok.Reader()
+
+
+def youtube_read(fn, *args):
+    try:
+        return fn(*args)
+    except youtube.NotFound:
+        raise ApiError(404, tr("YouTube-Kanal nicht gefunden"))
+    except youtube.Offline:
+        return None
+    except (OSError, ValueError, KeyError, TypeError, IndexError, StopIteration) as e:
+        raise ApiError(502, tr("YouTube antwortet gerade nicht ({0})", type(e).__name__))
+
+
+class Live:
+    """Wer von den eingetragenen Streamern gerade live ist. TikTok gibt das ohne geoeffnete Seite nicht her."""
+
+    def __init__(self):
+        self.lock, self.known, self.checked = threading.Lock(), {}, {}
+
+    def ask(self, name, channels):
+        if name == "twitch":
+            if not twitch.auth:
+                return {}
+            q = "&".join("user_login=" + urllib.parse.quote(c) for c in channels[:100])
+            on = {x["user_login"].lower() for x in twitch.call("GET", "/streams?" + q).get("data", [])}
+            return {c: c in on for c in channels}
+        out = {}
+        for c in channels:
+            try:
+                if name == "kick":
+                    st, d = http("GET", f"https://kick.com/api/v2/channels/{c}")
+                    if st == 200:
+                        out[c] = bool(d.get("livestream"))
+                else:
+                    out[c] = bool(youtube_read(youtube.find_live, c))
+            except ApiError:
+                pass  # letzter bekannter Stand bleibt
+        return out
+
+    def status(self):
+        found = streamers()
+        with self.lock:
+            for name, pause in (("twitch", 45), ("kick", 60), ("youtube", 150)):
+                channels = list(dict.fromkeys(x[name] for x in found if x[name]))
+                key = (name, tuple(channels), bool(name != "twitch" or twitch.auth))
+                if not channels or (self.checked.get(name, (0, None))[1] == key and time.time() - self.checked[name][0] < pause):
+                    continue
+                try:
+                    self.known.update({(name, c): on for c, on in self.ask(name, channels).items()})
+                except ApiError:
+                    pass
+                self.checked[name] = (time.time(), key)
+            return {x["id"]: [n for n in ("twitch", "kick", "youtube") if x[n] and self.known.get((n, x[n]))] for x in found}
+
+
+live = Live()
 
 
 MAX_STREAMERS = 30
@@ -471,15 +656,15 @@ def streamers():
     """Profile: je Streamer ein Twitch- und/oder Kick-Kanal."""
     c = store.cfg
     if "streamers" in c:
-        return c["streamers"]
+        return [{"id": x["id"], "name": x["name"], **{n: x.get(n, "") for n in CHANNELS}} for x in c["streamers"]]
     # Aeltere Versionen kannten nur einen Kanal je Plattform (die Testversion 1.5 Listen).
-    lists = c.get("channels") or {n: [c[n + "_channel"]] if c.get(n + "_channel") else [] for n in platforms}
+    lists = c.get("channels") or {n: [c[n + "_channel"]] if c.get(n + "_channel") else [] for n in ("twitch", "kick")}
     t, k = lists.get("twitch", []), lists.get("kick", [])
     if len(t) <= 1 and len(k) <= 1:
         pairs = [("".join(t), "".join(k))] if t or k else []
     else:
         pairs = [(n if n in t else "", n if n in k else "") for n in dict.fromkeys(t + k)]
-    return [{"id": f"s{i}", "name": a or b, "twitch": a, "kick": b} for i, (a, b) in enumerate(pairs, 1)]
+    return [{"id": f"s{i}", "name": a or b, "twitch": a, "kick": b, "youtube": "", "tiktok": ""} for i, (a, b) in enumerate(pairs, 1)]
 
 
 def active_streamer():
@@ -492,20 +677,22 @@ def clean_streamers(value):
         raise ApiError(400, tr("Ungültige Streamer-Liste"))
     out, used = [], set()
     for x in value:
-        chans = {n: str(x.get(n) or "").strip().lower() for n in platforms}
+        chans = {n: str(x.get(n) or "").strip().lstrip("@") for n in CHANNELS}
         name = " ".join(str(x.get("name") or "").split())[:40]
-        for v in chans.values():
-            if v and not re.fullmatch(r"[a-z0-9_-]{1,40}", v):
+        for n, v in chans.items():
+            if not (n == "youtube" and re.fullmatch(r"UC[\w-]{22}", v)):  # nur Kanal-IDs unterscheiden Gross und klein
+                chans[n] = v = v.lower()
+            if v and not re.fullmatch({"youtube": r"[\w.·-]{1,40}", "tiktok": r"[a-z0-9_.]{1,40}"}.get(n, r"[a-z0-9_-]{1,40}"), v):
                 raise ApiError(400, tr("Ungültiger Kanalname: {0}", v))
         if not any(chans.values()):
             if name:
-                raise ApiError(400, tr("Bei {0} fehlt der Twitch- oder Kick-Kanal", name))
+                raise ApiError(400, tr("Bei {0} fehlt noch ein Kanal", name))
             continue  # leere Zeile
         key = str(x.get("id") or "")
         if not re.fullmatch(r"[a-z0-9]{1,16}", key) or key in used:
             key = secrets.token_hex(4)
         used.add(key)
-        out.append({"id": key, "name": name or chans["twitch"] or chans["kick"], **chans})
+        out.append({"id": key, "name": name or next(v for v in chans.values() if v), **chans})
     if len(out) > MAX_STREAMERS:
         raise ApiError(400, tr("Höchstens {0} Streamer", MAX_STREAMERS))
     return out
@@ -578,12 +765,15 @@ def status():
                   "font": c.get("font", 14), "frost": c.get("frost", 40), "tint": max(50, c.get("tint", 65))},
         "emotes": c.get("emotes") or clean_emotes({}),
         "streamers": streamers(), "active": active.get("id"),
-        "channels": {n: active.get(n, "") for n in platforms},
+        "channels": {n: active.get(n, "") for n in CHANNELS},
         "users": {n: (p.auth or {}).get("user") for n, p in platforms.items()},
         "setup": {"twitch_client_id": c.get("twitch_client_id", ""),
                   "kick_client_id": c.get("kick_client_id", ""),
                   "kick_has_secret": bool(store.secret.get("kick_client_secret")),
-                  "kick_redirect": KICK_REDIRECT},
+                  "kick_redirect": KICK_REDIRECT,
+                  "youtube_client_id": c.get("youtube_client_id", ""),
+                  "youtube_has_secret": bool(store.secret.get("youtube_client_secret")),
+                  "youtube_redirect": YOUTUBE_REDIRECT},
     }
 
 
@@ -597,7 +787,7 @@ def post_config(p):
             if not any(x["id"] == p["streamer"] for x in streamers()):
                 raise ApiError(400, tr("Diesen Streamer gibt es nicht mehr"))
             store.cfg["streamer"] = p["streamer"]
-        for key in ("twitch_client_id", "kick_client_id"):
+        for key in ("twitch_client_id", "kick_client_id", "youtube_client_id"):
             if key in p:
                 store.cfg[key] = str(p[key]).strip()
         if "words" in p:
@@ -620,8 +810,9 @@ def post_config(p):
             store.cfg["accent"] = p["accent"]
         if p.get("chat_pos") in ("bottom", "right", "left"):
             store.cfg["chat_pos"] = p["chat_pos"]
-        if p.get("kick_client_secret"):
-            store.secret["kick_client_secret"] = str(p["kick_client_secret"]).strip()
+        for key in ("kick_client_secret", "youtube_client_secret"):
+            if p.get(key):
+                store.secret[key] = str(p[key]).strip()
         store.save()
     return status()
 
@@ -700,7 +891,32 @@ def post_update(p):
     return {"version": found["version"]}
 
 
+def post_youtube_poll(p):
+    key = str(p.get("key") or "")
+    if not re.fullmatch(r"[\w%=.-]{10,4000}", key):
+        raise ApiError(400, tr("Ungültige Anfrage"))
+    found = youtube_read(youtube.poll, key)
+    return {"key": found[0], "events": found[1]} if found else {"offline": True}
+
+
+def post_tiktok_open(p):
+    name = str(p.get("name") or "")
+    if not re.fullmatch(r"[a-z0-9_.]{1,40}", name):
+        raise ApiError(400, tr("Ungültiger Kanalname"))
+    tiktok_reader.open(name)
+    return {"ok": True}
+
+
+def post_tiktok_close(p):
+    if p.get("name") == tiktok_reader.name:
+        tiktok_reader.close()
+    return {"ok": True}
+
+
 POST = {
+    "/api/youtube/poll": post_youtube_poll,
+    "/api/tiktok/open": post_tiktok_open,
+    "/api/tiktok/close": post_tiktok_close,
     "/api/quit": post_quit,
     "/api/show": post_show,
     "/api/window": post_window,
@@ -782,14 +998,26 @@ class Handler(BaseHTTPRequestHandler):
             if not re.fullmatch(r"[a-z0-9_-]{1,40}", q.get("slug", "")):
                 raise ApiError(400, tr("Ungültiger Kanalname"))
             self.reply(200, kick.emotes(q["slug"]))
+        elif u.path == "/api/live":
+            self.reply(200, live.status())
+        elif u.path == "/api/youtube/open":
+            channel = q.get("channel", "")
+            if not re.fullmatch(r"[\w.·-]{1,40}", channel):
+                raise ApiError(400, tr("Ungültiger Kanalname"))
+            video = youtube_read(youtube.find_live, channel)
+            found = youtube_read(youtube.open_chat, video) if video else None
+            self.reply(200, {"video": video, "key": found[0], "events": found[1]} if found else {"offline": True})
+        elif u.path == "/api/tiktok/poll":
+            self.reply(200, tiktok_reader.poll(q.get("name"), int(q["since"]) if q.get("since", "").isdigit() else 0))
         elif u.path == "/api/twitch/ismod":
             self.reply(200, {"mod": bool(twitch.auth) and twitch.is_mod(q.get("channel", ""))})
-        elif u.path == "/kick/login":
-            self.reply(302, b"", extra=(("Location", kick.login_url()),))
-        elif u.path == "/kick/callback":
+        elif u.path in ("/kick/login", "/youtube/login"):
+            self.reply(302, b"", extra=(("Location", platforms[u.path.split("/")[1]].login_url()),))
+        elif u.path in ("/kick/callback", "/youtube/callback"):
+            plat = platforms[u.path.split("/")[1]]
             try:
-                kick.finish(q.get("code"), q.get("state"))
-                text = tr("Kick ist verbunden. Du kannst diese Seite schließen und zu MultiChat zurückgehen.")
+                plat.finish(q.get("code"), q.get("state"))
+                text = tr("{0} ist verbunden. Du kannst diese Seite schließen und zu MultiChat zurückgehen.", plat.label)
             except ApiError as e:
                 text = e.message.replace("&", "&amp;").replace("<", "&lt;")
             self.reply(200, f"<!doctype html><meta charset=utf-8><title>MultiChat</title>"
@@ -844,7 +1072,11 @@ def main():
         import webview
         window = webview.create_window("MultiChat", BASE, width=1280, height=820, min_size=(480, 480),
                                        background_color=THEMES[store.cfg.get("theme", "dark")], text_select=True)
+        window.events.closed += tiktok_reader.close  # sonst haelt das TikTok-Fenster die App offen
+        frame.main = window
         frame.hook()
+        # Damit das TikTok-Fenster ausserhalb des Bildschirms weiterlaeuft
+        os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--disable-features=CalculateNativeWinOcclusion"
         webview.start(gui="edgechromium")  # laeuft, bis das Fenster geschlossen wird
     except Exception as e:
         installer.message(tr("Das MultiChat-Fenster konnte nicht geöffnet werden. Meist fehlt die Microsoft Edge WebView2-Laufzeit.\n\n{0}", e), error=True)
