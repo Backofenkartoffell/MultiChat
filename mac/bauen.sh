@@ -9,6 +9,8 @@ rm -rf build/mac dist/MultiChat.app; mkdir -p build/mac dist
 cp server.py sprache.py tiktok.py youtube.py version.py build/mac/
 cp mac/ablage.py mac/fenster.py mac/installer.py mac/obs.py mac/start.py mac/symbol.py build/mac/
 cp -R web build/mac/web
+# MC_TEST=1: Testfassung mit Testmodus und Bericht
+if [ "$MC_TEST" = 1 ]; then cp testmodus/testmodus.py build/mac/; cp testmodus/test.js build/mac/web/; fi
 python3 mac/symbolbild.py build/mac/MultiChat.iconset
 iconutil -c icns build/mac/MultiChat.iconset -o build/mac/MultiChat.icns
 MC_VERSION="$V" python3 -m PyInstaller --noconfirm --log-level WARN --workpath build/mac/work --distpath dist mac/multichat.spec

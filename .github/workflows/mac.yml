@@ -2,7 +2,7 @@ name: Mac
 on:
   push:
     branches: [main, mac]
-    paths: ["*.py", "web/**", "mac/**", ".github/workflows/mac.yml"]
+    paths: ["*.py", "web/**", "mac/**", "testmodus/**", ".github/workflows/mac.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,6 +24,7 @@ jobs:
         with: { python-version: "3.13" }
       - run: python3 -m pip install -q pyinstaller pywebview==6.2.1 pillow
       - run: sh mac/bauen.sh
+        env: { MC_TEST: "${{ github.ref_name == 'mac' && 1 || 0 }}" }
       - name: Aus dem Quellcode testen
         run: python3 mac/test.py build/mac "$PWD/${{ matrix.name }}.png"
       - name: Fertige App starten

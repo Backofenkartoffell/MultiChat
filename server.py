@@ -1573,5 +1573,12 @@ def main():
     server.shutdown()
 
 
+try:
+    import testmodus  # nur in Testfassungen dabei
+    testmodus.install(sys.modules[__name__])
+except ImportError:
+    pass
+
+
 if __name__ == "__main__":
     main()
