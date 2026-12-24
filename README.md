@@ -6,13 +6,61 @@ Zeigt den Twitch- und Kick-Chat eines Streamers in einem Fenster und lässt dich
 
 ## Vorschau
 
-<p align="center"><b>Chat und Moderation</b><br>Twitch- und Kick-Chat laufen in einem Fenster. Löschen, Timeout und Bann gehen direkt an der Nachricht.</p>
+Ein Klick auf eine Zeile zeigt die Funktion.
 
-<p align="center"><a href="docs/vorschau/streamer.md"><img src="docs/chat.gif" alt="Twitch- und Kick-Chat in einem Fenster, ein Spammer bekommt einen Timeout"></a></p>
+<details name="vorschau" open>
+<summary><b>Chat und Moderation</b></summary>
 
-<p align="center"><a href="docs/vorschau/streaming-modus.md">◀ Zurück</a> &nbsp;&nbsp; <b>1 von 6</b> &nbsp;&nbsp; <a href="docs/vorschau/streamer.md">Weiter ▶</a></p>
+Twitch- und Kick-Chat laufen in einem Fenster. Löschen, Timeout und Bann gehen direkt an der Nachricht.
 
-<p align="center"><sub><b>Chat und Moderation</b> · <a href="docs/vorschau/streamer.md">Streamer wechseln</a> · <a href="docs/vorschau/emotes.md">Emotes</a> · <a href="docs/vorschau/video.md">Video</a> · <a href="docs/vorschau/design.md">Design</a> · <a href="docs/vorschau/streaming-modus.md">Streaming-Modus</a></sub></p>
+![Twitch- und Kick-Chat in einem Fenster, ein Spammer bekommt einen Timeout](docs/chat.gif)
+
+</details>
+
+<details name="vorschau">
+<summary><b>Streamer wechseln</b></summary>
+
+Ein Profil je Streamer. Die Mod-Werkzeuge lassen sich mit einem Klick aus- und einblenden.
+
+![Oben wird von einem Streamer zum nächsten gewechselt, dann werden die Mod-Werkzeuge aus- und wieder eingeblendet](docs/streamer.gif)
+
+</details>
+
+<details name="vorschau">
+<summary><b>Emotes</b></summary>
+
+Emotes von Twitch, Kick und BetterTTV, mit Favoriten. Ein Kick-Emote geht nur an Kick.
+
+![In der Emote-Auswahl wird ein Kick-Emote zum Favoriten und in die Nachricht gesetzt, die dann nur an Kick geht](docs/emotes.gif)
+
+</details>
+
+<details name="vorschau">
+<summary><b>Video</b></summary>
+
+Den Stream dazu ansehen, die Größe ziehen, den Chat unten, rechts oder links zeigen.
+
+![Die Linie zwischen Video und Chat wird gezogen, der Chat wechselt die Seite](docs/video.gif)
+
+</details>
+
+<details name="vorschau">
+<summary><b>Design</b></summary>
+
+Farbschemas, Akzentfarben und durchsichtiges Glas mit stufenlosem Milchglas.
+
+![Wechsel zwischen Dunkel, Hell, OLED-Schwarz und Glas, dann wird das Milchglas stufenlos unschärfer](docs/design.gif)
+
+</details>
+
+<details name="vorschau">
+<summary><b>Streaming-Modus</b></summary>
+
+Konten, Zugangsdaten und gelöschte Texte verschwinden, damit im Stream nichts zu sehen ist.
+
+![Der Streaming-Modus blendet private Angaben aus](docs/streaming-modus.gif)
+
+</details>
 
 <sub>Alle Namen, Nachrichten, Emotes und der Desktop hinter dem Glas sind erfunden.</sub>
 
