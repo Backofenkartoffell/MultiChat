@@ -19,4 +19,9 @@ codesign --force --deep --sign - dist/MultiChat.app
 codesign --verify --deep dist/MultiChat.app
 rm -f dist/MultiChat-*-mac-$ART.zip
 ditto -c -k --keepParent dist/MultiChat.app "dist/MultiChat-$V-mac-$ART.zip"
+# Zum Verschicken kleiner gepackt, Discord nimmt ohne Nitro nur 10 MB
+if [ "$MC_TEST" = 1 ]; then
+  COPYFILE_DISABLE=1 tar -cf build/mac/app.tar -C dist MultiChat.app
+  python3 -c "import lzma,sys; open(sys.argv[2],'wb').write(lzma.compress(open(sys.argv[1],'rb').read(), preset=9 | lzma.PRESET_EXTREME))" build/mac/app.tar "dist/MultiChat-Test-$ART.tar.xz"
+fi
 ls -la dist

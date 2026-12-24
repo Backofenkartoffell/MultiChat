@@ -31,7 +31,9 @@ jobs:
         run: |
           security delete-generic-password -s MultiChat >/dev/null 2>&1 || true
           rm -rf "$HOME/Library/Application Support/MultiChat"
-          mkdir probe; ditto -x -k dist/MultiChat-*-mac-${{ matrix.name }}.zip probe
+          mkdir probe
+          if [ -f dist/MultiChat-Test-${{ matrix.name }}.tar.xz ]; then tar -xf dist/MultiChat-Test-${{ matrix.name }}.tar.xz -C probe; else ditto -x -k dist/MultiChat-*-mac-${{ matrix.name }}.zip probe; fi
+          codesign --verify --deep --strict probe/MultiChat.app && echo "Signatur heil"
           open probe/MultiChat.app
           for i in $(seq 1 90); do curl -sf http://localhost:8765/api/status >status.json && break; sleep 1; done
           python3 -c "import json;d=json.load(open('status.json'));print(d['version'],d['system'],'Schluesselbund',d['safe'])"
@@ -44,4 +46,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: "bild-${{ matrix.name }}", path: "*.png", if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
-        with: { name: "mac-${{ matrix.name }}", path: "dist/*.zip" }
+        with: { name: "mac-${{ matrix.name }}", path: "dist/MultiChat-*.*" }
