@@ -1682,6 +1682,12 @@ function twitchParts(text, emotes) {
   out.push(chars.slice(at).join(""));
   return out;
 }
+// "Cheer100 Party50 hallo": Die Bits stehen schon im Schildchen, darum kommen sie aus dem Text. Nur wenn die Summe stimmt.
+function withoutCheers(parts, bits) {
+  const cheer = /(^|\s)[a-z]+\d*[a-z]+(\d+)(?=\s|$)/gi;
+  const sum = parts.reduce((n, p) => typeof p === "string" ? n + [...p.matchAll(cheer)].reduce((k, x) => k + +x[2], 0) : n, 0);
+  return sum === bits ? parts.map((p) => typeof p === "string" ? p.replace(cheer, "$1").replace(/ {2,}/g, " ") : p) : parts;
+}
 const TWITCH_BADGES = { broadcaster: "Streamer", lead_moderator: "Mod", moderator: "Mod", vip: "VIP", subscriber: "Sub", founder: "Sub" };
 function onTwitch(line, ws, room) {
   const m = parseIrc(line);
@@ -1707,15 +1713,22 @@ function onTwitch(line, ws, room) {
       const badges = [...new Set((t.badges || "").split(",").map((b) => TWITCH_BADGES[b.split("/")[0]]).filter(Boolean))];
       if (t["first-msg"] === "1") badges.push(tr("Erste Nachricht"));
       if (t["source-room-id"] && t["source-room-id"] !== t["room-id"]) badges.push("Shared Chat");
+      let parts = twitchParts(text, emotes);
+      if (+t.bits > 0) { parts = withoutCheers(parts, +t.bits); text = parts.map((p) => p.alt ?? p).join("").trim(); }
       push({ room, id: t.id, userId: t["user-id"], name: t["display-name"] || m.prefix.split("!")[0],
-        color: t.color, badges, text, parts: twitchParts(text, emotes), time: +t["tmi-sent-ts"] || Date.now(),
+        color: t.color, badges, text, parts, time: +t["tmi-sent-ts"] || Date.now(),
         ...(+t.bits > 0 ? coins(+t.bits, "Bits") : {}),
         to: t["reply-parent-user-login"], quote: t["reply-parent-msg-id"] ? `${t["reply-parent-display-name"]}: ${t["reply-parent-msg-body"]}` : "" });
       break;
     }
     case "USERNOTICE": {
       const kind = t["source-msg-id"] || t["msg-id"] || "";
-      system(room, [t["system-msg"], m.text].filter(Boolean).join(": "), /sub|paidupgrade|payforward/.test(kind) ? subs(+t["msg-param-mass-gift-count"]) : kind === "raid" ? raid(+t["msg-param-viewerCount"]) : {});
+      // Nach "verschenkt 5 Subs" meldet Twitch noch jeden Beschenkten einzeln. Die stehen im Chat, sind aber kein eigenes Event.
+      const gifts = room.gifts ??= new Map(), who = t["user-id"];
+      if (kind === "submysterygift") gifts.set(who, { left: +t["msg-param-mass-gift-count"] || 0, until: Date.now() + 60000 });
+      const open = kind === "subgift" && gifts.get(who), part = open && open.left > 0 && Date.now() < open.until;
+      if (part) open.left--;
+      system(room, [t["system-msg"], m.text].filter(Boolean).join(": "), part ? {} : /sub|paidupgrade|payforward/.test(kind) ? subs(+t["msg-param-mass-gift-count"]) : kind === "raid" ? raid(+t["msg-param-viewerCount"]) : {});
       break;
     }
     case "NOTICE": if (/suspend|exist/i.test(m.text)) setRoom(room, { live: false, text: m.text }); break;
@@ -1840,29 +1853,43 @@ function onYoutube(e, room) {
     if (x) modlog(room, tr("{0}: gebannt oder Timeout", x.name), user(e.user, x.name));
   }
 }
+// YouTube und TikTok liefern alle paar Sekunden mehrere Nachrichten auf einmal. Sie kommen gleichmaessig ueber die Zeit
+// bis zur naechsten Lieferung herein, sonst steht der Chat erst und rutscht dann blockweise durch.
+async function drip(events, room, ms, show) {
+  const end = performance.now() + ms, gap = ms / events.length;
+  for (const e of events) {
+    if (room.closed) return;
+    show(e);
+    if (!document.hidden && performance.now() + gap < end) await wait(gap); // im Hintergrund bremst der Browser, dann lieber alles sofort
+  }
+  await wait(Math.max(0, end - performance.now()));
+}
 async function startYoutube(room) {
-  let key = "";
+  let key = "", fresh = [];
   while (!room.closed) {
     try {
       if (!key) {
         const d = await api("/api/youtube/open?channel=" + encodeURIComponent(room.name));
         if (room.closed) return;
         if (d.offline) { setRoom(room, { id: null, live: false, text: tr("offline") }); await wait(60000); continue; }
-        const fresh = room.id !== d.video;
+        const other = room.id !== d.video;
         key = d.key;
         setRoom(room, { id: d.video, live: true });
         d.events.slice(-40).forEach((e) => onYoutube(e, room));
-        if (fresh && $("video").value === "youtube") showVideo();
+        if (other && $("video").value === "youtube") showVideo();
       }
-      await wait(2000);
-      if (room.closed) return;
-      const d = await api("/api/youtube/poll", { key });
+      // Schon waehrend die letzten Nachrichten erscheinen, die naechsten holen, sonst entstuende dazwischen eine Pause
+      const next = wait(1500).then(() => room.closed ? null : api("/api/youtube/poll", { key }));
+      next.catch(() => {}); // kommt gleich unten an
+      await drip(fresh, room, 2000, (e) => onYoutube(e, room));
+      fresh = [];
+      const d = await next;
       if (room.closed) return;
       if (d.offline) { key = ""; setRoom(room, { live: false, text: tr("offline") }); await wait(20000); continue; }
       key = d.key;
-      d.events.forEach((e) => onYoutube(e, room));
+      fresh = d.events;
     } catch (e) {
-      key = "";
+      key = ""; fresh = [];
       setRoom(room, { live: false, text: e.message });
       if (/nicht gefunden|not found/.test(e.message)) return;
       await wait(15000);
@@ -1881,13 +1908,12 @@ async function startTiktok(room) {
       if (room.closed) return;
       if (d.state === "closed") { since = 0; await api("/api/tiktok/open", { name: room.name, viewer }); }
       setRoom(room, { live: d.state === "live", text: TEXT[d.state] || "", views: d.views ?? undefined });
-      for (const e of d.events) {
+      await drip(d.events, room, 1200, (e) => {
         since = e.seq;
         push({ room, id: "", userId: e.name, name: e.name, color: "", badges: [], time: e.time, text: e.parts.map((p) => p.alt ?? p).join(""),
           parts: e.parts.map((p) => typeof p === "string" ? p : el("img", { src: p.img, alt: p.alt, title: p.alt })) });
-      }
-    } catch { /* naechster Versuch folgt */ }
-    await wait(1200);
+      });
+    } catch { await wait(1200); /* naechster Versuch folgt */ }
   }
 }
 
