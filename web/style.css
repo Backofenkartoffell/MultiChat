@@ -94,6 +94,11 @@ body:not(.nohead) #counts { display: none; }
 /* Kleiner Griff mittig unter der Kopfzeile, klappt sie weg */
 #foldline { position: relative; height: 0; z-index: 3; display: flex; justify-content: center; align-items: flex-start; gap: 5px; }
 #foldline button { --tone: 20%; flex: none; width: 88px; height: 22px; margin-top: -1px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 5px; background: linear-gradient(color-mix(in srgb, var(--accent) var(--tone), transparent) 0 0), var(--grip); border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--grip)); border-top: 0; border-radius: 0 0 9px 9px; color: color-mix(in srgb, var(--accent) 45%, var(--text)); font-size: 12px; }
+/* Ueber einem Video von Twitch darf nichts liegen, sonst haelt es an */
+.twitchvideo #foldline { height: 17px; background: var(--bg); }
+.twitchvideo #foldline button { height: 17px; }
+.twitchvideo .noside .chat { margin-right: 15px; }
+.twitchvideo .noside #toggle-side { translate: -15px 0; }
 #foldline button:hover, #foldline button:focus-visible { --tone: 42%; border-color: var(--accent); color: var(--text); }
 #foldline button svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #fold svg { width: 18px; height: 9px; }
@@ -149,7 +154,7 @@ body:not(.nomod, .dock) .noside .msg .tools { margin-right: 16px; }
 .searchbar.under { --pad: 28px; }
 #search { display: block; width: 100%; }
 /* Genau 16:9, damit der Player keine schwarzen Balken malt (Groesse setzt fitFrame). Was uebrig bleibt, hat die Farbe des Designs. */
-#player iframe { position: absolute; left: 50%; top: 50%; translate: -50% -50%; border: 0; display: block; }
+#player iframe { position: absolute; border: 0; display: block; }
 #player iframe.wait { opacity: 0; } /* bis die Seite des Players da ist, waere er weiss */
 .an-video #player iframe { transition: opacity calc(.25s * var(--pace, 1)); }
 .logwrap { background: var(--bg); position: relative; flex: 1; min-height: 0; }
@@ -328,7 +333,8 @@ legend { font-weight: 600; font-size: 13.5px; padding: 0; margin-bottom: 7px; }
 .custom { display: flex; align-items: center; gap: 8px; margin-left: 6px; font-size: 13px; }
 .custom input { width: 38px; height: 28px; padding: 2px; cursor: pointer; }
 /* Beim Aussuchen soll man den Chat dahinter sehen */
-body:has(#setup[data-tab=design]) #shade[data-for=setup] { background: #0003; }
+/* Kein :has() am body: Danach rechnet der Browser bei jeder neuen Chatzeile die ganze Seite neu, bis sie neu geladen wird */
+#shade.see[data-for=setup] { background: #0003; }
 option { background: var(--solid); color: var(--text); }
 .plain-names .msg .name { color: var(--text) !important; }
 /* Glas: Fenster ueber dem Chat scheinen weichgezeichnet durch */

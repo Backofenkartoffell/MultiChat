@@ -2016,8 +2016,10 @@ function setVideo(key, percent) {
 function fitFrame() {
   const box = $("player"), f = box.querySelector("iframe");
   if (!f || !box.clientWidth || !box.clientHeight) return;
-  const w = Math.min(box.clientWidth, box.clientHeight * 16 / 9), inner = Math.max(w, 300 * 16 / 9);
-  Object.assign(f.style, { width: inner + "px", height: inner * 9 / 16 + "px", scale: w / inner });
+  // Ganze Pixel und knapp kleiner als der Bereich: Ragt der Player auch nur einen Bruchteil hinaus, startet Twitch nicht.
+  const b = box.getBoundingClientRect(), h = Math.floor(Math.min(b.height, b.width * 9 / 16)) - 1, w = Math.floor(h * 16 / 9), zoom = Math.min(1, h / 300);
+  const place = (v) => Math.round(v) / zoom + "px"; // zoom gilt auch fuer die eigenen Masse. scale geht nicht, verkleinerte Player startet Twitch nicht
+  Object.assign(f.style, { width: place(w), height: place(h), left: place((b.width - w) / 2), top: place((b.height - h) / 2), zoom });
 }
 new ResizeObserver(fitFrame).observe($("player"));
 // Groesse in Prozent, bei der das Video den Bereich genau fuellt. null: geht in diesem Fenster nicht
@@ -2077,9 +2079,29 @@ function foldVideo(show) {
   run.onfinish = () => { if (videoSlide === run) { reset(); run.cancel(); } };
   follow(); // wie in foldHead
 }
+// Twitch spielt nur von selbst, solange nichts ueber dem Player liegt. Darum bekommt der Reiter zum Einklappen dort einen
+// eigenen Streifen (style.css, .twitchvideo). Lag ein Fenster oder Menue darueber, faengt das Video danach neu an.
+// Wer im Player selbst auf Pause klickt, hat ihn angeklickt, dann bleibt es bei der Pause.
+let videoStopped = false;
+addEventListener("message", (e) => {
+  const f = $("player").querySelector("iframe");
+  if (e.origin !== "https://player.twitch.tv" || !f || e.source !== f.contentWindow) return;
+  if (e.data?.eventName === "video.pause") videoStopped = document.activeElement !== f;
+  else if (e.data?.eventName === "video.play") videoStopped = false;
+});
+function isFree(f) {
+  const r = f.getBoundingClientRect();
+  return [0.02, 0.25, 0.5, 0.75, 0.98].every((x) => [0.02, 0.35, 0.65, 0.98].every((y) => document.elementFromPoint(r.left + r.width * x, r.top + r.height * y) === f));
+}
+setInterval(() => {
+  const f = $("player").querySelector("iframe");
+  if (videoStopped && f && !document.hidden && $("video").value === "twitch" && !videoSlide && isFree(f)) { videoStopped = false; showVideo(); }
+}, 1000);
 const noStream = (p) => p === "youtube" ? !rooms.youtube?.id : liveNow[state.active]?.[p] === null;
 async function showVideo(force) {
   const run = ++videoRun, p = $("video").value, on = !!rooms[p];
+  videoStopped = false;
+  document.body.classList.toggle("twitchvideo", on && p === "twitch");
   if (on) $("player").replaceChildren(); // sonst raeumt foldVideo auf, sobald es draussen ist
   foldVideo(on);
   videoMode = on ? "load" : "";
@@ -2282,6 +2304,7 @@ $("setup").addEventListener("close", () => showDesign(prefs));
 
 function showTab(name) {
   $("setup").dataset.tab = name;
+  $("shade").classList.toggle("see", name === "design"); // damit man das Design hinter den Einstellungen sieht
   for (const b of document.querySelectorAll("[data-tab]")) b.setAttribute("aria-current", b.dataset.tab === name);
   for (const s of document.querySelectorAll("[data-panel]")) s.hidden = s.dataset.panel !== name;
   document.querySelector(".set-body").scrollTop = 0;
