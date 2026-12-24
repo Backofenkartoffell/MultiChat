@@ -188,6 +188,8 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 - Mehrere Streamer als Profile, oben links mit einem Klick gewechselt. Farbige Punkte zeigen, wer wo live ist.
 - Live-Status und Zuschauerzahl je Plattform
 - Emotes von Twitch, Kick, BetterTTV, FrankerFaceZ und 7TV mit Favoriten
+- Vorschläge beim Tippen: Emotes, Namen nach @ und Befehle nach /
+- Antworten an dich und @Erwähnungen fallen auf
 - Subs, verschenkte Subs, Bits und Kicks farbig im Chat und gesammelt unter „Events“, dort auch Raids
 - Suche nach Name oder Nachricht, Nutzer und Wörter farbig hervorheben, einzelne Leute ausblenden
 
@@ -195,6 +197,7 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 - Maus über eine Nachricht: Antworten, Löschen, Timeout, Bannen. Vor dem Ausführen fragt MultiChat einmal nach.
 - Klick auf einen Namen: letzte Nachrichten, Hervorheben, Ausblenden, Verwarnen (nur Twitch), Entsperren und mehr
 - Protokoll mit den Aktionen aller Mods, „Aufheben“ nimmt einen Bann zurück
+- Befehle wie `/ban`, `/timeout`, `/slow` oder `/announce`. `/poll` startet eine Umfrage, die Stimmen aus allen Chats zählt.
 - „Mod aus“ blendet alle Werkzeuge aus, wenn du nur zuschauen willst
 
 **Ansicht**
@@ -203,6 +206,7 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 - Vollbild mit F11, obere Leiste und Seitenleiste einklappbar
 - Animationen, einzeln oder alle zusammen abschaltbar
 - Deutsch und Englisch
+- Backup aller Einstellungen in eine Datei, ohne Anmeldungen
 
 **Für Streamer**
 - **Streaming-Modus** blendet Konten, Zugangsdaten und gelöschte Nachrichten aus, falls das Fenster im Stream zu sehen ist
@@ -231,6 +235,7 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 
 - **Kick:** Den Chat liest MultiChat über denselben inoffiziellen Zugang wie die Kick-Webseite. Ändert Kick daran etwas, kann das Mitlesen ausfallen.
 - **Chatmodi** wie Slow-Mode oder Nur-Follower lassen sich nur für Twitch umschalten, Kick bietet das nicht an.
+- **Umfragen:** Echte Umfragen darf bei Twitch und YouTube nur der Streamer starten, Kick hat dafür keine Schnittstelle. MultiChat zählt deshalb Nummern im Chat. Wer selbst als Streamer angemeldet ist, kann auch eine echte Twitch-Umfrage starten.
 - **YouTube:** Aufheben lassen sich nur Banns, die über MultiChat kamen.
 - **TikTok** bietet keine Schnittstelle an. MultiChat öffnet die Live-Seite unsichtbar im Hintergrund, ohne Anmeldung. Das braucht Leistung und kann ausfallen.
 - **Animationen:** Steht dein System auf weniger Bewegung, sind sie aus, bis du sie einschaltest.

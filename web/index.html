@@ -46,6 +46,11 @@
     <div id="vsplit" role="separator" aria-label="Größe des Videos" tabindex="0" title="Ziehen ändert die Größe, Doppelklick setzt sie zurück" hidden></div>
     <div class="chatcol">
     <div class="searchbar"><input id="search" type="search" placeholder="Name oder Nachricht suchen" aria-label="Chat durchsuchen"></div>
+    <section id="poll" aria-label="Umfrage" hidden>
+      <div class="poll-head"><b id="poll-name"></b><span id="poll-info"></span></div>
+      <ol id="poll-bars"></ol>
+      <div class="poll-foot"><button type="button" id="poll-end">Beenden</button><button type="button" id="poll-tell">Ergebnis in den Chat</button><button type="button" id="poll-close">Schließen</button></div>
+    </section>
     <div class="logwrap">
       <div id="log" tabindex="0" aria-label="Chat"><div class="clip"><div id="lines"></div></div></div>
       <button id="resume" hidden></button>
@@ -59,6 +64,7 @@
         <button class="primary" id="send">Senden</button>
       </span>
     </form>
+    <div id="suggest" role="listbox" aria-label="Vorschläge" hidden></div>
     <div id="picker" role="dialog" aria-label="Emotes auswählen" hidden>
       <input id="emote-search" type="search" placeholder="Emote suchen" aria-label="Emote suchen">
       <div id="emote-tabs" role="tablist" aria-label="Kategorien"></div>
@@ -99,6 +105,21 @@
   <h1 id="updated-title">Update erfolgreich installiert</h1>
   <p id="updated-text"></p>
   <button type="button" class="primary" id="updated-ok" autofocus>Alles klar</button>
+</dialog>
+
+<dialog id="poll-new" aria-labelledby="poll-head">
+  <form id="poll-form" autocomplete="off">
+    <button type="button" id="poll-cancel" aria-label="Abbrechen" title="Abbrechen">✕</button>
+    <h1 id="poll-head">Neue Umfrage</h1>
+    <p id="poll-how">Zuschauer schreiben die Nummer ihrer Antwort in den Chat. MultiChat zählt auf allen Plattformen zusammen, jeder hat eine Stimme.</p>
+    <label class="field" id="poll-kind-field">Art<select id="poll-kind"><option value="chat">Im Chat, auf allen Plattformen</option><option value="twitch">Echte Twitch-Umfrage</option></select></label>
+    <label class="field">Frage<input id="poll-title" maxlength="60" placeholder="z. B. Was spielen wir als Nächstes?"></label>
+    <div class="field">Antwortmöglichkeiten<div id="poll-choices"></div><button type="button" id="poll-more">Antwort hinzufügen</button></div>
+    <label class="field">Dauer<select id="poll-time"><option value="60">1 Minute</option><option value="120" selected>2 Minuten</option><option value="300">5 Minuten</option><option value="600">10 Minuten</option><option value="0">Bis ich sie beende</option></select></label>
+    <label class="check" id="poll-say-field"><input type="checkbox" id="poll-say"><span>Frage und Antworten in den Chat schreiben<small id="poll-where"></small></span></label>
+    <p id="poll-msg" role="alert"></p>
+    <button class="primary">Umfrage starten</button>
+  </form>
 </dialog>
 
 <dialog id="leave" aria-labelledby="leave-title">
@@ -144,6 +165,7 @@
       <button type="button" data-tab="kick" class="kick">Kick <i class="dot"></i></button>
       <button type="button" data-tab="youtube" class="youtube">YouTube <i class="dot"></i></button>
       <button type="button" data-tab="obs" class="win-only">OBS</button>
+      <button type="button" data-tab="backup">Backup</button>
       <button type="button" data-tab="updates">Updates</button>
     </nav>
 
@@ -152,7 +174,7 @@
 
       <section data-panel="channels">
         <h2>Streamer</h2>
-        <p class="hint">Je Streamer ein Profil, trag nur die Plattformen ein, die er nutzt. Oben links im Fenster wechselst du zwischen ihnen. Zum Mitlesen reicht das, zum Schreiben und Moderieren meldest du dich bei der Plattform an.</p>
+        <p class="hint">Je Streamer ein Profil, trag nur die Plattformen ein, die er nutzt. Oben links im Fenster wechselst du zwischen ihnen. Mit den Pfeilen legst du ihre Reihenfolge fest. Zum Mitlesen reicht das, zum Schreiben und Moderieren meldest du dich bei der Plattform an.</p>
         <ul id="streamer-list"></ul>
         <button type="button" id="add-streamer">Streamer hinzufügen</button>
         <p class="hint" id="tiktok-note">TikTok geht nur zum Mitlesen und inoffiziell: MultiChat öffnet dafür die Live-Seite unsichtbar im Hintergrund, ohne Anmeldung. Das braucht etwas Leistung und kann ausfallen, wenn TikTok etwas ändert.</p>
@@ -183,6 +205,7 @@
         <fieldset><legend>Hervorheben</legend>
           <label class="field">Leute<input name="people" placeholder="z. B. ein Mod oder Freund"><small>Alle Nachrichten dieser Leute werden markiert. Mehrere Namen mit Komma trennen.</small></label>
           <label class="field">Wörter<input name="words" placeholder="z. B. dein Name"><small>Mehrere Wörter mit Komma trennen.</small></label>
+          <label class="check"><input type="checkbox" name="mentions"><span>Antworten an dich und @Erwähnungen<small>Fällt auf, wenn dir jemand antwortet oder @ und deinen Namen schreibt. Dafür musst du angemeldet sein.</small></span></label>
         </fieldset>
         <fieldset><legend>Ausgeblendete Nutzer</legend>
           <div class="field">
@@ -197,6 +220,7 @@
           <label class="check"><input type="checkbox" name="seventv"><span>7TV<small>Lädt Emotes von 7tv.app. Viele davon bewegen sich, das kostet auf alten Rechnern etwas Leistung.</small></span></label>
         </fieldset>
         <fieldset><legend>Verhalten</legend>
+          <label class="check"><input type="checkbox" name="suggest"><span>Emotes beim Tippen vorschlagen<small>Schon ab zwei Buchstaben, „ke“ zeigt zum Beispiel KEKW.</small></span></label>
           <label class="check"><input type="checkbox" name="hover"><span>Chat anhalten, solange die Maus darüber ist<small>So triffst du beim Moderieren die richtige Nachricht.</small></span></label>
         </fieldset>
       </section>
@@ -313,6 +337,21 @@
         <p class="row"><button type="button" class="primary" id="obs-install" hidden></button> <button type="button" id="obs-remove" hidden>Plugin entfernen</button></p>
         <p class="hint">In OBS blendest du es im Menü „Docks“ unter „MultiChat“ ein und aus. Dort findest du auch eigene Docks für das Mod-Protokoll und für Events wie Subs, Bits und Kicks. Die Zuschauer sehen davon nichts.</p>
         <p class="hint">Rastet ein Dock nicht ein, sind die Docks in OBS gesperrt: Nimm im Menü „Docks“ den Haken bei „Docks sperren“ weg.</p>
+      </section>
+
+      <section data-panel="backup">
+        <h2>Backup</h2>
+        <p class="hint">Speichert alle Einstellungen in eine Datei: Streamer, Design, Animationen, hervorgehobene und ausgeblendete Leute und deine Lieblings-Emotes.</p>
+        <fieldset><legend>Sichern</legend>
+          <button type="button" class="primary" id="backup-save">Backup speichern …</button>
+          <p class="hint">Du suchst aus, wohin. Anmeldungen und Client-Secrets sind nicht dabei, denn die Datei ist nicht verschlüsselt. Auf einem neuen PC meldest du dich einmal neu an.</p>
+        </fieldset>
+        <fieldset><legend>Wiederherstellen</legend>
+          <button type="button" id="backup-open">Backup-Datei öffnen …</button>
+          <div id="backup-found" hidden><p id="backup-text"></p><p class="row"><button type="button" class="primary" id="backup-load">Wiederherstellen</button> <button type="button" id="backup-no">Abbrechen</button></p></div>
+        </fieldset>
+        <p id="backup-done" role="status"></p>
+        <p class="hint dock-only">Das Design dieses Docks in OBS gehört nicht dazu, nur das der App.</p>
       </section>
 
       <section data-panel="updates">

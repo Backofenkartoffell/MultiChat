@@ -20,6 +20,10 @@ from .errors import JavascriptException  # noqa: E402
 if os.path.exists("/proc/driver/nvidia/version"):
     os.environ.setdefault("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
 
+class FileDialog:
+    OPEN, SAVE = 10, 30
+
+
 APP = "io.github.backofenkartoffell.MultiChat"
 windows = []
 
@@ -87,7 +91,11 @@ class Window:
         else:  # Mitleser: ohne sichtbares Fenster, ohne Spuren, ohne Ton
             store = WebKit2.WebsiteDataManager.new_ephemeral()
             self.win = Gtk.OffscreenWindow()
-        self.view = WebKit2.WebView.new_with_context(WebKit2.WebContext.new_with_website_data_manager(store))
+        context = WebKit2.WebContext.new_with_website_data_manager(store)
+        if self.main:  # Rechtschreibpruefung mit den Woerterbuechern des Systems, Vorschlaege kommen per Rechtsklick
+            context.set_spell_checking_languages([n for n in GLib.get_language_names() if "_" in n and "." not in n] or ["en_US"])
+            context.set_spell_checking_enabled(True)
+        self.view = WebKit2.WebView.new_with_context(context)
         self.view.set_is_muted(not self.main)
         s = self.view.get_settings()
         s.set_media_playback_requires_user_gesture(False)
@@ -213,6 +221,36 @@ class Window:
                 windows.remove(self)
                 self.win.destroy()
         ui(end, wait=False)
+
+    def create_file_dialog(self, kind, directory="", save_filename="", file_types=()):
+        """Dateifenster des Desktops, in Flatpak ueber das Portal. Wartet, bis der Nutzer fertig ist."""
+        done, out = threading.Event(), {}
+
+        def show():
+            save = kind == FileDialog.SAVE
+            box = out["box"] = Gtk.FileChooserNative.new(None, self.win, Gtk.FileChooserAction.SAVE if save else Gtk.FileChooserAction.OPEN, None, None)
+            if directory:
+                box.set_current_folder(directory)
+            if save:
+                box.set_do_overwrite_confirmation(True)
+                box.set_current_name(save_filename)
+            for text in file_types:
+                name, _, pattern = text.rstrip(")").rpartition(" (")
+                f = Gtk.FileFilter()
+                f.set_name(name)
+                f.add_pattern(pattern)
+                box.add_filter(f)
+
+            def ready(_box, answer):
+                if answer == Gtk.ResponseType.ACCEPT:
+                    out["path"] = box.get_filename()
+                box.destroy()
+                done.set()
+            box.connect("response", ready)
+            box.show()
+        ui(show)
+        done.wait()
+        return (out["path"],) if out.get("path") else None
 
     def evaluate_js(self, code):
         """Ergebnis eines JavaScript-Ausdrucks. Nicht aus dem Fenster-Thread aufrufen."""

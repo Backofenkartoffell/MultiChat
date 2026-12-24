@@ -38,7 +38,8 @@ def find_live(channel):
     except urllib.error.HTTPError as e:
         raise NotFound() if e.code == 404 else OSError(f"YouTube {e.code}")
     m = re.search(r'<link rel="canonical" href="https://www\.youtube\.com/watch\?v=([\w-]{11})"', page)
-    if not m or '"isLive":true' not in page:
+    # Bei einem geplanten Stream ("beginnt in ...") steht auch "isLive":true auf der Seite, aber isLiveNow ist false
+    if not m or '"isLiveNow":true' not in page:
         raise Offline()
     return m.group(1)
 

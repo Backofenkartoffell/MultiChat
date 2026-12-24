@@ -85,7 +85,7 @@ async function api(path, body) {
   return d;
 }
 
-const prefs = { words: "", people: "", muted: [], side_events: false, hover: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
+const prefs = { words: "", people: "", muted: [], side_events: false, hover: true, mentions: true, suggest: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
 let state = { channels: {}, streamers: [], users: {}, setup: {} };
 const PLATFORMS = ["twitch", "kick", "youtube", "tiktok"];
 const WRITE = ["twitch", "kick", "youtube"]; // TikTok laesst Programme nur mitlesen
@@ -131,6 +131,7 @@ log.addEventListener("mouseenter", () => { hovering = true; });
 log.addEventListener("mouseleave", () => { hovering = false; follow(); });
 $("resume").onclick = () => { paused = false; hovering = false; follow(); };
 new ResizeObserver(() => { logSize = sizeOf(); follow(); }).observe(log);
+new ResizeObserver(() => follow()).observe(lines); // ein geladenes Emote kann eine Zeile umbrechen lassen
 
 // Ausgeblendete Nutzer: Ihre Nachrichten sind nur hier unsichtbar, auf der Plattform passiert nichts.
 const isMuted = (platform, id) => !!id && prefs.muted.some((x) => x.platform === platform && x.id === id);
@@ -156,12 +157,30 @@ function refilter() { for (const m of messages) m.node.hidden = !matches(m); pau
 $("search").oninput = refilter;
 $("filter").onchange = () => { refilter(); showIcons(); };
 
+// Antwortet mir jemand oder schreibt @MeinName? "Ich" sind alle angemeldeten Konten, egal in welchem Chat.
+const isMe = (platform, name) => !!name && (state.users[platform] || "").toLowerCase() === name.toLowerCase();
+let meFor = "", meTest = null;
+function forMe(m) {
+  if (!prefs.mentions || isMe(m.platform, m.name)) return "";
+  if (isMe(m.platform, m.to)) return "reply";
+  const names = [...Object.values(state.users), ...(state.handles || [])].filter(Boolean), key = names.join("\n");
+  if (key !== meFor) {
+    meFor = key;
+    meTest = key ? new RegExp(`@(${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![\\p{L}\\p{N}_])`, "iu") : null;
+  }
+  return meTest?.test(m.text) ? "mention" : "";
+}
+const marksOf = () => JSON.stringify([prefs.words, prefs.people, prefs.mentions, state.users, state.handles]);
 const listOf = (v) => v.toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
 function markHit(m) {
   if (m.system) return;
   const text = m.text.toLowerCase(), name = m.name.toLowerCase();
   m.node.classList.toggle("hit", listOf(prefs.words).some((w) => text.includes(w)));
   m.node.classList.toggle("person", listOf(prefs.people).some((p) => p.replace(/^@/, "") === name));
+  const me = forMe(m);
+  m.node.classList.toggle("me", !!me);
+  m.node.querySelector(".for-me")?.remove();
+  if (me) m.node.querySelector(".badge, .name").before(el("span", { class: "for-me" }, me === "reply" ? tr("↩ An dich") : tr("@ Für dich")));
 }
 
 let alt = false;
@@ -170,6 +189,7 @@ function push(m) {
   m.platform = m.room.platform;
   if (m.id && byId.has(m.platform + m.id)) return;
   m.name = m.name || "";
+  countVote(m);
   if (m.event && !DOCK) eventlog(m);
   if (m.quiet && VIEW !== "events") m.event = m.label = ""; // Raids und Spenden auf YouTube faerbt nur das Event-Dock
   const node = m.node = el("div", { class: "msg " + m.platform + (m.system ? " system" : "") + (m.event ? " event " + m.event : "") + ((alt = !alt) ? " alt" : "") });
@@ -200,7 +220,12 @@ function push(m) {
   if (!node.hidden) unseen++;
   if (card && !m.system && card.room === m.room && card.userId === m.userId) renderHistory();
   follow(); showResume();
-  if (slide) slideUp(lines, node.offsetHeight);
+  if (slide) {
+    // Solange der Chat nicht voll ist, rueckt nichts nach oben. Dann bleibt alles stehen, und nur die neue Zeile gleitet herein.
+    const moved = Math.min(node.offsetHeight, log.scrollHeight - log.clientHeight);
+    if (moved > 0) slideUp(lines, moved);
+    if (moved < node.offsetHeight) node.animate([{ opacity: 0, translate: "0 12px" }, { opacity: 1, translate: "0 0" }], { duration: 240 * pace, easing: "cubic-bezier(.2, .7, .3, 1)" });
+  }
 }
 const system = (room, text, extra) => push({ room, system: true, text, time: Date.now(), ...extra });
 // Subs und Spenden (Bits, Kicks) bekommen eine Farbe und ein Schildchen, damit sie im Chat auffallen
@@ -375,7 +400,7 @@ const ANIMS = [
   ["messages", tr("Neue Nachrichten"), tr("Der Chat gleitet weich nach oben.")],
   ["mod", tr("Moderation"), tr("Gelöschte Nachrichten leuchten kurz auf, neue Einträge gleiten ins Mod-Protokoll.")],
   ["settings", tr("Einstellungen"), tr("Das Fenster wächst aus seinem Knopf heraus und wieder hinein.")],
-  ["lists", tr("Listen"), tr("Streamer-Liste und Auswahlfelder gleiten nach unten auf.")],
+  ["lists", tr("Listen"), tr("Streamer-Liste, Auswahlfelder und Vorschläge gleiten auf.")],
   ["emotes", tr("Emote-Auswahl"), tr("Kommt weich von unten.")],
   ["dialogs", tr("Rückfragen"), tr("Kleine Fenster und die Tour blenden sich ein.")],
   ["notices", tr("Hinweise"), tr("Meldungen unten links gleiten herein.")],
@@ -403,12 +428,19 @@ function animate(node, name) {
   node.addEventListener("animationend", (e) => { if (e.target === node) node.classList.remove(name); });
 }
 // Rueckt eine Liste weich nach oben, nachdem unten "height" Pixel dazugekommen sind. Laeuft noch eine
-// Bewegung, geht es von deren Stand aus weiter, so bleibt auch ein schneller Chat eine fliessende Bewegung.
+// Bewegung, geht es von deren Stand aus weiter. Den Stand rechnen wir selbst aus: Die Bewegung laeuft ausserhalb
+// der Seite, und getComputedStyle nennt dort bei schnellem Chat noch die alte Stelle, dann springt alles zurueck.
+// Der Abstand nimmt exponentiell ab. So addieren sich mehrere Bewegungen von selbst zu einer ohne Ruck.
+const SLIDE = 340, fade = (x) => (Math.exp(-5.5 * x) - Math.exp(-5.5)) / (1 - Math.exp(-5.5));
+const SLIDE_STEPS = Array.from({ length: 25 }, (_, i) => fade(i / 24));
 function slideUp(list, height) {
-  const old = slides.get(list), rest = old?.playState === "running" ? parseFloat(getComputedStyle(list).translate.split(" ")[1]) || 0 : 0;
+  const old = slides.get(list), now = performance.now();
+  // Auch auf startTime ist unter Last kein Verlass. Alte und neue Bewegung sind etwa gleich spaet zu sehen, darum zaehlt der Aufruf.
+  const rest = old ? old.from * fade(Math.min(1, (now - old.made) / old.time)) : 0;
+  const from = Math.min(rest + height, innerHeight), time = SLIDE * pace;
+  const run = list.animate(SLIDE_STEPS.map((x) => ({ translate: `0 ${from * x}px` })), { duration: time });
   old?.cancel();
-  const run = list.animate([{ translate: `0 ${Math.min(rest + height, 220)}px` }, { translate: "0 0" }], { duration: 240 * pace, easing: "cubic-bezier(.2, .7, .3, 1)" });
-  slides.set(list, run);
+  slides.set(list, Object.assign(run, { from, time, made: now }));
 }
 // Wechselt das Design. Aendern sich Farbschema oder Akzentfarbe, blendet der Browser vom alten Bild ins neue ueber.
 // Beim Ziehen im Farbwaehler nicht, dort soll die Farbe sofort folgen.
@@ -609,6 +641,7 @@ async function loadOwn(p) {
     if (o.key === key) Object.assign(o, d, { text: "" });
   } catch (e) { if (o.key === key) Object.assign(o, { key: "", text: e.message }); }
   if (!$("picker").hidden) showEmotes();
+  if (document.activeElement === $("text")) suggest();
 }
 function loadEmotes() { for (const t in EXTRA) loadExtra(t); }
 async function loadExtra(t, tries = 0) {
@@ -716,7 +749,7 @@ function showTarget() {
   $("send").className = "primary " + (one.length === 1 ? one[0] : "");
 }
 $("target").onchange = () => { wanted = $("target").value; showTarget(); };
-$("text").addEventListener("input", showTarget);
+$("text").addEventListener("input", () => { showTarget(); suggest(); });
 function insertEmote(tab, e) {
   const t = $("text"), a = t.value.slice(0, t.selectionStart), b = t.value.slice(t.selectionEnd), code = e.code;
   const p = EMOTES.includes(tab) ? tab : "", bound = reply?.platform || emotePlatform();
@@ -1021,10 +1054,11 @@ function clearReply() { reply = null; showTarget(); $("replying").hidden = true;
 $("composer").onsubmit = async (e) => {
   e.preventDefault();
   const text = $("text").value.trim(), t = $("target").value, bound = emotePlatform();
+  closeHints();
+  if (text.startsWith("/")) { runCommand(text); return; }
   if (bound && reply && reply.platform !== bound) { toast(tr("Die Antwort geht an {0}, die Nachricht enthält aber ein {1}-Emote.", LABEL[reply.platform], LABEL[bound]), true); return; }
   const content = words(text).map((w) => picked.get(w)?.send ?? w).join("");
   if (!text) return;
-  if (text.startsWith("/")) { toast(tr("Befehle wie /ban gehen hier nicht. Klick auf den Namen oder die Nachricht."), true); return; }
   const to = (t === "both" ? WRITE : [t]).map((p) => rooms[p]).filter(Boolean);
   const out = to.filter((r) => !state.users[r.platform] || !r.id);
   if (out.length || !to.length) { toast(tr("Nicht gesendet: {0} nicht angemeldet oder verbunden.", out.map((r) => LABEL[r.platform]).join(tr(" und ")) || tr("Kein Kanal")), true); return; }
@@ -1041,6 +1075,311 @@ $("composer").onsubmit = async (e) => {
   if (bad.length === to.length) { if (!$("text").value) $("text").value = text; showTarget(); return; }
   if (!$("text").value) picked.clear();
   clearReply();
+};
+
+/* ---------- Vorschlaege beim Tippen: Emotes, Namen und Befehle ---------- */
+let hints = null; // offene Liste: { list, at, from, to, moved }, moved: mit den Pfeiltasten ausgewaehlt
+let ownAsked = "", ownTime = 0, named = null; // named: Nutzer, den man aus der Liste genommen hat
+function closeHints() { hints = null; $("suggest").hidden = true; $("text").removeAttribute("aria-activedescendant"); }
+function askOwn() {
+  const key = [rooms.twitch?.id, rooms.kick?.name, state.users.twitch, state.users.kick].join();
+  if (key === ownAsked && Date.now() - ownTime < 60000) return;
+  ownAsked = key; ownTime = Date.now();
+  EMOTES.forEach(loadOwn);
+}
+$("text").addEventListener("focus", () => { if (prefs.suggest) askOwn(); });
+// Emotes, die mit dem getippten Wort anfangen. Zuerst zuletzt benutzte und Favoriten, gesperrte ganz hinten.
+function emoteHints(word) {
+  const q = word.toLowerCase(), bare = q.replace(/^:/, ""), t = $("target").value, out = [];
+  const known = new Set([...mine.fav, ...Object.values(mine.recent).flat()].map(emoteKey));
+  const add = (kind, list) => {
+    for (const x of list) {
+      const c = x.code.toLowerCase();
+      if (c.startsWith(q) || bare.length > 1 && c.startsWith(bare)) out.push({ kind, x, rank: x.lock ? 2 : known.has(emoteKey({ ...x, t: kind })) ? 0 : 1 });
+    }
+  };
+  for (const e of codes.values()) add(e.t, [e]);
+  for (const p of EMOTES) if (rooms[p] && own[p].key && (t === "both" || t === p)) add(p, [...own[p].channel, ...own[p].global]);
+  out.sort((a, b) => a.rank - b.rank || a.x.code.length - b.x.code.length || a.x.code.localeCompare(b.x.code));
+  const seen = new Set(), url = (h) => EXTRA[h.kind] ? EXTRA_URL[h.kind](h.x) : EMOTE_URL[h.kind](h.x);
+  const best = out.filter((h) => { const k = h.kind + h.x.code; return !seen.has(k) && seen.add(k); }).slice(0, 7);
+  if (best.length === 1 && best[0].x.code === word) return []; // steht schon da
+  return best.map((h) => ({ from: EMOTES.includes(h.kind) ? logo(h.kind) : TABS[h.kind], text: h.x.code, note: h.x.lock ? tr(h.x.lock) : "",
+    pic: el("img", { src: url(h), alt: "" }), run: () => insertEmote(h.kind, { t: h.kind, id: h.x.id, code: h.x.code, lock: h.x.lock || "" }) }));
+}
+// Wer zuletzt geschrieben hat, jeder Nutzer einmal
+function chatters(platforms, test) {
+  const found = new Map();
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i], key = m.platform + m.userId;
+    if (!m.system && m.userId && !found.has(key) && platforms.includes(m.platform) && test(m.name.toLowerCase().replace(/^@/, ""))) found.set(key, m);
+  }
+  return [...found.values()];
+}
+function nameHints(q, platforms, at) {
+  return chatters(platforms, (n) => n.startsWith(q.toLowerCase()) && !/\s/.test(n)).slice(0, 7).map((m) => ({ from: logo(m.platform), text: m.name.replace(/^@/, ""),
+    run: () => { replaceText(at + m.name.replace(/^@/, "") + " "); named = m; } }));
+}
+function replaceText(text) {
+  const t = $("text");
+  if (t.value.length - (hints.to - hints.from) + text.length > t.maxLength) { toast(tr("Die Nachricht ist schon zu lang."), true); return; }
+  t.setRangeText(text, hints.from, hints.to, "end");
+  t.focus();
+  showTarget();
+}
+function suggest() {
+  const t = $("text"), to = t.selectionStart, before = t.value.slice(0, to);
+  let list = [], word = /\S*$/.exec(before)[0], first = false;
+  if (to !== t.selectionEnd || /^\S/.test(t.value.slice(to))) word = null;
+  else if (/^\/\S*$/.test(before)) {
+    first = true;
+    list = COMMANDS.filter((c) => c.name.startsWith(word.slice(1).toLowerCase()) && usableCommand(c)).map((c) => ({ from: c.open ? "" : c.on ? logo(c.on[0]) : "", text: "/" + c.name, args: c.args, note: c.text,
+      run: () => { if (c.args) { replaceText("/" + c.name + " "); suggest(); } else { replaceText("/" + c.name); runCommand("/" + c.name); } } }));
+  } else if (before.startsWith("/")) {
+    const c = commandOf(before);
+    if (c?.user && /^\/\S+ +@?\S*$/.test(before)) list = nameHints(word.replace(/^@/, ""), platformsFor(c), "");
+    if (c && !list.length) { list = [{ from: c.on ? logo(c.on[0]) : "", text: "/" + c.name, args: c.args, note: c.text }]; }
+  } else if (/^@\S/.test(word)) list = nameHints(word.slice(1), PLATFORMS, "@");
+  else if (prefs.suggest && word.length > 1) list = emoteHints(word);
+  if (!list.length || word === null) return closeHints();
+  hints = { list, at: 0, from: to - word.length, to, moved: false, first };
+  $("suggest").replaceChildren(...list.map((h, i) => {
+    const row = el("button", { type: "button", tabIndex: -1, id: "hint" + i, disabled: !h.run, onclick: () => takeHint(i) },
+      h.pic || null, el("b", {}, h.text), h.args ? el("i", {}, h.args) : null, h.note ? el("small", {}, h.note) : null, el("span", {}, h.from));
+    row.setAttribute("role", "option");
+    return row;
+  }), ...(list[0].run ? [el("p", { class: "hint" }, tr("Tab fügt ein, ↑ ↓ wählt aus, Esc schließt"))] : []));
+  $("suggest").hidden = false;
+  $("suggest").scrollTop = 0;
+  markHint();
+}
+function markHint() {
+  hints.list.forEach((h, i) => $("hint" + i).setAttribute("aria-selected", i === hints.at && !!h.run));
+  $("hint" + hints.at).scrollIntoView({ block: "nearest" });
+  $("text").setAttribute("aria-activedescendant", "hint" + hints.at);
+}
+function takeHint(i) {
+  const h = hints?.list[i], t = $("text");
+  if (!h?.run) return;
+  t.setSelectionRange(hints.from, hints.to); // insertEmote ersetzt die Auswahl
+  h.run();
+  if (hints?.list[i] === h) closeHints(); // nach einem Befehl steht dort schon die naechste Liste
+}
+$("suggest").onpointerdown = (e) => e.preventDefault(); // der Cursor bleibt im Eingabefeld
+$("text").addEventListener("blur", closeHints);
+$("text").addEventListener("keydown", (e) => {
+  if (!hints || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key], n = hints.list.length, ready = !!hints.list[0].run;
+  if (step && ready) { hints.at = (hints.at + step + n) % n; hints.moved = true; markHint(); }
+  else if (e.key === "Tab" && !e.shiftKey && ready) takeHint(hints.at);
+  // Eingabe sendet weiter die Nachricht. Nur wer in der Liste gewaehlt hat oder einen halben Befehl tippt, uebernimmt damit.
+  else if (e.key === "Enter" && ready && (hints.moved || hints.first && !commandOf($("text").value))) takeHint(hints.at);
+  else if (e.key === "Escape") closeHints();
+  else return;
+  e.preventDefault(); e.stopPropagation();
+});
+
+/* ---------- Befehle ---------- */
+// on: Plattformen, die das von anderen Programmen annehmen. user: das erste Wort ist ein Name. open: braucht keine Mod-Rechte
+const twitchMode = (settings) => (_, room) => api("/api/mod", { platform: "twitch", action: "settings", channel: room.id, settings });
+const twitchAct = (action, more) => api("/api/mod", { platform: "twitch", action, channel: rooms.twitch.id, ...more });
+const COMMANDS = [
+  { name: "poll", args: "", text: tr("Umfrage starten"), open: true, run: (rest) => { openPoll(rest); return true; } },
+  { name: "user", args: "Name", text: tr("Profil öffnen"), open: true, user: true, run: (_, __, u) => { openCard(u); return true; } },
+  { name: "ban", args: tr("Name Grund"), text: tr("Nutzer bannen"), user: true, run: (rest, _, u) => act("ban", u, { reason: rest }) },
+  { name: "timeout", args: tr("Name 10m Grund"), text: tr("Nutzer eine Zeit lang sperren"), user: true, run: (rest, _, u) => {
+    const [, time, reason] = /^(\d+[a-z]*)?\s*(.*)$/i.exec(rest);
+    return act("timeout", u, { minutes: time ? minutesOf(time) : 10, reason });
+  } },
+  { name: "unban", args: "Name", text: tr("Bann oder Timeout aufheben"), user: true, run: (_, __, u) => act("unban", u) },
+  { name: "warn", args: tr("Name Grund"), text: tr("Nutzer verwarnen"), on: ["twitch"], user: true, run: (rest, _, u) => {
+    if (!rest) throw new Error(tr("Für eine Verwarnung bitte einen Grund eintragen."));
+    return act("warn", u, { reason: rest });
+  } },
+  { name: "announce", args: "Text", text: tr("Ankündigung in den Chat schreiben"), on: ["twitch"], run: (rest) => {
+    if (!rest) throw new Error(tr("Schreib den Text hinter den Befehl."));
+    return twitchAct("announce", { text: rest });
+  } },
+  { name: "shoutout", args: "Name", text: tr("Kanal empfehlen"), on: ["twitch"], user: true, run: (_, __, u) => twitchAct("shoutout", { user: u.userId }) },
+  { name: "clear", args: "", text: tr("Ganzen Chat leeren"), on: ["twitch"], sure: true, run: () => twitchAct("clear") },
+  { name: "slow", args: "30", text: tr("Slow-Modus, Sekunden zwischen Nachrichten"), on: ["twitch"], run: (rest, room) => {
+    const s = rest ? +rest.replace(/s$/i, "") : 30;
+    if (!(s >= 3 && s <= 120)) throw new Error(tr("Der Slow-Modus geht von 3 bis 120 Sekunden."));
+    return twitchMode({ slow_mode: true, slow_mode_wait_time: Math.round(s) })(rest, room);
+  } },
+  { name: "slowoff", args: "", text: tr("Slow-Modus aus"), on: ["twitch"], run: twitchMode({ slow_mode: false }) },
+  { name: "followers", args: "10m", text: tr("Nur Follower, die so lange folgen"), on: ["twitch"], run: (rest, room) =>
+    twitchMode({ follower_mode: true, follower_mode_duration: rest ? minutesOf(rest) : 10 })(rest, room) },
+  { name: "followersoff", args: "", text: tr("Nur Follower aus"), on: ["twitch"], run: twitchMode({ follower_mode: false }) },
+  { name: "subscribers", args: "", text: tr("Nur Subs"), on: ["twitch"], run: twitchMode({ subscriber_mode: true }) },
+  { name: "subscribersoff", args: "", text: tr("Nur Subs aus"), on: ["twitch"], run: twitchMode({ subscriber_mode: false }) },
+  { name: "emoteonly", args: "", text: tr("Nur Emotes"), on: ["twitch"], run: twitchMode({ emote_mode: true }) },
+  { name: "emoteonlyoff", args: "", text: tr("Nur Emotes aus"), on: ["twitch"], run: twitchMode({ emote_mode: false }) },
+  { name: "uniquechat", args: "", text: tr("Keine doppelten Nachrichten"), on: ["twitch"], run: twitchMode({ unique_chat_mode: true }) },
+  { name: "uniquechatoff", args: "", text: tr("Doppelte Nachrichten wieder erlauben"), on: ["twitch"], run: twitchMode({ unique_chat_mode: false }) },
+];
+const commandOf = (text) => COMMANDS.find((c) => c.name === /^\/(\S*)/.exec(text)?.[1].toLowerCase());
+const platformsFor = (c) => (c.open ? PLATFORMS : c.on || WRITE).filter((p) => rooms[p]?.id && (state.users[p] || c.open) && ["both", p].includes($("target").value));
+const usableCommand = (c) => c.open || prefs.mod && platformsFor(c).length > 0;
+// "10m", "2h", "1d". Ohne Einheit meint Twitch Sekunden und Kick Minuten, darum fragt MultiChat lieber nach.
+function minutesOf(text) {
+  const [, n, unit] = /^(\d+)([smhdw])$/i.exec(text) || [];
+  if (!n) throw new Error(tr("Schreib die Dauer mit Einheit, zum Beispiel 10m, 2h oder 1d."));
+  return Math.max(1, Math.ceil(n * { s: 1 / 60, m: 1, h: 60, d: 1440, w: 10080 }[unit.toLowerCase()]));
+}
+// Derselbe Name kann auf jeder Plattform jemand anderem gehoeren, darum im Zweifel nie raten
+async function findUser(c, name) {
+  const n = name.replace(/^@/, "").toLowerCase(), on = platformsFor(c), which = (list) => list.map((p) => LABEL[p]).join(tr(" und "));
+  if (!n) throw new Error(tr("Schreib einen Namen hinter den Befehl."));
+  if (named && !named.room.closed && on.includes(named.platform) && named.name.replace(/^@/, "").toLowerCase() === n) return named;
+  const seen = chatters(on, (x) => x === n), places = [...new Set(seen.map((m) => m.platform))];
+  if (seen.length === 1 || c.open && seen.length) return seen[0];
+  if (c.open) throw new Error(tr("{0} hat hier noch nichts geschrieben.", name));
+  if (places.length > 1) throw new Error(tr("{0} gibt es auf {1}. Wähle links neben dem Textfeld die Plattform.", name, which(places)));
+  if (seen.length) throw new Error(tr("Bei YouTube geht das nur über den Klick auf den Namen im Chat."));
+  if (on.length > 1) throw new Error(tr("{0} hat hier noch nichts geschrieben. Wähle links neben dem Textfeld die Plattform.", name));
+  if (on[0] === "youtube") throw new Error(tr("Bei YouTube geht das nur über den Klick auf den Namen im Chat."));
+  const room = rooms[on[0]], u = await api(`/api/user?platform=${on[0]}&name=${encodeURIComponent(n)}`);
+  if (room.closed) throw new Error(tr("Diese Nachricht gehört zu einem anderen Streamer."));
+  return { room, platform: on[0], userId: u.id, name: u.name };
+}
+let commandBusy = false, commandSure = "";
+$("text").addEventListener("input", () => { commandSure = ""; });
+async function runCommand(text) {
+  const c = commandOf(text), t = $("text"), rest = text.replace(/^\/\S*\s*/, "");
+  if (commandBusy) return;
+  if (!c) { toast(tr("Diesen Befehl kennt MultiChat nicht. Tippe / für die Liste."), true); return; }
+  if (!usableCommand(c)) {
+    toast(!prefs.mod ? tr("Der Mod-Modus ist aus. Oben neben den Einstellungen einschalten.")
+      : tr("/{0} geht nur auf {1}, und du musst dort angemeldet und verbunden sein.", c.name, (c.on || WRITE).map((p) => LABEL[p]).join(", ")), true);
+    return;
+  }
+  if (c.sure && commandSure !== text) { commandSure = text; toast(tr("Sicher? Nochmal Eingabe führt /{0} aus.", c.name)); return; }
+  commandSure = ""; commandBusy = true;
+  try {
+    const [, name, more] = /^(\S*)\s*(.*)$/.exec(rest), u = c.user ? await findUser(c, name) : null;
+    const done = await c.run(u ? more : rest, rooms[platformsFor(c)[0]], u);
+    if (done === false) return; // act() hat den Fehler schon gemeldet
+    if (typeof done === "object") toast(tr("Erledigt: {0}", text) + ` (${LABEL[c.on[0]]})`);
+    if (t.value.trim() === text) t.value = "";
+    named = null;
+  } catch (e) { toast(e.message, true); }
+  finally { commandBusy = false; showTarget(); }
+}
+
+/* ---------- Umfragen ---------- */
+// Zuschauer schreiben die Nummer in den Chat, MultiChat zaehlt auf allen Plattformen mit. Das braucht keine Rechte.
+let poll = null, pollTimer = 0, pollDraw = 0; // { title, choices: [Text], votes: Map(Nutzer -> Nummer), since, end, done, said }
+const pollForm = $("poll-form");
+const canSay = () => WRITE.map((p) => rooms[p]).filter((r) => r?.id && state.users[r.platform]);
+function pollField(text = "") {
+  const i = el("input", { maxLength: 25, value: text }), n = $("poll-choices").children.length + 1;
+  i.placeholder = tr("Antwort {0}", n); i.setAttribute("aria-label", i.placeholder);
+  $("poll-choices").append(i);
+  $("poll-more").hidden = $("poll-choices").children.length >= 5;
+  return i;
+}
+function openPoll(text = "") {
+  const [title, ...choices] = text.split("|").map((x) => x.trim()), say = canSay();
+  $("poll-title").value = title.slice(0, 60);
+  $("poll-choices").replaceChildren();
+  for (let i = 0; i < Math.max(2, Math.min(5, choices.length)); i++) pollField((choices[i] || "").slice(0, 25));
+  $("poll-say").disabled = !say.length; $("poll-say").checked = say.length > 0;
+  $("poll-where").textContent = say.length ? tr("Geht an {0}.", say.map((r) => LABEL[r.platform]).join(", ")) : tr("Dafür musst du angemeldet sein. Die Stimmen zählt MultiChat trotzdem.");
+  // Eine echte Twitch-Umfrage erlaubt Twitch nur dem Streamer selbst, auch Mods nicht
+  $("poll-kind").value = "chat";
+  $("poll-kind-field").hidden = !(rooms.twitch?.id && isMe("twitch", rooms.twitch.name));
+  $("poll-msg").textContent = "";
+  showPollKind();
+  if (!$("poll-new").open) openDialog($("poll-new"));
+  (title ? $("poll-choices").firstChild : $("poll-title")).focus();
+}
+function showPollKind() {
+  const real = $("poll-kind").value === "twitch";
+  $("poll-say-field").hidden = $("poll-how").hidden = real;
+  $("poll-time").querySelector("[value='0']").disabled = real;
+  if (real && $("poll-time").value === "0") $("poll-time").value = "120";
+}
+$("poll-kind").onchange = showPollKind;
+$("poll-more").onclick = () => pollField().focus();
+$("poll-cancel").onclick = () => $("poll-new").close();
+pollForm.onsubmit = async (e) => {
+  e.preventDefault();
+  const title = $("poll-title").value.trim(), choices = [...$("poll-choices").children].map((i) => i.value.trim()).filter(Boolean), seconds = +$("poll-time").value;
+  const bad = !title ? tr("Schreib noch eine Frage dazu.") : choices.length < 2 ? tr("Es braucht mindestens zwei Antworten.")
+    : new Set(choices.map((c) => c.toLowerCase())).size < choices.length ? tr("Zwei Antworten sind gleich.") : "";
+  $("poll-msg").textContent = bad;
+  if (bad) return;
+  if ($("poll-kind").value === "twitch") {
+    try { await twitchAct("poll", { title, choices, seconds }); $("poll-new").close(); toast(tr("Die Umfrage läuft jetzt auf Twitch")); }
+    catch (err) { $("poll-msg").textContent = err.message; }
+    return;
+  }
+  poll = { title, choices, votes: new Map(), since: Date.now(), end: seconds ? Date.now() + seconds * 1000 : 0, done: false, said: false };
+  clearInterval(pollTimer);
+  pollTimer = setInterval(tickPoll, 500);
+  $("poll-new").close();
+  showPoll();
+  if ($("poll-say").checked) say(`📊 ${title} ${choices.map((c, i) => `${i + 1}: ${c}`).join(" | ")}`, tr("Schreib die Nummer in den Chat!"));
+};
+// Schreibt in alle Chats, in denen man angemeldet ist. YouTube nimmt nur 200 Zeichen, dort entfaellt noetigenfalls der Zusatz.
+async function say(text, extra = "") {
+  const long = extra ? `${text} – ${extra}` : text;
+  const res = await Promise.allSettled(canSay().map((r) => api("/api/mod", { platform: r.platform, action: "send", channel: r.id,
+    text: r.platform !== "youtube" || long.length <= 200 ? long : text.slice(0, 200) })));
+  for (const x of res) if (x.status === "rejected") toast(x.reason.message, true);
+  return res.some((x) => x.status === "fulfilled");
+}
+function countVote(m) {
+  if (!poll || poll.done || m.system || !m.userId || m.time < poll.since - 15000 || isMuted(m.platform, m.userId)) return;
+  const text = m.text.trim().replace(/^@\S+\s+/, "").toLowerCase(), n = /^[#!]?(\d)[.)!]*$/.exec(text)?.[1];
+  const i = n ? n - 1 : poll.choices.findIndex((c) => c.toLowerCase() === text);
+  if (i < 0 || i >= poll.choices.length) return;
+  poll.votes.set(m.platform + m.userId, i); // wer sich umentscheidet, zaehlt nur mit der letzten Stimme
+  if (!pollDraw) pollDraw = setTimeout(() => { pollDraw = 0; showPoll(); }, 150);
+}
+const pollCounts = () => poll.choices.map((_, i) => [...poll.votes.values()].filter((v) => v === i).length);
+function tickPoll() {
+  if (!poll || poll.done) return clearInterval(pollTimer);
+  if (poll.end && Date.now() >= poll.end) endPoll(); else showPollTime();
+}
+function endPoll() { poll.done = true; clearInterval(pollTimer); showPoll(); }
+function closePoll() { poll = null; clearInterval(pollTimer); showPoll(); }
+function showPollTime() {
+  const left = Math.max(0, Math.ceil((poll.end - Date.now()) / 1000)), n = poll.votes.size;
+  $("poll-info").textContent = [poll.done ? tr("beendet") : poll.end ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : tr("läuft"),
+    n === 1 ? tr("1 Stimme") : tr("{0} Stimmen", n)].join(" · ");
+}
+function showPoll() {
+  const box = $("poll");
+  if (!poll) { box.hidden = true; delete box.dataset.id; return; }
+  if (box.dataset.id !== String(poll.since)) { // neue Umfrage, danach aendern sich nur noch Zahlen und Balken
+    box.dataset.id = poll.since;
+    $("poll-name").textContent = poll.title;
+    $("poll-bars").replaceChildren(...poll.choices.map((c, i) => el("li", {}, el("i"), el("b", {}, String(i + 1)), el("span", {}, c), el("em"))));
+  }
+  const counts = pollCounts(), sum = poll.votes.size, most = Math.max(...counts);
+  [...$("poll-bars").children].forEach((row, i) => {
+    const part = sum ? counts[i] / sum : 0;
+    row.classList.toggle("top", sum > 0 && counts[i] === most);
+    row.firstChild.style.width = part * 100 + "%";
+    row.lastChild.textContent = `${Math.round(part * 100)} % (${counts[i]})`;
+  });
+  $("poll-end").hidden = poll.done;
+  $("poll-tell").hidden = !poll.done || poll.said || !sum || !canSay().length;
+  $("poll-close").hidden = !poll.done;
+  showPollTime();
+  box.hidden = false;
+}
+$("poll-end").onclick = endPoll;
+$("poll-close").onclick = closePoll;
+$("poll-tell").onclick = async () => {
+  const now = poll, counts = pollCounts(), sum = now.votes.size;
+  const order = now.choices.map((c, i) => [c, counts[i]]).sort((a, b) => b[1] - a[1]);
+  $("poll-tell").disabled = true;
+  if (await say(`📊 ${now.title} ${order.map(([c, n]) => `${c}: ${Math.round(n / sum * 100)} % (${n})`).join(" | ")}`)) now.said = true;
+  $("poll-tell").disabled = false;
+  if (poll === now) showPoll();
 };
 
 /* ---------- Twitch-Chatmodi ---------- */
@@ -1175,6 +1514,8 @@ function syncRooms(old, next) {
     $("eventlog").replaceChildren(el("p", { class: "empty" }, tr("Subs, Bits, Kicks und Raids erscheinen hier.")));
     $("search").value = ""; $("text").value = ""; picked.clear(); wanted = "both"; showTarget(); openPicker(false);
     paused = false; unseen = 0; refilter();
+    closeHints(); closePoll(); named = null;
+    if ($("poll-new").open) $("poll-new").close();
   }
   showModes(); showTarget();
 }
@@ -1278,7 +1619,7 @@ function onTwitch(line, ws, room) {
       push({ room, id: t.id, userId: t["user-id"], name: t["display-name"] || m.prefix.split("!")[0],
         color: t.color, badges, text, parts: twitchParts(text, emotes), time: +t["tmi-sent-ts"] || Date.now(),
         ...(+t.bits > 0 ? coins(+t.bits, "Bits") : {}),
-        quote: t["reply-parent-msg-id"] ? `${t["reply-parent-display-name"]}: ${t["reply-parent-msg-body"]}` : "" });
+        to: t["reply-parent-user-login"], quote: t["reply-parent-msg-id"] ? `${t["reply-parent-display-name"]}: ${t["reply-parent-msg-body"]}` : "" });
       break;
     }
     case "USERNOTICE": {
@@ -1344,7 +1685,7 @@ function onKick(raw, ws, info, room) {
       const s = d.sender || {}, o = d.metadata?.original_message, os = d.metadata?.original_sender;
       push({ ...user(s), id: d.id, color: s.identity?.color, text: plainKick(d.content), parts: kickParts(String(d.content || "")),
         badges: [...new Set([...(s.identity?.badges || []), ...(s.identity?.badges_v2 || [])].map((b) => KICK_BADGES[b.type || b.name]).filter(Boolean))],
-        time: Date.parse(d.created_at) || Date.now(), quote: d.type === "reply" && os ? `${os.username}: ${plainKick(o?.content)}` : "" });
+        time: Date.parse(d.created_at) || Date.now(), to: d.type === "reply" && os ? os.username : "", quote: d.type === "reply" && os ? `${os.username}: ${plainKick(o?.content)}` : "" });
       break;
     }
     case "MessageDeletedEvent": {
@@ -1621,7 +1962,7 @@ function channelName(value, platform) {
 }
 
 function applyState(next) {
-  const old = state, wasStream = prefs.stream, hadEmotes = Object.values(EXTRA).map((k) => prefs[k]).join(), marks = prefs.words + "\n" + prefs.people, muted = JSON.stringify(prefs.muted);
+  const old = state, wasStream = prefs.stream, hadEmotes = Object.values(EXTRA).map((k) => prefs[k]).join(), marks = marksOf(), muted = JSON.stringify(prefs.muted);
   state = next = dockView(next);
   Object.assign(prefs, next.prefs, DOCK ? dockPrefs : {});
   prefs.anim ??= !lessMotion.matches;
@@ -1633,7 +1974,7 @@ function applyState(next) {
   $("stream").setAttribute("aria-pressed", prefs.stream);
   $("stream").textContent = prefs.stream ? tr("Streaming-Modus: an") : tr("Streaming-Modus: aus");
   if (!$("setup").open) showDesign(prefs);
-  else if (wasStream !== prefs.stream) { showPrivate(); previewDesign(); }
+  else if (wasStream !== prefs.stream) { showPrivate(); showBackup(); previewDesign(); }
   showSide(); showLayout(); showLogTab();
   if (old.users.twitch !== next.users.twitch) if (rooms.twitch) checkMod(rooms.twitch);
   if (!mineTimer) mine = next.emotes;
@@ -1641,7 +1982,7 @@ function applyState(next) {
   if (JSON.stringify(old.streamers) !== JSON.stringify(next.streamers) || old.users.twitch !== next.users.twitch) loadLive();
   if (hadEmotes !== Object.values(EXTRA).map((k) => prefs[k]).join()) loadEmotes();
   if (muted !== JSON.stringify(prefs.muted) || !old.setup.kick_redirect) showMuted();
-  if (marks !== prefs.words + "\n" + prefs.people) { messages.forEach(markHit); card?.showMute?.(); }
+  if (marks !== marksOf()) { messages.forEach(markHit); card?.showMute?.(); }
   header(); showLogins(); showNews();
 }
 function showLogins() {
@@ -1681,6 +2022,7 @@ function showTab(name) {
   for (const s of document.querySelectorAll("[data-panel]")) s.hidden = s.dataset.panel !== name;
   document.querySelector(".set-body").scrollTop = 0;
   if (name === "obs") obsCall("/api/obs");
+  if (name === "backup") showBackup();
   if (name === "animation") { showAnimForm(); playDemo(); }
 }
 for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => showTab(b.dataset.tab);
@@ -1736,10 +2078,37 @@ function showPrivate() {
   }
   $("stream-note").hidden = !prefs.stream;
 }
+/* Backup. Das Dateifenster oeffnet der Server, hier steht nur, was dabei herauskam. */
+const backupCall = async (path, then) => {
+  const all = document.querySelectorAll("[data-panel=backup] button");
+  for (const b of all) b.disabled = true;
+  try { await then(await api(path, {})); } catch (e) { alertIn(e.message); }
+  for (const b of all) b.disabled = prefs.stream;
+};
+function showBackup() {
+  $("backup-found").hidden = true; $("backup-done").textContent = "";
+  for (const b of document.querySelectorAll("[data-panel=backup] button")) b.disabled = prefs.stream;
+}
+$("backup-save").onclick = () => backupCall("/api/backup/save", (d) => { if (d.name) { showBackup(); $("backup-done").textContent = tr("Gespeichert als {0}", d.name); } });
+$("backup-open").onclick = () => backupCall("/api/backup/open", (d) => {
+  if (!d.date) return;
+  showBackup();
+  $("backup-text").textContent = tr("Backup vom {0} mit {1} Streamern, aus Version {2}. Deine jetzigen Einstellungen und Streamer werden ersetzt, Anmeldungen bleiben.",
+    new Date(d.date).toLocaleString(LANG === "de" ? "de-DE" : "en-GB", { dateStyle: "medium", timeStyle: "short" }), d.streamers, d.version);
+  $("backup-found").hidden = false;
+});
+$("backup-load").onclick = () => backupCall("/api/backup/load", (d) => {
+  applyState(d);
+  mine = state.emotes;
+  if (d.prefs.lang !== LANG) { location.reload(); return; }
+  openSetup("backup"); showDesign(prefs); // Formular neu fuellen, sonst schriebe "Speichern" den alten Stand zurueck
+  $("backup-done").textContent = tr("Das Backup ist wiederhergestellt.");
+});
+$("backup-no").onclick = showBackup;
 /* Streamer-Profile: erst "Speichern" uebernimmt sie */
 let draft = [];
 function showDraft() {
-  $("streamer-list").replaceChildren(...draft.map((x) => {
+  $("streamer-list").replaceChildren(...draft.map((x, at) => {
     const field = (key, label, hint) => {
       const i = el("input", { value: x[key], placeholder: hint, oninput: () => { x[key] = i.value; } });
       i.dataset.key = key;
@@ -1747,9 +2116,27 @@ function showDraft() {
     };
     const del = el("button", { type: "button", onclick: () => { draft = draft.filter((y) => y !== x); askSave(false); showDraft(); } }, tr("Entfernen"));
     del.setAttribute("aria-label", tr("{0} entfernen", x.name || tr("Neuen Streamer")));
+    const move = (by, sign, label) => {
+      const b = el("button", { type: "button", class: "move", title: label, disabled: !draft[at + by], onclick: () => moveStreamer(at, by) }, sign);
+      b.setAttribute("aria-label", `${x.name || tr("Neuen Streamer")}: ${label}`);
+      return b;
+    };
     return el("li", { class: x.id && x.id === state.active ? "now" : "" },
-      field("name", "Name", tr("z. B. ein Streamer")), del, ...PLATFORMS.map((p) => field(p, LABEL[p], tr("Name oder Link"))));
+      field("name", "Name", tr("z. B. ein Streamer")), el("div", { class: "order" }, move(-1, "↑", tr("Nach oben")), move(1, "↓", tr("Nach unten")), del), ...PLATFORMS.map((p) => field(p, LABEL[p], tr("Name oder Link"))));
   }));
+}
+// Tauscht mit dem Nachbarn. Die Reihenfolge gilt auch fuer die Liste oben links.
+function moveStreamer(at, by) {
+  const list = $("streamer-list"), box = document.querySelector(".set-body"), tops = [...list.children].map((n) => n.getBoundingClientRect().top), to = at + by;
+  [draft[at], draft[to]] = [draft[to], draft[at]];
+  askSave(false); showDraft();
+  const rows = list.children, keys = rows[to].querySelectorAll(".move"), key = keys[by < 0 ? 0 : 1];
+  box.scrollTop += rows[to].getBoundingClientRect().top - tops[at]; // der verschobene bleibt unter der Maus, so geht es mit weiteren Klicks weiter
+  (key.disabled ? keys[by < 0 ? 1 : 0] : key).focus({ preventScroll: true });
+  if (moves("lists")) for (const [now, was] of [[to, at], [at, to]]) {
+    const gap = tops[was] - rows[now].getBoundingClientRect().top;
+    if (gap) rows[now].animate([{ translate: `0 ${gap}px` }, { translate: "0 0" }], { duration: 220 * pace, easing: "cubic-bezier(.2, .7, .3, 1)" });
+  }
 }
 const cleanDraft = () => draft.map((x) => ({ ...x, name: x.name.trim(), ...Object.fromEntries(PLATFORMS.map((p) => [p, channelName(x[p], p)])) }));
 function addStreamer() {
@@ -1761,7 +2148,7 @@ $("add-streamer").onclick = addStreamer;
 function openSetup(tab = "channels") {
   draft = structuredClone(state.streamers); showDraft();
   showPrivate();
-  f.lang.value = LANG; f.hover.checked = prefs.hover; for (const k of Object.values(EXTRA)) f[k].checked = prefs[k]; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos; f.on_close.value = prefs.on_close; f.tray.checked = prefs.tray; f.on_close.disabled = !prefs.tray;
+  f.lang.value = LANG; f.hover.checked = prefs.hover; f.mentions.checked = prefs.mentions; f.suggest.checked = prefs.suggest; for (const k of Object.values(EXTRA)) f[k].checked = prefs[k]; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos; f.on_close.value = prefs.on_close; f.tray.checked = prefs.tray; f.on_close.disabled = !prefs.tray;
   f.theme.value = prefs.theme; f.accent.value = prefs.accent; f.name_colors.checked = prefs.name_colors; f.zebra.checked = prefs.zebra;
   f.anim.checked = prefs.anim;
   for (const [n] of ANIMS) f["move_" + n].checked = !prefs.anim_off.split(",").includes(n);
@@ -1780,7 +2167,7 @@ function openSetup(tab = "channels") {
 }
 async function saveSetup() {
   applyState(await sendConfig({
-    lang: f.lang.value, hover: f.hover.checked, ...Object.fromEntries(Object.values(EXTRA).map((k) => [k, f[k].checked])), side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, on_close: f.on_close.value, tray: f.tray.checked, ...design(),
+    lang: f.lang.value, hover: f.hover.checked, mentions: f.mentions.checked, suggest: f.suggest.checked, ...Object.fromEntries(Object.values(EXTRA).map((k) => [k, f[k].checked])), side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, on_close: f.on_close.value, tray: f.tray.checked, ...design(),
     streamers: cleanDraft(),
     ...Object.fromEntries(PRIVATE.filter((k) => !f[k].disabled).map((k) => [k, f[k].value])),
   }));
@@ -1886,7 +2273,7 @@ const TOUR = [
   ["streamer", tr("Streamer wechseln"), tr("In den Einstellungen legst du Streamer mit ihren Kanälen an, oben links wechselst du zwischen ihnen. Farbige Punkte zeigen, wo gerade gestreamt wird.")],
   ["filter", tr("Chats auswählen"), tr("Oben kannst du alle Chats zusammen oder nur eine Plattform zeigen. Daneben lässt sich der Stream als Video einblenden.")],
   ["modmode", tr("Mod-Modus"), tr("Schaltet die Werkzeuge zum Moderieren ein und aus. Ist er an, kannst du Nachrichten löschen und Nutzer sperren, wenn du dort Mod bist.")],
-  ["composer", tr("Schreiben"), tr("Links wählst du, an welchen Chat deine Nachricht geht. Der Smiley öffnet die Emotes.")],
+  ["composer", tr("Schreiben"), tr("Links wählst du, an welchen Chat deine Nachricht geht. Der Smiley öffnet die Emotes, ein / zeigt alle Befehle.")],
   ["fold", tr("Mehr Platz"), tr("Dieser Griff klappt die obere Leiste weg und wieder auf.")],
   ["open-setup", tr("Einstellungen"), tr("Lesen klappt ohne Anmeldung. Zum Schreiben und Moderieren verbindest du hier deine Konten. Auch Design, Sprache und Schriftgröße findest du hier.")],
 ];

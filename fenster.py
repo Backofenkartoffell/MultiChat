@@ -99,6 +99,33 @@ def _proc(hwnd, msg, wparam, lparam, _id, _ref):
     return comctl.DefSubclassProc(hwnd, msg, wparam, lparam)
 
 
+MENU = {"spellcheck", "undo", "redo", "cut", "copy", "paste", "pasteAndMatchStyle", "selectAll", "emoji"}
+
+
+def _menu(_sender, args):
+    """Rechtsklick: nur in Textfeldern und bei markiertem Text, ohne die Eintraege des Browsers (Neu laden, Drucken ...)."""
+    try:
+        target, items = args.ContextMenuTarget, args.MenuItems
+        if not (target.IsEditable or target.HasSelection):
+            args.Handled = True
+            return
+        for item in list(items):
+            if item.Kind != item.Kind.Separator and item.Name not in MENU:
+                items.Remove(item)
+        # Striche, die jetzt am Rand oder doppelt stehen
+        last = True
+        for item in list(items):
+            line = item.Kind == item.Kind.Separator
+            if line and last:
+                items.Remove(item)
+            else:
+                last = line
+        if items.Count and items[items.Count - 1].Kind == items[0].Kind.Separator:
+            items.RemoveAt(items.Count - 1)
+    except Exception as e:
+        print("Rechtsklick:", repr(e))
+
+
 class Frame:
     """Steuert das Fenster von pywebview. Ohne attach() ist alles wirkungslos."""
 
@@ -127,11 +154,14 @@ class Frame:
                     original(browser, sender, args)
                     return
                 try:
+                    sender.CoreWebView2.ContextMenuRequested += _menu
                     sender.CoreWebView2.Settings.IsNonClientRegionSupportEnabled = True
                     frame.attach(browser.form, browser.webview)
                 except Exception as e:  # alte WebView2-Version: dann bleibt die Windows-Titelleiste
                     print("Eigene Titelleiste nicht moeglich:", repr(e))
             original(browser, sender, args)
+            if args.IsSuccess:  # pywebview schaltet das Menue ab, _menu laesst nur Passendes uebrig
+                sender.CoreWebView2.Settings.AreDefaultContextMenusEnabled = True
 
         edgechromium.EdgeChrome.on_webview_ready = ready
 

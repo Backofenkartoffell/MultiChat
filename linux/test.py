@@ -15,7 +15,7 @@ sys.path.insert(0, sys.argv[1])
 import server  # noqa: E402
 import installer  # noqa: E402
 import webview  # noqa: E402
-from gi.repository import WebKit2  # noqa: E402
+from gi.repository import Gtk, WebKit2  # noqa: E402
 
 failed = []
 
@@ -38,6 +38,23 @@ def picture(path):
     webview.ui(lambda: server.window.view.get_snapshot(
         WebKit2.SnapshotRegion.VISIBLE, WebKit2.SnapshotOptions.NONE, None, ready))
     done.wait(10)
+
+
+def dialog(fn, answer):
+    """Ruft fn auf und beantwortet das Dateifenster, das dabei aufgeht."""
+    out = {}
+
+    def call():
+        try:
+            out["value"] = fn({})
+        except Exception as e:
+            out["value"] = repr(e)
+    t = threading.Thread(target=call, daemon=True)
+    t.start()
+    time.sleep(3)
+    webview.ui(lambda: [w.response(answer) for w in Gtk.Window.list_toplevels() if isinstance(w, Gtk.FileChooserDialog)] and None)
+    t.join(8)
+    return out.get("value", "keine Antwort")
 
 
 def scene():
@@ -72,6 +89,14 @@ def scene():
     check("Tour zu, Streamer da", js("!$('tour').open && document.querySelectorAll('.conn').length === 1"))
     codecs = js("['video/mp4; codecs=\"avc1.64001f,mp4a.40.2\"', 'video/webm; codecs=\"vp9\"'].map((t) => MediaSource.isTypeSupported(t)).join()")
     check("Video: H.264 (Twitch, Kick) und VP9", codecs == "true,true", codecs)
+    check("Backup abbrechen", (d := dialog(server.post_backup_save, Gtk.ResponseType.CANCEL)) == {}, str(d))
+    d = dialog(server.post_backup_save, Gtk.ResponseType.ACCEPT)
+    found = [p for f in (server.Path.home(), server.Path.home() / "Documents", server.Path.cwd()) for p in f.glob("MultiChat-Backup-*.json")]
+    check("Backup speichern", isinstance(d, dict) and bool(found) and '"twitch": "twitch"' in found[0].read_text("utf-8"), str(d))
+    server.ask_file = lambda *_: found[0]
+    check("Backup zurueck", server.post_backup_open({}).get("streamers") == 1 and server.post_backup_load({})["version"] == installer.VERSION)
+    for p in found:
+        p.unlink()
     js("openSetup('design')")
     time.sleep(1)
     if len(sys.argv) > 2:

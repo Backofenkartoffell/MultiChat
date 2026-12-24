@@ -4,6 +4,7 @@ Laeuft nur auf diesem PC (localhost). Das Programmfenster zeigt die Seite aus we
 und liest den Chat direkt, dieser Server kuemmert sich um Anmeldung, Tokens und Mod-Aktionen.
 """
 import base64
+import copy
 import datetime
 import functools
 import hashlib
@@ -46,10 +47,13 @@ TWITCH_SCOPES = " ".join([
     "user:write:chat", "user:read:moderated_channels",
     "moderator:manage:banned_users", "moderator:manage:chat_messages",
     "moderator:manage:chat_settings", "moderator:manage:warnings",
+    "moderator:manage:announcements", "moderator:manage:shoutouts", "channel:manage:polls",
 ])
 KICK_SCOPES = "user:read channel:read chat:write moderation:ban moderation:chat_message:manage"
 
 THEMES = {"dark": "#14161a", "light": "#ffffff", "oled": "#000000", "glass": "#232936"}  # Name: Startfarbe des Fensters
+
+CLIENT_IDS = ("twitch_client_id", "kick_client_id", "youtube_client_id")
 
 TINT_MIN = 50 if sys.platform == "win32" else 15  # so durchsichtig darf das Glas hoechstens werden
 
@@ -229,6 +233,15 @@ class Twitch(Platform):
     def credentials(self):
         return {"client_id": store.cfg.get("twitch_client_id", "")}
 
+    def explain(self, st, msg):
+        if st == 401 and "scope" in msg.lower():  # angemeldet, bevor MultiChat dieses Recht brauchte
+            return tr("Dafür fehlt deiner Twitch-Anmeldung noch ein Recht. Melde dich in den Einstellungen einmal ab und wieder an.")
+        return super().explain(st, msg)
+
+    def user(self, name):
+        found = self.call("GET", "/users", {"login": name}).get("data")
+        return {"id": found[0]["id"], "name": found[0]["display_name"]} if found else None
+
     def headers(self, token):
         return {"Authorization": f"Bearer {token}", "Client-Id": store.cfg.get("twitch_client_id", "")}
 
@@ -326,9 +339,22 @@ class Twitch(Platform):
             self.call("POST", "/moderation/warnings", q, {"data": {"user_id": p["user"], "reason": reason}})
         elif action == "settings":
             allowed = {"slow_mode", "slow_mode_wait_time", "follower_mode", "follower_mode_duration",
-                       "subscriber_mode", "emote_mode"}
+                       "subscriber_mode", "emote_mode", "unique_chat_mode"}
             self.call("PATCH", "/chat/settings", q,
                       {k: v for k, v in (p.get("settings") or {}).items() if k in allowed})
+        elif action == "clear":  # eigene Aktion, damit ein Loeschen ohne ID nie hier landet
+            self.call("DELETE", "/moderation/chat", q)
+        elif action == "announce":
+            self.call("POST", "/chat/announcements", q, {"message": str(p["text"])[:500]})
+        elif action == "shoutout":
+            self.call("POST", "/chat/shoutouts", {"from_broadcaster_id": p["channel"], "to_broadcaster_id": p["user"], "moderator_id": me})
+        elif action == "poll":
+            if p["channel"] != me:
+                raise ApiError(400, tr("Eine Twitch-Umfrage kann nur der Streamer selbst starten"))
+            self.call("POST", "/polls", body={
+                "broadcaster_id": me, "title": str(p["title"])[:60],
+                "choices": [{"title": str(x)[:25]} for x in p["choices"]][:5],
+                "duration": max(15, min(1800, int(p["seconds"])))})
         elif action == "send":
             body = {"broadcaster_id": p["channel"], "sender_id": me, "message": p["text"][:500]}
             if p.get("reply"):
@@ -417,6 +443,15 @@ class Kick(Platform):
         raise ApiError(404 if st == 404 else 502,
                        tr("Kick-Kanal '{0}' nicht gefunden", slug) if st == 404
                        else tr("Kick gibt den Kanal gerade nicht heraus ({0})", st))
+
+    def user(self, name):
+        for s in dict.fromkeys([name, name.replace("_", "-")]):
+            st, d = http("GET", f"https://kick.com/api/v2/channels/{s}")
+            if st == 200 and d.get("user_id"):
+                return {"id": str(d["user_id"]), "name": (d.get("user") or {}).get("username") or name}
+            if st != 404:
+                raise ApiError(502, tr("{0} antwortet gerade nicht ({1})", self.label, st))
+        return None
 
     def emotes(self, slug):
         """Dieselbe Liste wie auf der Kick-Webseite."""
@@ -507,7 +542,7 @@ class Youtube(Platform):
             raise ApiError(400, tr("Dieses Google-Konto hat keinen YouTube-Kanal"))
         me = u["items"][0]
         self.set_auth({"access_token": d["access_token"], "refresh_token": d["refresh_token"],
-                       "id": me["id"], "user": me["snippet"]["title"]})
+                       "id": me["id"], "user": me["snippet"]["title"], "handle": str(me["snippet"].get("customUrl") or "").lstrip("@")})
 
     def chat_id(self, video):
         if video not in self.chats:
@@ -817,6 +852,22 @@ def build():
     return zlib.crc32(b"".join((WEB / name).read_bytes() for name in sorted({name for name, _ in FILES.values()})))
 
 
+def prefs():
+    c = store.cfg
+    return {"lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "muted": c.get("muted", []), "side_events": c.get("side_events", False), "hover": c.get("hover", True), "mentions": c.get("mentions", True), "suggest": c.get("suggest", True),
+           "stream": c.get("stream", False), "mod": c.get("mod", True), "bttv": c.get("bttv", True),
+           "ffz": c.get("ffz", True), "seventv": c.get("seventv", True),
+           "head_hidden": c.get("head_hidden", False), "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320),
+           "side_height": c.get("side_height", 35),
+           "chat_pos": c.get("chat_pos", "bottom"), "video": c.get("video", ""), "on_close": c.get("on_close", "ask"), "tray": c.get("tray", True),
+           "video_h": c.get("video_h", 42), "video_w": c.get("video_w", 65),
+           "theme": c.get("theme", "dark"), "accent": c.get("accent", "#a970ff"),
+           "name_colors": c.get("name_colors", True), "zebra": c.get("zebra", False),
+           # anim None: noch nichts gewaehlt, dann entscheidet die Einstellung des Systems
+           "anim": c.get("anim"), "anim_off": c.get("anim_off", ""), "anim_speed": c.get("anim_speed", "normal"),
+           "font": c.get("font", 14), "frost": c.get("frost", 40), "tint": max(TINT_MIN, c.get("tint", 65))}
+
+
 def status():
     try:
         twitch.validate()
@@ -827,22 +878,12 @@ def status():
         "system": sys.platform, "can_tray": symbol.available(), "can_frost": frame.can_frost(), "safe": ablage.SAFE,
         "version": installer.VERSION, "build": build(), "tour": c.get("tour", False),
         "updated": c.get("seen") != installer.VERSION, "updated_from": c.get("seen", ""),
-        "prefs": {"lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "muted": c.get("muted", []), "side_events": c.get("side_events", False), "hover": c.get("hover", True),
-                  "stream": c.get("stream", False), "mod": c.get("mod", True), "bttv": c.get("bttv", True),
-                  "ffz": c.get("ffz", True), "seventv": c.get("seventv", True),
-                  "head_hidden": c.get("head_hidden", False), "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320),
-                  "side_height": c.get("side_height", 35),
-                  "chat_pos": c.get("chat_pos", "bottom"), "video": c.get("video", ""), "on_close": c.get("on_close", "ask"), "tray": c.get("tray", True),
-                  "video_h": c.get("video_h", 42), "video_w": c.get("video_w", 65),
-                  "theme": c.get("theme", "dark"), "accent": c.get("accent", "#a970ff"),
-                  "name_colors": c.get("name_colors", True), "zebra": c.get("zebra", False),
-                  # anim None: noch nichts gewaehlt, dann entscheidet die Einstellung des Systems
-                  "anim": c.get("anim"), "anim_off": c.get("anim_off", ""), "anim_speed": c.get("anim_speed", "normal"),
-                  "font": c.get("font", 14), "frost": c.get("frost", 40), "tint": max(TINT_MIN, c.get("tint", 65))},
+        "prefs": prefs(),
         "emotes": clean_emotes(c.get("emotes")),
         "streamers": streamers(), "active": active.get("id"),
         "channels": {n: active.get(n, "") for n in CHANNELS},
         "users": {n: (p.auth or {}).get("user") for n, p in platforms.items()},
+        "handles": [p.auth["handle"] for p in platforms.values() if (p.auth or {}).get("handle")],  # YouTube markiert mit dem Handle
         "setup": {"twitch_client_id": c.get("twitch_client_id", ""),
                   "kick_client_id": c.get("kick_client_id", ""),
                   "kick_has_secret": bool(store.secret.get("kick_client_secret")),
@@ -887,7 +928,7 @@ def post_config(p):
             if not any(x["id"] == p["streamer"] for x in streamers()):
                 raise ApiError(400, tr("Diesen Streamer gibt es nicht mehr"))
             store.cfg["streamer"] = p["streamer"]
-        for key in ("twitch_client_id", "kick_client_id", "youtube_client_id"):
+        for key in CLIENT_IDS:
             if key in p:
                 store.cfg[key] = str(p[key]).strip()
         for key in ("words", "people"):
@@ -895,7 +936,7 @@ def post_config(p):
                 store.cfg[key] = str(p[key])[:1000]
         if "muted" in p:
             store.cfg["muted"] = clean_muted(p["muted"])
-        for key in ("hover", "stream", "mod", "bttv", "ffz", "seventv", "tray", "head_hidden", "side_hidden", "side_events", "name_colors", "zebra", "anim"):
+        for key in ("hover", "mentions", "suggest", "stream", "mod", "bttv", "ffz", "seventv", "tray", "head_hidden", "side_hidden", "side_events", "name_colors", "zebra", "anim"):
             if key in p:
                 store.cfg[key] = bool(p[key])
         for key, low, high in (("side_width", 220, 1600), ("side_height", 12, 80), ("video_h", 15, 85), ("video_w", 15, 85),
@@ -932,6 +973,97 @@ def post_config(p):
     if store.cfg.get("tray", True) != had_tray and window:
         threading.Thread(target=switch_tray, daemon=True).start()
     return status()
+
+
+# ---------- Backup ----------
+
+FILE_TYPES = ("MultiChat Backup (*.json)",)
+opened = None  # ausgesuchtes Backup, wartet auf die Bestaetigung
+
+
+def ask_file(save_name=""):
+    """Dateifenster des Systems. Gibt den Pfad zurueck oder None, wenn abgebrochen."""
+    import webview
+    if not window or not (visible or in_tray):
+        raise ApiError(400, tr("Das geht nur im Fenster von MultiChat"))
+    if store.cfg.get("stream"):  # das Dateifenster zeigt Ordner und Namen vom PC
+        raise ApiError(400, tr("Im Streaming-Modus ist das Backup gesperrt"))
+    folder = Path.home() / "Documents"
+    kind = webview.FileDialog.SAVE if save_name else webview.FileDialog.OPEN
+    found = window.create_file_dialog(kind, directory=str(folder) if folder.is_dir() else "", save_filename=save_name, file_types=FILE_TYPES)
+    return Path(found if isinstance(found, str) else found[0]) if found else None
+
+
+def post_backup_save(p):
+    """Alle Einstellungen in eine Datei. Anmeldungen und Secrets nie: Die Datei ist lesbar, und die Anmeldungen
+    gelten ohnehin nur, bis die App sie das naechste Mal erneuert."""
+    now = datetime.datetime.now()
+    path = ask_file(f"MultiChat-Backup-{now:%Y-%m-%d}.json")
+    if not path:
+        return {}
+    if path.suffix.lower() != ".json":
+        path = path.with_name(path.name + ".json")
+    ids = {k: store.cfg[k] for k in CLIENT_IDS if store.cfg.get(k)}
+    data = {k: v for k, v in prefs().items() if k != "stream" and v is not None}
+    data.update(ids, streamers=streamers(), emotes=clean_emotes(store.cfg.get("emotes")))
+    if active_streamer():
+        data["streamer"] = active_streamer()["id"]
+    try:
+        path.write_text(json.dumps({"multichat": 1, "version": installer.VERSION, "date": now.isoformat(timespec="minutes"),
+                                    "settings": data}, ensure_ascii=False, indent=1), "utf-8")
+    except OSError as e:
+        raise ApiError(400, tr("Die Datei ließ sich nicht speichern: {0}", e.strerror or e))
+    return {"name": path.name}
+
+
+def post_backup_open(p):
+    global opened
+    opened = None
+    path = ask_file()
+    if not path:
+        return {}
+    try:
+        if path.stat().st_size > 2_000_000:
+            raise ValueError
+        d = json.loads(path.read_text("utf-8-sig"))
+        if d["multichat"] != 1 or not isinstance(d["settings"], dict):
+            raise ValueError
+        found = clean_streamers(d["settings"].get("streamers", []))
+        date = datetime.datetime.fromisoformat(d["date"]).timestamp() * 1000
+    except OSError as e:
+        raise ApiError(400, tr("Die Datei ließ sich nicht lesen: {0}", e.strerror or e))
+    except (ValueError, KeyError, TypeError, OverflowError):
+        raise ApiError(400, tr("Das ist kein Backup von MultiChat"))
+    opened = d["settings"]
+    return {"date": date, "version": str(d.get("version", ""))[:20], "streamers": len(found)}
+
+
+def post_backup_load(p):
+    """Uebernimmt das ausgesuchte Backup ganz oder gar nicht."""
+    global opened
+    if opened is None:
+        raise ApiError(400, tr("Zuerst eine Backup-Datei aussuchen"))
+    new = {k: v for k, v in opened.items() if k in prefs() or k in ("streamers", "streamer", "emotes", *CLIENT_IDS)}
+    new.pop("stream", None)
+    for name, plat in platforms.items():
+        if plat.auth:  # eine Anmeldung gehoert zu ihrer Client-ID
+            new.pop(name + "_client_id", None)
+    with store.lock:
+        old, lang = copy.deepcopy(store.cfg), sprache.lang
+        try:
+            if "streamers" in new and not new["streamers"]:
+                new.pop("streamer", None)
+            if new.get("anim") is None:
+                store.cfg.pop("anim", None)
+                new.pop("anim", None)
+            done = post_config(new)
+        except Exception as e:
+            store.cfg.clear()
+            store.cfg.update(old)
+            sprache.lang = lang
+            raise e if isinstance(e, ApiError) else ApiError(400, tr("Das ist kein Backup von MultiChat"))
+    opened = None
+    return done
 
 
 def post_mod(p):
@@ -1215,6 +1347,9 @@ POST = {
     "/api/update": post_update,
     "/api/config": post_config,
     "/api/mod": post_mod,
+    "/api/backup/save": post_backup_save,
+    "/api/backup/open": post_backup_open,
+    "/api/backup/load": post_backup_load,
     "/api/logout": post_logout,
     "/api/twitch/login": lambda p: twitch.start_login(),
     "/api/twitch/poll": lambda p: twitch.poll_login(),
@@ -1312,6 +1447,14 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, {"video": video, "key": found[0], "events": found[1]} if found else {"offline": True})
         elif u.path == "/api/tiktok/poll":
             self.reply(200, tiktok_reader.poll(q.get("name"), int(q["since"]) if q.get("since", "").isdigit() else 0, q.get("viewer", "")[:10]))
+        elif u.path == "/api/user":  # Nutzer fuer Befehle wie /ban, der noch nichts geschrieben hat
+            name, plat = q.get("name", "").lower(), platforms.get(q.get("platform"))
+            if plat not in (twitch, kick) or not re.fullmatch(r"[a-z0-9_-]{1,40}", name):
+                raise ApiError(400, tr("Diesen Nutzer gibt es nicht"))
+            found = plat.user(name)
+            if not found:
+                raise ApiError(404, tr("Diesen Nutzer gibt es nicht"))
+            self.reply(200, found)
         elif u.path == "/api/twitch/ismod":
             self.reply(200, {"mod": bool(twitch.auth) and twitch.is_mod(q.get("channel", ""))})
         elif u.path in ("/kick/login", "/youtube/login"):

@@ -188,6 +188,8 @@ The setup is cumbersome because Google requires your own project for it. You don
 - Several streamers as profiles, switched with one click at the top left. Colored dots show who is live where.
 - Live status and viewer count for each platform
 - Emotes from Twitch, Kick, BetterTTV, FrankerFaceZ and 7TV, with favorites
+- Suggestions while typing: emotes, names after @ and commands after /
+- Replies to you and @mentions stand out
 - Subs, gifted subs, bits and Kicks in color in the chat and collected under “Events”, along with raids
 - Search by name or message, highlight users and words, hide individual people
 
@@ -195,6 +197,7 @@ The setup is cumbersome because Google requires your own project for it. You don
 - Hover over a message: reply, delete, timeout, ban. MultiChat asks once before doing it.
 - Click a name: recent messages, highlight, hide, warn (Twitch only), unban and more
 - Log with the actions of all mods, “Undo” reverses a ban
+- Commands like `/ban`, `/timeout`, `/slow` or `/announce`. `/poll` starts a poll that counts the votes from all chats.
 - “Mod off” hides all tools when you just want to watch
 
 **View**
@@ -203,6 +206,7 @@ The setup is cumbersome because Google requires your own project for it. You don
 - Full screen with F11, top bar and sidebar fold away
 - Animations, switchable one by one or all together
 - English and German
+- Backup of all settings to a file, without sign-ins
 
 **For streamers**
 - **Streaming mode** hides accounts, credentials and deleted messages in case the window is visible on stream
@@ -231,6 +235,7 @@ The setup is cumbersome because Google requires your own project for it. You don
 
 - **Kick:** MultiChat reads the chat through the same unofficial access as the Kick website. If Kick changes it, reading may stop working.
 - **Chat modes** like slow mode or followers only can only be changed for Twitch, Kick does not offer this.
+- **Polls:** Twitch and YouTube only let the streamer start real polls, Kick has no interface for it. So MultiChat counts numbers typed in chat. If you are signed in as the streamer yourself, you can also start a real Twitch poll.
 - **YouTube:** Only bans made through MultiChat can be undone.
 - **TikTok** has no API for this. MultiChat opens the live page invisibly in the background, without signing in. This takes performance and may stop working.
 - **Animations:** If your system is set to reduced motion, they are off until you turn them on.
