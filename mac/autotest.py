@@ -15,7 +15,7 @@ while time.time() < end:
             auto = json.load(r)["auto"]
     except (OSError, ValueError):  # startet gerade neu
         continue
-    if time.time() - end + 420 > shots * 12 and shots < 20:
+    if time.time() - end + 420 > shots * 5 and shots < 45:
         shots += 1
         subprocess.run(["screencapture", "-x", f"{sys.argv[1]}-auto{shots}.png"])
     if auto.get("stage") == "done":

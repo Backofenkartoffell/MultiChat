@@ -312,8 +312,11 @@ function push(m) {
   if (slide) {
     // Solange der Chat nicht voll ist, rueckt nichts nach oben. Dann bleibt alles stehen, und nur die neue Zeile gleitet herein.
     const moved = Math.min(node.offsetHeight, log.scrollHeight - log.clientHeight);
-    if (moved > 0) slideUp(lines, moved);
-    if (moved < node.offsetHeight) node.animate([{ opacity: 0, translate: "0 12px" }, { opacity: 1, translate: "0 0" }], { duration: 240 * pace, easing: "cubic-bezier(.2, .7, .3, 1)" });
+    // Auf dem Mac bleibt der Chat sonst zeitweise leer: Safaris Technik kommt mit dem Zeichnen der langen Liste nicht nach,
+    // wenn sie bei jeder Nachricht neu losgleitet. Dort gleitet darum immer nur die neue Zeile.
+    const whole = state.system !== "darwin";
+    if (moved > 0 && whole) slideUp(lines, moved);
+    if (moved < node.offsetHeight || !whole) node.animate([{ opacity: 0, translate: "0 12px" }, { opacity: 1, translate: "0 0" }], { duration: 240 * pace, easing: "cubic-bezier(.2, .7, .3, 1)" });
   }
 }
 const system = (room, text, extra) => push({ room, system: true, text, time: Date.now(), ...extra });
@@ -2012,12 +2015,13 @@ function setVideo(key, percent) {
   chatBox.style.setProperty(key === "video_h" ? "--vh" : "--vw", v + "%");
   return v;
 }
+const CHROMIUM = navigator.userAgent.includes("Chrome/");
 // Unter 400 x 300 spielt Twitch nicht zuverlaessig. Ein kleineres Video rechnet darum innen mit 300 Zeilen und wird verkleinert gezeigt.
 function fitFrame() {
   const box = $("player"), f = box.querySelector("iframe");
   if (!f || !box.clientWidth || !box.clientHeight) return;
   // Ganze Pixel und knapp kleiner als der Bereich: Ragt der Player auch nur einen Bruchteil hinaus, startet Twitch nicht.
-  const b = box.getBoundingClientRect(), h = Math.floor(Math.min(b.height, b.width * 9 / 16)) - 1, w = Math.floor(h * 16 / 9), zoom = Math.min(1, h / 300);
+  const b = box.getBoundingClientRect(), h = Math.floor(Math.min(b.height, b.width * 9 / 16)) - 1, w = Math.floor(h * 16 / 9), zoom = CHROMIUM ? Math.min(1, h / 300) : 1; // WebKit (Mac, Linux) verkleinert nur den Inhalt und laesst daneben alles weiss
   const place = (v) => Math.round(v) / zoom + "px"; // zoom gilt auch fuer die eigenen Masse. scale geht nicht, verkleinerte Player startet Twitch nicht
   Object.assign(f.style, { width: place(w), height: place(h), left: place((b.width - w) / 2), top: place((b.height - h) / 2), zoom });
 }
