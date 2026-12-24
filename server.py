@@ -48,7 +48,7 @@ FILES = {
 CSP = (
     "default-src 'self'; style-src 'self' 'unsafe-inline'; "
     "connect-src 'self' wss://irc-ws.chat.twitch.tv wss://*.pusher.com; "
-    "img-src 'self' data: https://static-cdn.jtvnw.net https://files.kick.com; "
+    "img-src 'self' data: https://static-cdn.jtvnw.net https://files.kick.com https://cdn.betterttv.net; "
     "frame-src https://player.twitch.tv https://player.kick.com; "
     "frame-ancestors 'none'; base-uri 'none'"
 )
@@ -211,6 +211,7 @@ class Twitch(Platform):
         super().__init__()
         self.device = None
         self.validated = 0
+        self.shared = []
 
     def credentials(self):
         return {"client_id": store.cfg.get("twitch_client_id", "")}
@@ -277,6 +278,16 @@ class Twitch(Platform):
             cursor = d.get("pagination", {}).get("cursor")
             if not cursor:
                 return False
+
+    def emotes(self, channel):
+        """Emotes des Kanals und die allgemeinen. lock: nur mit Abo, Follow oder Bits nutzbar."""
+        locks = {"subscriptions": "Nur für Abonnenten", "follower": "Nur für Follower", "bitstier": "Nur mit Bits"}
+        if not self.shared:
+            self.shared = [{"id": e["id"], "code": e["name"], "lock": ""}
+                           for e in self.call("GET", "/chat/emotes/global").get("data", [])]
+        own = self.call("GET", "/chat/emotes", {"broadcaster_id": channel}).get("data", []) if channel else []
+        return {"channel": [{"id": e["id"], "code": e["name"], "lock": locks.get(e.get("emote_type"), "")} for e in own],
+                "global": self.shared}
 
     def act(self, action, p):
         if not self.auth:
@@ -394,6 +405,18 @@ class Kick(Platform):
                        f"Kick-Kanal '{slug}' nicht gefunden" if st == 404
                        else f"Kick gibt den Kanal gerade nicht heraus ({st})")
 
+    def emotes(self, slug):
+        """Dieselbe Liste wie auf der Kick-Webseite."""
+        st, d = http("GET", f"https://kick.com/emotes/{self.channel(slug)['slug']}")
+        if st != 200:
+            raise ApiError(502, f"Kick gibt die Emotes gerade nicht heraus ({st})")
+        out = {"channel": [], "global": []}
+        for group in d.get("data") or []:
+            out["channel" if group.get("slug") else "global"] += [
+                {"id": str(e["id"]), "code": e["name"], "lock": "Nur für Abonnenten" if e.get("subscribers_only") else ""}
+                for e in group.get("emotes") or [] if re.fullmatch(r"\w+", str(e.get("name")))]
+        return out
+
     def act(self, action, p):
         if action in ("ban", "timeout", "unban"):
             body = {"broadcaster_user_id": int(p["channel"]), "user_id": int(p["user"])}
@@ -482,6 +505,55 @@ def clean_streamers(value):
     return out
 
 
+class Bttv:
+    """Emotes von BetterTTV. Kanal-Emotes gibt es dort nur fuer Twitch-Kanaele."""
+    api = "https://api.betterttv.net/3/cached"
+
+    def __init__(self):
+        self.shared = None
+
+    def fetch(self, path):
+        st, d = http("GET", self.api + path)
+        if st == 404:  # Kanal nutzt BetterTTV nicht
+            return {}
+        if st != 200:
+            raise ApiError(502, f"BetterTTV antwortet gerade nicht ({st})")
+        return d
+
+    @staticmethod
+    def tidy(emotes):
+        # Modifier wie "w!" veraendern nur das naechste Emote und sind selbst kein Bild.
+        return [{"id": e["id"], "code": e["code"]} for e in emotes or []
+                if not e.get("modifier") and re.fullmatch(r"[0-9a-f]{24}", str(e.get("id"))) and e.get("code")]
+
+    def emotes(self, channel):
+        if self.shared is None:
+            self.shared = self.tidy(self.fetch("/emotes/global").get("data"))
+        d = self.fetch(f"/users/twitch/{channel}") if channel else {}
+        return {"channel": self.tidy((d.get("channelEmotes") or []) + (d.get("sharedEmotes") or [])),
+                "global": self.shared}
+
+
+bttv = Bttv()
+EMOTE_TABS = ("twitch", "kick", "bttv", "emoji")
+
+
+def clean_emotes(value):
+    """Favoriten und zuletzt verwendete Emotes. Unbrauchbare Eintraege fallen weg."""
+    def tidy(found, limit):
+        out = []
+        for e in found if isinstance(found, list) else []:
+            if (isinstance(e, dict) and e.get("t") in EMOTE_TABS and re.fullmatch(r"[\w-]{0,80}", str(e.get("id", "")))
+                    and 0 < len(str(e.get("code") or "")) <= 100):
+                out.append({"t": e["t"], "id": str(e.get("id", "")), "code": str(e["code"]), "lock": str(e.get("lock") or "")[:60]})
+        return out[:limit]
+
+    value = value if isinstance(value, dict) else {}
+    recent = value.get("recent") if isinstance(value.get("recent"), dict) else {}
+    return {"fav": tidy(value.get("fav"), 200), "recent": {t: tidy(recent.get(t), 12) for t in EMOTE_TABS}}
+
+
+
 def status():
     try:
         twitch.validate()
@@ -491,13 +563,14 @@ def status():
     return {
         "version": installer.VERSION,
         "prefs": {"words": c.get("words", ""), "hover": c.get("hover", True),
-                  "stream": c.get("stream", False), "mod": c.get("mod", True),
+                  "stream": c.get("stream", False), "mod": c.get("mod", True), "bttv": c.get("bttv", True),
                   "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320),
                   "chat_pos": c.get("chat_pos", "bottom"),
                   "video_h": c.get("video_h", 42), "video_w": c.get("video_w", 65),
                   "theme": c.get("theme", "dark"), "accent": c.get("accent", "#a970ff"),
                   "name_colors": c.get("name_colors", True), "zebra": c.get("zebra", False),
-                  "frost": c.get("frost", 40), "tint": max(50, c.get("tint", 65))},
+                  "font": c.get("font", 14), "frost": c.get("frost", 40), "tint": max(50, c.get("tint", 65))},
+        "emotes": c.get("emotes") or clean_emotes({}),
         "streamers": streamers(), "active": active.get("id"),
         "channels": {n: active.get(n, "") for n in platforms},
         "users": {n: (p.auth or {}).get("user") for n, p in platforms.items()},
@@ -510,6 +583,8 @@ def status():
 
 def post_config(p):
     with store.lock:
+        if "emotes" in p:
+            store.cfg["emotes"] = clean_emotes(p["emotes"])
         if "streamers" in p:
             store.cfg["streamers"] = clean_streamers(p["streamers"])
         if "streamer" in p:
@@ -521,11 +596,11 @@ def post_config(p):
                 store.cfg[key] = str(p[key]).strip()
         if "words" in p:
             store.cfg["words"] = str(p["words"])[:1000]
-        for key in ("hover", "stream", "mod", "side_hidden", "name_colors", "zebra"):
+        for key in ("hover", "stream", "mod", "bttv", "side_hidden", "name_colors", "zebra"):
             if key in p:
                 store.cfg[key] = bool(p[key])
         for key, low, high in (("side_width", 220, 1600), ("video_h", 15, 85), ("video_w", 15, 85),
-                               ("frost", 0, 100), ("tint", 50, 100)):
+                               ("font", 11, 28), ("frost", 0, 100), ("tint", 50, 100)):
             if key in p:
                 try:
                     store.cfg[key] = max(low, min(high, round(float(p[key]), 1)))
@@ -682,6 +757,19 @@ class Handler(BaseHTTPRequestHandler):
             if not re.fullmatch(r"[a-z0-9_-]{1,40}", slug):
                 raise ApiError(400, "Ungültiger Kanalname")
             self.reply(200, {**kick.channel(slug), "socket": kick.socket_url()})
+        elif u.path == "/api/bttv":
+            channel = q.get("channel", "")
+            if channel and not re.fullmatch(r"[0-9]{1,20}", channel):
+                raise ApiError(400, "Ungültiger Kanal")
+            self.reply(200, bttv.emotes(channel))
+        elif u.path == "/api/twitch/emotes":
+            if not re.fullmatch(r"[0-9]{1,20}", q.get("channel", "")):
+                raise ApiError(400, "Ungültiger Kanal")
+            self.reply(200, twitch.emotes(q["channel"]))
+        elif u.path == "/api/kick/emotes":
+            if not re.fullmatch(r"[a-z0-9_-]{1,40}", q.get("slug", "")):
+                raise ApiError(400, "Ungültiger Kanalname")
+            self.reply(200, kick.emotes(q["slug"]))
         elif u.path == "/api/twitch/ismod":
             self.reply(200, {"mod": bool(twitch.auth) and twitch.is_mod(q.get("channel", ""))})
         elif u.path == "/kick/login":

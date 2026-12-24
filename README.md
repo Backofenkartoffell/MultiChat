@@ -12,6 +12,10 @@ Zeigt den Twitch- und Kick-Chat eines Streamers in einem Fenster und lässt dich
 
 ![Oben wird von einem Streamer zum nächsten gewechselt, dann werden die Mod-Werkzeuge aus- und wieder eingeblendet](docs/streamer.gif)
 
+**Emotes von Twitch, Kick und BetterTTV, mit Favoriten**
+
+![In der Emote-Auswahl wird ein Kick-Emote zum Favoriten und in die Nachricht gesetzt, die dann nur an Kick geht](docs/emotes.gif)
+
 **Video dazu, Größe ziehen, Chat unten, rechts oder links**
 
 ![Die Linie zwischen Video und Chat wird gezogen, der Chat wechselt die Seite](docs/video.gif)
@@ -24,7 +28,7 @@ Zeigt den Twitch- und Kick-Chat eines Streamers in einem Fenster und lässt dich
 
 ![Der Streaming-Modus blendet private Angaben aus](docs/streaming-modus.gif)
 
-<sub>Alle Namen, Nachrichten und der Desktop hinter dem Glas sind erfunden.</sub>
+<sub>Alle Namen, Nachrichten, Emotes und der Desktop hinter dem Glas sind erfunden.</sub>
 
 ## Installieren
 
@@ -51,10 +55,12 @@ Beide Seiten verlangen Zwei-Faktor-Anmeldung in deinem Konto.
 - **Maus über eine Nachricht:** Antworten, Löschen, 10 Minuten Timeout, Bannen (zweiter Klick bestätigt).
 - **Klick auf einen Namen:** letzte Nachrichten, andere Timeouts, Grund, Verwarnen (nur Twitch), Entsperren.
 - **Streamer wechseln:** Oben links wählst du, wessen Chat du siehst. Weitere Profile legst du in den Einstellungen unter „Streamer“ an. Beim Wechsel beginnt der Chat neu.
+- **Emotes:** Emotes von BetterTTV erscheinen im Chat als Bild. Der Smiley neben „Senden“ öffnet die Auswahl, sortiert nach Favoriten, Twitch, Kick, BetterTTV und Emojis. Der Stern an einem Emote oder ein Rechtsklick macht es zum Favoriten, die zuletzt verwendeten stehen auf jeder Seite oben. Eine Nachricht mit einem Kick-Emote geht nur an Kick, eine mit einem Twitch-Emote nur an Twitch. BetterTTV ist abschaltbar in den Einstellungen unter „Anzeige“.
 - **Mod an / Mod aus:** Der Knopf neben den Einstellungen blendet alle Mod-Werkzeuge ein oder aus, zum Beispiel wenn du nur zuschauen willst.
 - **Mod-Protokoll rechts:** Aktionen aller Mods. „Aufheben“ nimmt einen Bann oder Timeout zurück.
 - **Video:** Oben einschalten und wählen, ob der Chat unten, rechts oder links davon steht. Die Linie zwischen Video und Chat lässt sich ziehen, Doppelklick setzt sie zurück.
 - **Design:** In den Einstellungen gibt es die Farbschemas Dunkel, Hell, OLED-Schwarz und Glas, eine freie Akzentfarbe, farbige Chatnamen an oder aus und abwechselnd hinterlegte Nachrichten. Beim Farbschema Glas ist das Fenster durchsichtig, mit Reglern für Milchglas und Tönung.
+- **Schriftgröße:** In den Einstellungen unter „Anzeige“ stellst du ein, wie groß der Chat ist. Emotes und Logos wachsen mit.
 - **Seitenleiste:** Am linken Rand ziehen ändert die Breite, Doppelklick setzt sie zurück. Der Knopf ganz rechts oben blendet sie aus. Ein Klick auf einen Namen zeigt sie wieder, solange das Profil offen ist.
 - **Streaming-Modus:** Der Knopf oben in den Einstellungen blendet Kontonamen, Client-IDs, Secret, hervorgehobene Wörter und den Text gelöschter Nachrichten aus. Anmelden ist dann gesperrt, weil die Anmeldeseiten Kontodaten zeigen. Kanalnamen, Chat und Mod-Aktionen bleiben sichtbar.
 - **Der Chat hält an,** solange die Maus darüber ist, damit du die richtige Nachricht triffst. Abschaltbar in den Einstellungen.
@@ -64,7 +70,8 @@ Beide Seiten verlangen Zwei-Faktor-Anmeldung in deinem Konto.
 - Slow-Mode, Nur-Follower und so weiter lassen sich nur für Twitch umschalten. Kick bietet das für Programme nicht an.
 - Den Kick-Chat liest MultiChat über denselben inoffiziellen Zugang wie die Kick-Webseite. Ändert Kick daran etwas, kann das Mitlesen ausfallen.
 - MultiChat läuft nur auf deinem PC. Kanäle, Einstellungen und Anmeldungen liegen komplett verschlüsselt in `daten.json` im Programmordner, gebunden an dein Windows-Konto. Gib diese Datei trotzdem nicht weiter.
-- Die App spricht nur mit Twitch, Kick (samt dessen Chat-Dienst Pusher) und für Updates mit GitHub.
+- Die App spricht nur mit Twitch, Kick (samt dessen Chat-Dienst Pusher), BetterTTV für die Emotes und für Updates mit GitHub.
+- Kanal-Emotes gibt es bei BetterTTV nur für Twitch-Kanäle. MultiChat zeigt sie auch im Kick-Chat desselben Streamers.
 
 ## Selbst bauen
 
@@ -77,4 +84,4 @@ powershell -ExecutionPolicy Bypass -File bauen.ps1
 
 Für ein Update: `VERSION` in `installer.py` erhöhen, bauen und `dist\MultiChat-Setup.exe` als Release mit passendem Tag (z. B. `v1.0.1`) hochladen.
 
-MultiChat ist ein privates Projekt und gehört nicht zu Twitch oder Kick.
+MultiChat ist ein privates Projekt und gehört nicht zu Twitch, Kick oder BetterTTV.

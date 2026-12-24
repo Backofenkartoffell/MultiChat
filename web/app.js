@@ -25,6 +25,27 @@ function logo(p) {
   s.append(t, d);
   return s;
 }
+// Symbole in den Auswahlfeldern der Kopfzeile. Ein <select> kann kein SVG enthalten, darum als Hintergrundbild.
+const ICONS = {
+  person: '<circle cx="10" cy="6.8" r="3.3"/><path d="M3.6 17c.6-3.6 3.2-5.4 6.4-5.4s5.8 1.8 6.4 5.4"/>',
+  chats: '<path d="M2.5 3.5h9.5v6.5H6.5L4 12.3V10H2.5z"/><path d="M14.5 7.5h3v6.5H16v2.3L13.5 14H9v-1.5"/>',
+  camera: '<rect x="2" y="5" width="11" height="10" rx="2"/><path d="M13 9l5-3v8l-5-3"/>',
+  nocamera: '<rect x="2" y="5" width="11" height="10" rx="2"/><path d="M13 9l5-3v8l-5-3M3 17.5L16 2.5"/>',
+  bottom: '<rect x="2" y="3" width="16" height="14" rx="2"/><path fill="COLOR" d="M2 11.5h16V15a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/>',
+  right: '<rect x="2" y="3" width="16" height="14" rx="2"/><path fill="COLOR" d="M12 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-4z"/>',
+  left: '<rect x="2" y="3" width="16" height="14" rx="2"/><path fill="COLOR" d="M8 3H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4z"/>',
+};
+function showIcons() {
+  const css = getComputedStyle(document.documentElement), color = (n) => css.getPropertyValue("--" + n).trim();
+  const set = (id, svg) => { $(id).style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`; };
+  const line = (id, name, c) => set(id, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="${c}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${ICONS[name].replaceAll("COLOR", c)}</svg>`);
+  const f = $("filter").value, v = $("video").value;
+  line("streamer", "person", color("accent"));
+  if (f) set("filter", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 28 28"><path fill="${color(f)}" d="${LOGO[f]}"/></svg>`);
+  else line("filter", "chats", color("text"));
+  line("video", v ? "camera" : "nocamera", color(v || "text"));
+  line("chatpos", $("chatpos").value, color("text"));
+}
 const clock = (t) => new Date(t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 
 function toast(text, bad) {
@@ -45,7 +66,7 @@ async function api(path, body) {
   return d;
 }
 
-const prefs = { words: "", hover: true, stream: false, mod: true, side_hidden: false, side_width: 320, chat_pos: "bottom", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
+const prefs = { words: "", hover: true, stream: false, mod: true, bttv: true, side_hidden: false, side_width: 320, chat_pos: "bottom", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
 let state = { channels: {}, streamers: [], users: {}, setup: {} };
 const PLATFORMS = ["twitch", "kick"];
 // Verbundene Kanaele des gewaehlten Streamers. Jede Nachricht kennt ihren Raum, damit Mod-Aktionen nach einem Wechsel nie im falschen Kanal landen.
@@ -91,7 +112,8 @@ const matches = (m) => {
   return (!f || m.platform === f) && (!q || (m.name + " " + m.text).toLowerCase().includes(q));
 };
 function refilter() { for (const m of messages) m.node.hidden = !matches(m); paused = false; follow(); }
-$("search").oninput = $("filter").onchange = refilter;
+$("search").oninput = refilter;
+$("filter").onchange = () => { refilter(); showIcons(); };
 
 function isHit(text) {
   const t = text.toLowerCase();
@@ -113,7 +135,7 @@ function push(m) {
     for (const b of m.badges) node.append(el("span", { class: "badge" + (b === "Mod" || b === "Streamer" ? " mod" : "") }, b));
     const name = el("button", { class: "name", title: "Profil öffnen", onclick: () => openCard(m) }, m.name);
     name.style.color = readable(m.color, m.name);
-    node.append(name, el("span", { class: "body" }, ...m.parts));
+    node.append(name, el("span", { class: "body" }, ...withEmotes(m.parts)));
     if (isHit(m.text)) node.classList.add("hit");
     node.append(el("div", { class: "tools" },
       el("button", { onclick: () => setReply(m), title: "Antworten" }, "Antworten"),
@@ -199,6 +221,9 @@ function showDesign(d) {
   document.body.classList.toggle("plain-names", !d.name_colors);
   document.body.classList.toggle("zebra", d.zebra);
   root.style.setProperty("--tint", d.tint / 100);
+  root.style.setProperty("--chat", d.font + "px");
+  showIcons();
+  follow();
   setGlass(d.theme === "glass" && !prefs.stream, d.frost);
   if (was !== light()) for (const m of messages) if (!m.system) m.node.querySelector(".name").style.color = readable(m.color, m.name);
 }
@@ -268,6 +293,168 @@ function renderHistory() {
     ...own.map((m) => el("p", { class: m.gone ? "gone" : "" }, el("time", {}, clock(m.time) + " "), m.text)));
 }
 
+/* ---------- BetterTTV-Emotes ---------- */
+// "global" gilt ueberall, "channel" gehoert zum Twitch-Kanal des Streamers und gilt hier auch in dessen Kick-Chat.
+const bttv = { channel: [], global: [], byCode: new Map(), load: 0 };
+const emoteImg = (e) => el("img", { src: `https://cdn.betterttv.net/emote/${e.id}/2x.webp`, alt: e.code, title: e.code, loading: "lazy" });
+function withEmotes(parts) {
+  if (!bttv.byCode.size) return parts;
+  return parts.flatMap((p) => typeof p !== "string" ? [p] : p.split(/(\s+)/).map((w) => bttv.byCode.has(w) ? emoteImg(bttv.byCode.get(w)) : w));
+}
+function setEmotes(channel, global) {
+  Object.assign(bttv, { channel, global, byCode: new Map([...global, ...channel].map((e) => [e.code, e])) });
+  for (const m of messages) if (!m.system) m.node.querySelector(".body").replaceChildren(...withEmotes(m.parts));
+  if (!$("picker").hidden) showEmotes();
+  follow();
+}
+// Eigene Emotes der Plattformen, erst beim Oeffnen der Auswahl geladen. key merkt sich, fuer welchen Kanal.
+const own = { twitch: { key: "", channel: [], global: [], text: "" }, kick: { key: "", channel: [], global: [], text: "" } };
+async function loadOwn(p) {
+  const r = rooms[p], o = own[p], key = r && (p === "twitch" ? r.id && state.users.twitch ? r.id : "" : r.name);
+  if (!key) {
+    Object.assign(o, { key: "", channel: [], global: [], text: !r ? "" : !state.users[p] ? `Für ${LABEL[p]}-Emotes erst bei ${LABEL[p]} anmelden (Einstellungen).` : "Kanal ist noch nicht verbunden." });
+    return;
+  }
+  if (o.key === key) return;
+  Object.assign(o, { key, channel: [], global: [], text: "Wird geladen" });
+  try {
+    const d = await api(p === "twitch" ? "/api/twitch/emotes?channel=" + key : "/api/kick/emotes?slug=" + encodeURIComponent(key));
+    if (o.key === key) Object.assign(o, d, { text: "" });
+  } catch (e) { if (o.key === key) Object.assign(o, { key: "", text: e.message }); }
+  if (!$("picker").hidden) showEmotes();
+}
+async function loadEmotes(tries = 0) {
+  const mine = ++bttv.load;
+  if (!prefs.bttv) { setEmotes([], []); return; }
+  try {
+    const d = await api("/api/bttv?channel=" + (rooms.twitch?.id || ""));
+    if (mine === bttv.load) setEmotes(d.channel, d.global);
+  } catch { if (mine === bttv.load && tries < 5) setTimeout(() => mine === bttv.load && loadEmotes(tries + 1), 15000); }
+}
+
+/* Auswahl neben "Senden" */
+const EMOJI = [..."😀😂🤣😅😊😍😘😎🤔😏😴😢😭😡🤯😱🥳🤡💀👀👋👍👎👏🙏💪🤝🔥❤💜💚💙🎉🎮🏆⭐✅❌❓❗"];
+const EMOTE_URL = {
+  twitch: (e) => `https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(e.id)}/default/dark/2.0`,
+  kick: (e) => `https://files.kick.com/emotes/${encodeURIComponent(e.id)}/fullsize`,
+};
+// Favoriten und zuletzt verwendete, gespeichert beim Server
+let mine = null, mineTimer;
+const emoteKey = (e) => e.t + ":" + (e.id || e.code);
+const isFav = (e) => mine.fav.some((x) => emoteKey(x) === emoteKey(e));
+function saveMine() {
+  state.emotes = mine;
+  clearTimeout(mineTimer);
+  mineTimer = setTimeout(() => api("/api/config", { emotes: mine }).catch((e) => toast(e.message, true)), 500);
+}
+function toggleFav(e) {
+  if (!isFav(e) && mine.fav.length >= 200) { toast("Mehr als 200 Favoriten gehen nicht.", true); return; }
+  mine = { ...mine, fav: isFav(e) ? mine.fav.filter((x) => emoteKey(x) !== emoteKey(e)) : [...mine.fav, e] };
+  saveMine();
+}
+function used(e) {
+  mine = { ...mine, recent: { ...mine.recent, [e.t]: [e, ...mine.recent[e.t].filter((x) => emoteKey(x) !== emoteKey(e))].slice(0, 12) } };
+  saveMine();
+}
+// Kanal-Emotes von BetterTTV gibt es nur beim jeweiligen Streamer.
+const usable = (e) => e.t === "emoji" || (e.t === "bttv" ? prefs.bttv && bttv.byCode.get(e.code)?.id === e.id : !!rooms[e.t]);
+const TABS = { fav: "Favoriten", twitch: "Twitch", kick: "Kick", bttv: "BetterTTV", emoji: "Emojis" };
+const HINTS = {
+  twitch: "Nachrichten mit Twitch-Emotes gehen nur an Twitch.",
+  kick: "Nachrichten mit Kick-Emotes gehen nur an Kick.",
+  bttv: "Das Bild sieht nur, wer BetterTTV oder MultiChat nutzt. Für andere steht dort der Name.",
+};
+let emoteTab = "";
+function showEmotes() {
+  const q = $("emote-search").value.trim().toLowerCase();
+  const tabs = Object.keys(TABS).filter((t) => t === "emoji" || t === "fav" || (t === "bttv" ? prefs.bttv : rooms[t]));
+  if (!tabs.includes(emoteTab)) emoteTab = mine.fav.length ? "fav" : tabs[1];
+  $("emote-tabs").replaceChildren(...tabs.map((t) => {
+    const b = el("button", { type: "button", class: t, title: TABS[t], onclick: () => { emoteTab = t; $("emote-search").value = ""; showEmotes(); $("emote-list").scrollTop = 0; } },
+      PLATFORMS.includes(t) ? logo(t) : null, t === "fav" ? "★" : TABS[t]);
+    if (t === "fav") b.setAttribute("aria-label", TABS[t]);
+    b.setAttribute("role", "tab"); b.setAttribute("aria-selected", !q && t === emoteTab);
+    return b;
+  }));
+  const button = (t, x) => {
+    const e = { t, id: x.id || "", code: x.code, lock: x.lock || "" }, ok = usable(e);
+    const title = e.code + (e.lock ? ` (${e.lock})` : "") + (ok ? "" : " (gibt es bei diesem Streamer nicht)");
+    const pic = t === "emoji" ? e.code : t === "bttv" ? emoteImg(e) : el("img", { src: EMOTE_URL[t](e), alt: e.code, loading: "lazy" });
+    const b = el("button", { type: "button", class: "emote", title, disabled: !ok, onclick: () => insertEmote(t, e) }, pic);
+    b.setAttribute("aria-label", title);
+    const star = el("button", { type: "button", class: "star", tabIndex: -1 }, "★");
+    const cell = el("div", { class: "cell" + (e.lock ? " locked" : "") }, b, star);
+    const mark = () => { const on = isFav(e); cell.classList.toggle("fav", on); star.title = on ? "Aus Favoriten entfernen" : "Zu Favoriten"; star.setAttribute("aria-label", `${e.code}: ${star.title}`); };
+    const flip = () => { toggleFav(e); if (emoteTab === "fav" && !q) showEmotes(); else for (const c of document.querySelectorAll("#emote-list .cell")) c.mark(); };
+    cell.mark = mark; mark();
+    star.onclick = flip;
+    cell.oncontextmenu = (ev) => { ev.preventDefault(); flip(); };
+    return cell;
+  };
+  const group = (t, title, list, cls = "") => {
+    const found = q ? list.filter((e) => e.code.toLowerCase().includes(q)) : list;
+    return found.length ? [el("h2", {}, title), el("div", { class: "grid" + cls }, ...found.map((e) => button(t, e)))] : [];
+  };
+  const recent = (t) => q ? [] : group(t, "Zuletzt verwendet", mine.recent[t].filter(usable).slice(0, 7), " row");
+  const streamer = state.streamers.find((x) => x.id === state.active)?.name || "Kanal";
+  const body = (q ? tabs : [emoteTab]).flatMap((t) => { // Suche geht ueber alle Kategorien
+    if (t === "fav") return q ? [] : mine.fav.length ? Object.keys(TABS).flatMap((k) => group(k, TABS[k], mine.fav.filter((e) => e.t === k)))
+      : [el("p", { class: "empty" }, "Noch keine Favoriten. Fahr mit der Maus über ein Emote und klick auf den Stern, oder klick es mit der rechten Maustaste an.")];
+    if (t === "emoji") return q ? [] : [...recent(t), ...group(t, "Alle Emojis", EMOJI.map((code) => ({ code })))];
+    const src = t === "bttv" ? bttv : own[t], pre = q ? TABS[t] + ": " : "";
+    return [...recent(t), ...group(t, pre + `Von ${streamer}`, src.channel), ...group(t, pre + "Für alle", src.global),
+      ...(!q && src.text ? [el("p", { class: "empty" }, src.text)] : [])];
+  });
+  $("emote-list").replaceChildren(...(body.length ? body : [el("p", { class: "empty" }, "Kein Emote gefunden.")]));
+  const locked = own[emoteTab]?.channel.some((e) => e.lock) ? " Gelber Punkt: nur mit Abo, Follow oder Bits." : "";
+  $("emote-hint").textContent = q ? "" : (HINTS[emoteTab] || "") + locked;
+  $("emote-hint").hidden = !$("emote-hint").textContent;
+}
+
+/* Emotes einer Plattform binden die Nachricht an diese Plattform. picked: Name -> {p, send} */
+const picked = new Map();
+let wanted = "both"; // selbst gewaehltes Ziel, gilt wieder, sobald nichts mehr bindet
+const words = (text) => text.split(/(\s+)/);
+const emotePlatform = () => words($("text").value).map((w) => picked.get(w)?.p).find(Boolean) || "";
+function showTarget() {
+  const t = $("target"), p = emotePlatform(), force = reply?.platform || p;
+  t.value = force || wanted;
+  t.disabled = !!force;
+  t.title = p ? `Enthält ein ${LABEL[p]}-Emote, geht deshalb nur an ${LABEL[p]}` : "";
+  // Senden in der Farbe der Plattform. Hat der Streamer nur eine, geht auch "An beide" nur dorthin.
+  const one = PLATFORMS.filter((x) => rooms[x] && (t.value === "both" || t.value === x));
+  $("send").className = "primary " + (one.length === 1 ? one[0] : "");
+}
+$("target").onchange = () => { wanted = $("target").value; showTarget(); };
+$("text").addEventListener("input", showTarget);
+function insertEmote(tab, e) {
+  const t = $("text"), a = t.value.slice(0, t.selectionStart), b = t.value.slice(t.selectionEnd), code = e.code;
+  const p = PLATFORMS.includes(tab) ? tab : "", bound = reply?.platform || emotePlatform();
+  if (p && bound && bound !== p) { toast(reply ? `Die Antwort geht an ${LABEL[bound]}, dort gibt es keine ${LABEL[p]}-Emotes.` : "Twitch- und Kick-Emotes gehen nicht zusammen in eine Nachricht.", true); return; }
+  const add = (a && !/\s$/.test(a) ? " " : "") + code + (/^\s/.test(b) ? "" : " ");
+  if ((a + add + b).length > t.maxLength) { toast("Die Nachricht ist schon zu lang.", true); return; }
+  if (p) picked.set(code, { p, send: p === "kick" ? `[emote:${e.id}:${code}]` : code });
+  else if (!words(t.value).includes(code)) picked.delete(code); // gleicher Name, diesmal von BetterTTV
+  t.value = a + add + b;
+  t.focus();
+  t.setSelectionRange((a + add).length, (a + add).length);
+  showTarget();
+  used(e); // die Zeile ordnet sich erst beim naechsten Oeffnen neu, damit beim Klicken nichts verrutscht
+}
+function openPicker(on) {
+  $("picker").hidden = !on;
+  $("emotes").setAttribute("aria-expanded", on);
+  if (!on) return;
+  $("emote-search").value = "";
+  PLATFORMS.forEach(loadOwn);
+  showEmotes();
+  $("emote-list").scrollTop = 0; $("emote-search").focus();
+}
+$("emotes").onclick = () => openPicker($("picker").hidden);
+$("emote-search").oninput = showEmotes;
+document.addEventListener("pointerdown", (e) => { if (!$("picker").hidden && !e.target.closest("#picker, #composer")) openPicker(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("picker").hidden) { openPicker(false); $("text").focus(); } });
+
 /* ---------- Seitenleiste ---------- */
 let dragging = false;
 function showSide() {
@@ -328,27 +515,33 @@ $("toggle-side").onclick = () => {
 /* ---------- Schreiben ---------- */
 function setReply(m) {
   reply = m;
-  $("target").value = m.platform; $("target").disabled = true;
+  showTarget();
   $("replying").hidden = false;
   $("replying").replaceChildren(`Antwort an ${m.name} (${LABEL[m.platform]}) `, el("button", { type: "button", onclick: clearReply }, "Abbrechen"));
   $("text").focus();
 }
-function clearReply() { reply = null; $("target").disabled = false; $("replying").hidden = true; }
+function clearReply() { reply = null; showTarget(); $("replying").hidden = true; }
 
 $("composer").onsubmit = async (e) => {
   e.preventDefault();
-  const text = $("text").value.trim(), t = $("target").value;
+  const text = $("text").value.trim(), t = $("target").value, bound = emotePlatform();
+  if (bound && reply && reply.platform !== bound) { toast(`Die Antwort geht an ${LABEL[reply.platform]}, die Nachricht enthält aber ein ${LABEL[bound]}-Emote.`, true); return; }
+  const content = words(text).map((w) => picked.get(w)?.send ?? w).join("");
   if (!text) return;
   if (text.startsWith("/")) { toast("Befehle wie /ban gehen hier nicht. Klick auf den Namen oder die Nachricht.", true); return; }
   const to = (t === "both" ? PLATFORMS : [t]).map((p) => rooms[p]).filter(Boolean);
   const out = to.filter((r) => !state.users[r.platform] || !r.id);
   if (out.length || !to.length) { toast(`Nicht gesendet: ${out.map((r) => LABEL[r.platform]).join(" und ") || "Kein Kanal"} nicht angemeldet oder verbunden.`, true); return; }
+  if (content.length > 500) { toast("Mit den Emotes ist die Nachricht zu lang.", true); return; }
   const replyId = reply?.id;
+  openPicker(false);
   $("text").value = "";
-  const res = await Promise.allSettled(to.map((r) => api("/api/mod", { platform: r.platform, action: "send", channel: r.id, text, reply: replyId })));
+  const res = await Promise.allSettled(to.map((r) => api("/api/mod", { platform: r.platform, action: "send", channel: r.id, text: content, reply: replyId })));
   const bad = res.filter((r) => r.status === "rejected");
   bad.forEach((r) => toast(r.reason.message, true));
-  if (bad.length === to.length) { if (!$("text").value) $("text").value = text; } else clearReply();
+  if (bad.length === to.length) { if (!$("text").value) $("text").value = text; showTarget(); return; }
+  if (!$("text").value) picked.clear();
+  clearReply();
 };
 
 /* ---------- Twitch-Chatmodi ---------- */
@@ -434,12 +627,14 @@ function syncRooms(old, next) {
     if (next.channels[p]) openRoom(p, next.channels[p]);
     if ($("video").value === p) { if (!next.channels[p]) $("video").value = ""; showVideo(); }
   }
+  if (other) setEmotes([], bttv.global);
+  if (other || !next.channels.twitch) loadEmotes(); // Kanal-Emotes folgen, sobald Twitch die Kanal-ID nennt
   if (other) { // anderer Streamer: nichts vom vorigen stehen lassen
     $("modlog").replaceChildren(el("p", { class: "empty" }, "Bans, Timeouts und gelöschte Nachrichten erscheinen hier."));
-    $("search").value = ""; $("text").value = ""; $("target").value = "both";
+    $("search").value = ""; $("text").value = ""; picked.clear(); wanted = "both"; showTarget(); openPicker(false);
     paused = false; unseen = 0; refilter();
   }
-  showModes();
+  showModes(); showTarget();
 }
 /* Streamer wechseln */
 const MANAGE = "+";
@@ -496,7 +691,7 @@ function onTwitch(line, ws, room) {
       if (t["room-id"]) {
         const fresh = room.id !== t["room-id"];
         setRoom(room, { id: t["room-id"], live: true });
-        if (fresh) checkMod(room);
+        if (fresh) { checkMod(room); loadEmotes(); }
       }
       if (t.slow !== undefined) room.modes.slow = +t.slow > 0;
       if (t["followers-only"] !== undefined) room.modes.followers = +t["followers-only"] >= 0;
@@ -617,6 +812,7 @@ const sizeKey = () => direction() === "column" ? "video_h" : "video_w";
 function showLayout() {
   chatBox.dataset.pos = prefs.chat_pos;
   $("chatpos").value = prefs.chat_pos;
+  showIcons();
   if (!vdrag) { setVideo("video_h", prefs.video_h); setVideo("video_w", prefs.video_w); }
   vsplit.setAttribute("aria-orientation", direction() === "column" ? "horizontal" : "vertical");
 }
@@ -656,6 +852,7 @@ function showVideo() {
   const p = $("video").value, ch = rooms[p]?.name;
   $("player").hidden = $("vsplit").hidden = $("chatpos").hidden = !ch;
   $("player").replaceChildren();
+  showIcons();
   if (p && !ch) toast(`Kein ${LABEL[p]}-Kanal eingetragen.`, true);
   if (!ch) return;
   const f = el("iframe", { allow: "autoplay; fullscreen", title: "Stream", src: p === "twitch"
@@ -670,7 +867,7 @@ const form = $("setup-form"), f = form.elements;
 const channelName = (v) => v.trim().replace(/^@/, "").replace(/^(https?:\/\/)?(www\.|m\.)?(twitch\.tv|kick\.com)\//i, "").split(/[/?#]/)[0].toLowerCase();
 
 function applyState(next) {
-  const old = state, wasStream = prefs.stream;
+  const old = state, wasStream = prefs.stream, hadEmotes = prefs.bttv;
   state = next;
   Object.assign(prefs, next.prefs);
   document.body.classList.toggle("stream", prefs.stream);
@@ -680,7 +877,9 @@ function applyState(next) {
   else if (wasStream !== prefs.stream) { showPrivate(); previewDesign(); }
   showSide(); showLayout();
   if (old.users.twitch !== next.users.twitch) if (rooms.twitch) checkMod(rooms.twitch);
+  mine ??= next.emotes;
   syncRooms(old, next); showStreamers();
+  if (hadEmotes !== prefs.bttv) loadEmotes();
   header(); showLogins();
 }
 function showLogins() {
@@ -701,15 +900,16 @@ for (const [name, color] of Object.entries(ACCENTS)) {
   $("accents").querySelector(".custom").before(b);
 }
 const design = () => ({ theme: f.theme.value, accent: f.accent.value, name_colors: f.name_colors.checked, zebra: f.zebra.checked,
-  frost: +f.frost.value, tint: +f.tint.value });
+  font: +f.font.value, frost: +f.frost.value, tint: +f.tint.value });
 function previewDesign() {
   const d = design();
   $("glass-sliders").hidden = d.theme !== "glass" || !native;
-  for (const n of ["frost", "tint"]) f[n].nextElementSibling.textContent = f[n].value;
+  for (const n of ["font", "frost", "tint"]) f[n].nextElementSibling.textContent = f[n].value;
   showDesign(d);
   for (const b of document.querySelectorAll(".swatch")) { b.classList.toggle("on", b.dataset.color === d.accent); b.setAttribute("aria-pressed", b.dataset.color === d.accent); }
 }
 document.querySelector("[data-panel=design]").addEventListener("input", previewDesign);
+f.font.addEventListener("input", previewDesign);
 $("setup").addEventListener("close", () => showDesign(prefs));
 
 function showTab(name) {
@@ -758,9 +958,9 @@ $("add-streamer").onclick = addStreamer;
 function openSetup(tab = "channels") {
   draft = structuredClone(state.streamers); showDraft();
   showPrivate();
-  f.hover.checked = prefs.hover; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos;
+  f.hover.checked = prefs.hover; f.bttv.checked = prefs.bttv; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos;
   f.theme.value = prefs.theme; f.accent.value = prefs.accent; f.name_colors.checked = prefs.name_colors; f.zebra.checked = prefs.zebra;
-  f.frost.value = prefs.frost; f.tint.value = prefs.tint;
+  f.font.value = prefs.font; f.frost.value = prefs.frost; f.tint.value = prefs.tint;
   previewDesign();
   $("redirect").textContent = state.setup.kick_redirect;
   showLogins();
@@ -773,7 +973,7 @@ function openSetup(tab = "channels") {
 }
 async function saveSetup() {
   applyState(await api("/api/config", {
-    hover: f.hover.checked, side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, ...design(),
+    hover: f.hover.checked, bttv: f.bttv.checked, side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, ...design(),
     streamers: cleanDraft(),
     ...Object.fromEntries(PRIVATE.filter((k) => !f[k].disabled).map((k) => [k, f[k].value])),
   }));

@@ -56,8 +56,17 @@
         <option value="both">An beide</option><option value="twitch">An Twitch</option><option value="kick">An Kick</option>
       </select>
       <input id="text" maxlength="500" autocomplete="off" placeholder="Nachricht schreiben" aria-label="Nachricht">
-      <button class="primary">Senden</button>
+      <span class="send">
+        <button type="button" id="emotes" class="icon" aria-label="Emotes" title="Emotes" aria-expanded="false" aria-controls="picker"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.6"/><path d="M6.6 11.8c.8 1.5 2 2.2 3.4 2.2s2.6-.7 3.4-2.2M7.3 7.7v.6M12.7 7.7v.6"/></svg></button>
+        <button class="primary" id="send">Senden</button>
+      </span>
     </form>
+    <div id="picker" role="dialog" aria-label="Emotes auswählen" hidden>
+      <input id="emote-search" type="search" placeholder="Emote suchen" aria-label="Emote suchen">
+      <div id="emote-tabs" role="tablist" aria-label="Kategorien"></div>
+      <div id="emote-list"></div>
+      <p class="hint" id="emote-hint"></p>
+    </div>
     </div>
   </section>
 
@@ -113,11 +122,14 @@
       <section data-panel="view">
         <h2>Anzeige</h2>
         <p class="hint">Wie Chat, Video und Seitenleiste aussehen.</p>
+        <label class="slider"><span>Schriftgröße im Chat<small>Emotes und Logos wachsen mit. Normal ist 14.</small></span><input type="range" name="font" min="11" max="28"><output></output></label>
+        <div id="font-sample" aria-hidden="true"><b>pixelpia</b> So groß ist der Chat 😀</div>
         <label class="field">Wörter hervorheben<input name="words" placeholder="z. B. dein Name"><small>Mehrere Wörter mit Komma trennen.</small></label>
         <label class="field">Chat neben dem Video
           <select name="chat_pos"><option value="bottom">Unten</option><option value="right">Rechts</option><option value="left">Links</option></select>
         </label>
         <label class="check"><input type="checkbox" name="hover"><span>Chat anhalten, solange die Maus darüber ist<small>So triffst du beim Moderieren die richtige Nachricht.</small></span></label>
+        <label class="check"><input type="checkbox" name="bttv"><span>BetterTTV-Emotes zeigen<small>Lädt Emotes von betterttv.com, im Chat und in der Emote-Auswahl.</small></span></label>
         <label class="check"><input type="checkbox" name="side"><span>Seitenleiste zeigen<small>Mit Chatmodus und Mod-Protokoll.</small></span></label>
       </section>
 
