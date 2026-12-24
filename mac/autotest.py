@@ -2,8 +2,10 @@
 import json
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
+from pathlib import Path
 
 end, shots, auto, done = time.time() + 420, 0, {}, False
 while time.time() < end:
@@ -21,6 +23,10 @@ while time.time() < end:
         break
 time.sleep(4)
 subprocess.run(["screencapture", "-x", f"{sys.argv[1]}-auto-ende.png"])
+if not done:
+    log = Path(tempfile.gettempdir()) / "multichat-neustart.txt"
+    print("Auto Neustart-Protokoll:", log.read_text().split("\n") if log.exists() else "keins")
+    print("Auto Abstuerze:", [p.name for p in (Path.home() / "Library/Logs/DiagnosticReports").glob("*MultiChat*")])
 sign = {"ok": "ok    ", "nein": "FEHLER", "weg": "--    "}
 for state, name, info in auto.get("results", []):
     print(sign[state], "Auto:", name, "|", info)

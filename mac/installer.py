@@ -72,6 +72,19 @@ def find_update():
     return None
 
 
+def relaunch(app):
+    """Oeffnet die App, sobald sich diese hier beendet hat. Kurz nach dem Ende haelt macOS sie manchmal noch fuer offen
+    und startet dann nichts, darum bis sie wirklich laeuft."""
+    script = '''while kill -0 "$1" 2>/dev/null; do sleep 0.3; done
+for i in 1 2 3 4 5 6 7 8; do
+  sleep 1; /usr/bin/open "$2"; echo "Versuch $i: $?"; sleep 2
+  /usr/bin/pgrep -f "$2/Contents/MacOS/" && exit
+done'''
+    with open(Path(tempfile.gettempdir()) / "multichat-neustart.txt", "w") as log:
+        subprocess.Popen(["/bin/sh", "-c", script, "sh", str(os.getpid()), str(app)],
+                         start_new_session=True, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+
+
 def start_update(update, _show=True):
     """Laedt und prueft die neue Fassung, tauscht die App aus und startet sie. Danach muss sich diese hier beenden."""
     app = bundle()
@@ -112,6 +125,4 @@ def start_update(update, _show=True):
         raise OSError((e.stderr or b"").decode("utf-8", "replace").strip()[:200] or "ditto")
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    # Erst starten, wenn diese Fassung den Anschluss freigegeben hat
-    subprocess.Popen(["/bin/sh", "-c", 'while kill -0 "$1" 2>/dev/null; do sleep 0.3; done; exec /usr/bin/open "$2"', "sh", str(os.getpid()), str(app)],
-                     start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    relaunch(app)

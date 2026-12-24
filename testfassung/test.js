@@ -11,13 +11,13 @@ if (!location.search.startsWith("?obs")) addEventListener("load", async () => {
 Object.assign(I18N, LANG === "en" ? {
  "Testmodus": "Test mode",
  "MultiChat testet sich jetzt selbst. Das dauert etwa vier Minuten. Bitte so lange nichts anklicken und das Fenster offen lassen. Es ändert dabei seine Größe, startet am Ende einmal neu, und kurz ist leise Musik zu hören.": "MultiChat is now testing itself. This takes about four minutes. Please do not click anything and leave the window open. It will change its size, restart once at the end, and you will hear quiet music for a moment.",
- "Fertig, danke! Klick auf „Bericht speichern“ und schick die Datei zurück. Deine Einstellungen sind wieder wie vorher.": "Done, thank you! Click “Save report” and send the file back. Your settings are back to what they were.",
+ "Fertig, danke! Beantworte unten noch kurz die erste Frage, dann klick auf „Bericht speichern“ und schick die Datei zurück. Deine Einstellungen sind wieder wie vorher.": "Done, thank you! Please answer the first question below, then click “Save report” and send the file back. Your settings are back to what they were.",
  "Noch einmal testen": "Test again",
  "Abbrechen": "Cancel",
  "abgebrochen": "cancelled",
  "Ergebnis": "Result",
  "{0} in Ordnung, {1} Fehler, {2} nicht prüfbar": "{0} fine, {1} errors, {2} could not be checked",
- "Nur wenn du magst": "Only if you like",
+ "Kurze Fragen": "Quick questions",
  "Fenstergröße und Vollbild": "Window size and full screen",
  "ändert seine Größe nicht": "does not change its size",
  "Vollbild geht nicht": "full screen does not work",
@@ -54,6 +54,8 @@ Object.assign(I18N, LANG === "en" ? {
  "Einstellungen sind weg": "settings are gone",
  "hat sich nicht beendet": "did not quit",
  "Chat kommt nicht zurück": "chat does not come back",
+ "Chat war immer zu sehen": "Chat was always visible",
+ "Oder war die Chatfläche während des Tests zwischendurch leer?": "Or was the chat area empty at times during the test?",
  "Hörst du den Ton, wenn du ihn im Player einschaltest?": "Do you hear the sound when you turn it on in the player?",
  "Selbsttest": "Self-test",
  "Zum Ausprobieren": "Things to try",
@@ -148,11 +150,11 @@ document.body.insertAdjacentHTML("beforeend", `<dialog id="test" aria-labelledby
   <div class="set-head"><h1 id="test-title">Testmodus</h1><button type="button" id="test-close" aria-label="Schließen" title="Schließen">✕</button></div>
   <div class="test-body">
     <p class="hint dabei">MultiChat testet sich jetzt selbst. Das dauert etwa vier Minuten. Bitte so lange nichts anklicken und das Fenster offen lassen. Es ändert dabei seine Größe, startet am Ende einmal neu, und kurz ist leise Musik zu hören.</p>
-    <p class="hint danach">Fertig, danke! Klick auf „Bericht speichern“ und schick die Datei zurück. Deine Einstellungen sind wieder wie vorher.</p>
+    <p class="hint danach">Fertig, danke! Beantworte unten noch kurz die erste Frage, dann klick auf „Bericht speichern“ und schick die Datei zurück. Deine Einstellungen sind wieder wie vorher.</p>
     <h2 class="danach">Ergebnis</h2>
     <p class="danach" id="test-sum"></p>
     <ul id="test-auto"></ul>
-    <h2 class="danach">Nur wenn du magst</h2>
+    <h2 class="danach">Kurze Fragen</h2>
     <ol id="test-list" class="danach"></ol>
     <label class="field danach">Ist dir sonst etwas aufgefallen?<textarea id="test-note" rows="4" maxlength="3000" placeholder="Was hast du gemacht, und was ist passiert?"></textarea></label>
     <p class="hint danach">Im Bericht stehen dein System, die Ergebnisse, deine Notiz und technische Meldungen. Konten, Streamer und Chatnachrichten kommen nicht hinein.</p>
@@ -395,6 +397,7 @@ const SELFTEST = [
   [tr("Suche nach Updates"), async () => { try { await api("/api/update"); } catch (e) { throw /403|429/.test(e.message) ? new Skip(e.message) : e; } return ""; }],
 ];
 const TODO = [
+  ["sichtbar", tr("Chat war immer zu sehen"), tr("Oder war die Chatfläche während des Tests zwischendurch leer?")],
   ["ton", tr("Video mit Ton"), tr("Hörst du den Ton, wenn du ihn im Player einschaltest?")],
   ["twitch", tr("Bei Twitch anmelden"), tr("Nur wenn du magst. Dauert ein paar Minuten, die Anleitung steht in den Einstellungen.")],
   ["kick", tr("Bei Kick anmelden"), tr("Nur wenn du magst.")],

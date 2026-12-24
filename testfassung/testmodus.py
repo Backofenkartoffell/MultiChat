@@ -9,7 +9,6 @@ import datetime
 import os
 import platform
 import re
-import subprocess
 import sys
 import tempfile
 import threading
@@ -152,8 +151,7 @@ def auto_restart(p):
         return {"ok": False, "why": tr("MultiChat liegt nicht im Ordner „Programme“")}
     S.store.cfg["test_auto"] = {**clean_auto(p), "stage": "restart", "pid": os.getpid()}
     S.store.save()
-    subprocess.Popen(["/bin/sh", "-c", 'while kill -0 "$1" 2>/dev/null; do sleep 0.3; done; exec /usr/bin/open "$2"', "sh", str(os.getpid()), str(app)],
-                     start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    S.installer.relaunch(app)
     S.stop_soon()
     return {"ok": True}
 
