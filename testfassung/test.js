@@ -225,7 +225,7 @@ let testLive = {}, tiktokSeen = null;
 const CHANNEL = { youtube: "LofiGirl", tiktok: "skynews" };
 const chatTest = (p) => async () => {
   if (!rooms[p]) throw new Skip(tr("gerade niemand live"));
-  await until(40000, () => rooms[p].live, () => `${tr("verbindet nicht")}: ${rooms[p]?.text}`);
+  await until(40000, () => { if (rooms[p].text === tr("offline")) throw new Skip(tr("gerade niemand live")); return rooms[p].live; }, () => `${tr("verbindet nicht")}: ${rooms[p]?.text}`);
   try { await until(testLive[p] || p === "youtube" ? 40000 : 3000, () => messages.some((m) => m.platform === p && !m.system)); }
   catch { throw new Skip(tr("verbunden, aber niemand schreibt")); }
   return "";
@@ -255,7 +255,7 @@ const SELFTEST = [
     await auto("window", { full: true });
     await until(8000, () => near(innerWidth, 940) && near(innerHeight, 640), tr("kommt aus dem Vollbild nicht zurück"));
     await wait(1200);
-    await auto("window", { w: w + dw, h: h + dh });
+    await auto("window", { w: Math.min(w + dw, screen.availWidth), h: Math.min(h + dh, screen.availHeight) });
     await wait(600);
     return `${innerWidth}x${innerHeight}`;
   }],

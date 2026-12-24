@@ -2,6 +2,7 @@
 import os
 import subprocess
 import threading
+import time
 
 import AppKit
 import webview
@@ -89,7 +90,20 @@ class Frame:
         self.main = self.blur = self.before = None
 
     def hook(self):
-        pass
+        self.main.events.closed += lambda: threading.Thread(target=self._finish, daemon=True).start()
+
+    def _finish(self):
+        """Das Fenster ist zu, also Schluss. macOS verlaesst die Schleife der App erst beim naechsten Ereignis, und ohne
+        Fenster kommt vielleicht keines mehr. Dann liefe MultiChat unsichtbar weiter."""
+        def poke():
+            app = AppKit.NSApplication.sharedApplication()
+            app.stop_(None)
+            app.postEvent_atStart_(AppKit.NSEvent.otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2_(
+                AppKit.NSEventTypeApplicationDefined, (0, 0), 0, 0, 0, None, 0, 0, 0), True)
+        for _ in range(12):
+            time.sleep(0.4)
+            AppHelper.callAfter(poke)
+        os._exit(0)  # gespeichert ist laengst alles
 
     def theme(self, color):
         """Titelleiste in der Farbe des Designs, mit heller oder dunkler Schrift"""
