@@ -90,13 +90,14 @@ def tree(parents, root):
     return found
 
 
-def memory():
-    """Arbeitsspeicher von MultiChat samt eingebautem Browser in MB, so wie im Task-Manager."""
+def usage():
+    """MultiChat samt eingebautem Browser: Arbeitsspeicher in MB, so wie im Task-Manager, und bisherige Rechenzeit in Sekunden."""
     k = ctypes.WinDLL("kernel32")
     k.CreateToolhelp32Snapshot.restype = k.OpenProcess.restype = wintypes.HANDLE
     k.Process32FirstW.argtypes = k.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
     k.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
     k.CloseHandle.argtypes = [wintypes.HANDLE]
+    k.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.c_void_p] * 4
     snap, e, parents = k.CreateToolhelp32Snapshot(2, 0), ProcessEntry(), {}
     e.size = ctypes.sizeof(e)
     ok = k.Process32FirstW(snap, ctypes.byref(e))
@@ -104,7 +105,7 @@ def memory():
         parents[e.pid] = e.parent
         ok = k.Process32NextW(snap, ctypes.byref(e))
     k.CloseHandle(snap)
-    total = 0
+    total = ticks = 0
     for pid in tree(parents, k.GetCurrentProcessId()):
         h = k.OpenProcess(0x1000, False, pid)
         if not h:
@@ -115,8 +116,11 @@ def memory():
             if k.K32GetProcessMemoryInfo(h, ctypes.byref(m), size):
                 total += m.private_working or m.private
                 break
+        t = [ctypes.c_ulonglong() for _ in range(4)]  # Start, Ende, im System, im Programm
+        if k.GetProcessTimes(h, *map(ctypes.byref, t)):
+            ticks += t[2].value + t[3].value
         k.CloseHandle(h)
-    return total / 1048576
+    return total / 1048576, ticks / 1e7
 
 
 moved = None    # wird aufgerufen, wenn das Fenster bewegt oder vergroessert wurde

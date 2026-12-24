@@ -15,12 +15,13 @@ window.klar.maximized decoration, window.klar.fullscreen decoration, window.klar
 ending = False  # beim Abmelden beendet das System die App selbst
 
 
-def memory():
-    """Arbeitsspeicher von MultiChat samt WebKit in MB."""
-    parents = {}
+def usage():
+    """MultiChat samt WebKit: Arbeitsspeicher in MB und bisherige Rechenzeit in Sekunden."""
+    parents, ticks = {}, {}
     for p in Path("/proc").glob("[0-9]*"):
         try:
-            parents[int(p.name)] = int((p / "stat").read_text().rpartition(")")[2].split()[1])
+            x = (p / "stat").read_text().rpartition(")")[2].split()
+            parents[int(p.name)], ticks[int(p.name)] = int(x[1]), int(x[11]) + int(x[12])
         except (OSError, ValueError, IndexError):
             pass
     found, more = {os.getpid()}, True
@@ -34,7 +35,7 @@ def memory():
             total += next(int(x.split()[1]) for x in Path(f"/proc/{pid}/smaps_rollup").read_text().splitlines() if x.startswith("Pss:"))
         except (OSError, StopIteration, ValueError):
             pass
-    return total / 1024
+    return total / 1024, sum(ticks[p] for p in found if p in ticks) / os.sysconf("SC_CLK_TCK")
 
 
 class Frame:

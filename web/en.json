@@ -599,8 +599,6 @@
 "Zuhälter": "pimp",
 "Tier als Schimpfwort": "animal as an insult",
 "Beleidigung der Schwester": "insults the sister",
-"Arbeitsspeicher": "Memory",
-"Höchstens (MB)": "At most (MB)",
 "Automatisch": "Automatic",
 "Bewegte Emotes": "Animated emotes",
 "Aus: Emotes stehen still. Das spart auf alten Rechnern Leistung und Speicher.": "Off: emotes stand still. This saves performance and memory on old computers.",
@@ -610,5 +608,11 @@
 "Deine Speichergrenze von {0} MB ist zu niedrig, MultiChat braucht gerade {1} MB. Der Chat könnte dadurch ruckeln.": "Your memory limit of {0} MB is too low, MultiChat needs {1} MB right now. This could make the chat stutter.",
 "Ohne Video braucht es deutlich weniger.": "Without video it needs much less.",
 "Auf {0} MB erhöhen": "Raise to {0} MB",
-"Ignorieren": "Ignore"
+"Ignorieren": "Ignore",
+"Leistung": "Performance",
+"Arbeitsspeicher höchstens (MB)": "Memory at most (MB)",
+"Auslastung oben anzeigen": "Show usage at the top",
+"Zeigt in der oberen Leiste, wie viel Prozessor und Arbeitsspeicher MultiChat braucht und wie viele Nachrichten pro Sekunde kommen.": "Shows in the top bar how much CPU and memory MultiChat uses and how many messages arrive per second.",
+"{0} Nachr./s": "{0} msg/s",
+"Auslastung durch MultiChat, Video und Emotes mitgerechnet": "Usage by MultiChat, including video and emotes"
 }

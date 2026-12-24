@@ -860,7 +860,7 @@ def prefs():
     c = store.cfg
     return {"lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "muted": c.get("muted", []), "side_events": c.get("side_events", False), "hover": c.get("hover", True), "mentions": c.get("mentions", True), "insults": c.get("insults", False), "insults_tr": c.get("insults_tr", True), "suggest": c.get("suggest", True),
            "stream": c.get("stream", False), "mod": c.get("mod", True), "bttv": c.get("bttv", True),
-           "ffz": c.get("ffz", True), "seventv": c.get("seventv", True), "emote_anim": c.get("emote_anim", True), "ram": c.get("ram", 0), "ram_ignore": c.get("ram_ignore", 0),
+           "ffz": c.get("ffz", True), "seventv": c.get("seventv", True), "emote_anim": c.get("emote_anim", True), "ram": c.get("ram", 0), "stats": c.get("stats", False), "ram_ignore": c.get("ram_ignore", 0),
            "head_hidden": c.get("head_hidden", False), "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320),
            "side_height": c.get("side_height", 35),
            "chat_pos": c.get("chat_pos", "bottom"), "video": c.get("video", ""), "on_close": c.get("on_close", "ask"), "tray": c.get("tray", True),
@@ -940,7 +940,7 @@ def post_config(p):
                 store.cfg[key] = str(p[key])[:1000]
         if "muted" in p:
             store.cfg["muted"] = clean_muted(p["muted"])
-        for key in ("hover", "mentions", "insults", "insults_tr", "suggest", "stream", "mod", "bttv", "ffz", "seventv", "emote_anim", "tray", "head_hidden", "side_hidden", "side_events", "name_colors", "zebra", "anim"):
+        for key in ("hover", "mentions", "insults", "insults_tr", "suggest", "stream", "mod", "bttv", "ffz", "seventv", "emote_anim", "stats", "tray", "head_hidden", "side_hidden", "side_events", "name_colors", "zebra", "anim"):
             if key in p:
                 store.cfg[key] = bool(p[key])
         for key, low, high in (("side_width", 220, 1600), ("side_height", 12, 80), ("video_h", 15, 85), ("video_w", 15, 85),
@@ -1450,7 +1450,8 @@ class Handler(BaseHTTPRequestHandler):
                 now = str(revision)
             self.reply(200, {"revision": now})
         elif u.path == "/api/memory":
-            self.reply(200, {"mb": round(fenster.memory())})
+            mb, cpu = fenster.usage()  # cpu zaehlt hoch, die Seite rechnet daraus den Anteil
+            self.reply(200, {"mb": round(mb), "cpu": round(cpu, 2), "at": time.monotonic(), "cores": os.cpu_count() or 1})
         elif u.path == "/api/obs":
             self.reply(200, obs_status())
         elif u.path == "/api/online":

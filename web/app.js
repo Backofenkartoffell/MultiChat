@@ -87,7 +87,7 @@ async function api(path, body) {
   return d;
 }
 
-const prefs = { words: "", people: "", muted: [], side_events: false, hover: true, mentions: true, insults: false, insults_tr: true, suggest: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, emote_anim: true, ram: 0, ram_ignore: 0, head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
+const prefs = { words: "", people: "", muted: [], side_events: false, hover: true, mentions: true, insults: false, insults_tr: true, suggest: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, emote_anim: true, ram: 0, ram_ignore: 0, stats: false, head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
 let state = { channels: {}, streamers: [], users: {}, setup: {} };
 const PLATFORMS = ["twitch", "kick", "youtube", "tiktok"];
 const WRITE = ["twitch", "kick", "youtube"]; // TikTok laesst Programme nur mitlesen
@@ -278,7 +278,7 @@ function push(m) {
   m.platform = m.room.platform;
   if (m.id && byId.has(m.platform + m.id)) return;
   m.name = m.name || "";
-  countVote(m);
+  countVote(m); rate++;
   if (m.event && !DOCK) eventlog(m);
   if (m.quiet && VIEW !== "events") m.event = m.label = ""; // Raids und Spenden auf YouTube faerbt nur das Event-Dock
   const node = m.node = el("div", { class: "msg " + m.platform + (m.system ? " system" : "") + (m.event ? " event " + m.event : "") + ((alt = !alt) ? " alt" : "") });
@@ -1559,6 +1559,7 @@ function header() {
   // Strich, Symbol, Status und Zuschauer. Alles Weitere steht im Tooltip.
   const active = state.streamers.find((x) => x.id === state.active), lives = active ? livesOf(active) : [];
   const counts = [];
+  const stats = $("stats"); // steht rechts daneben und bleibt
   $("conns").replaceChildren(...used.map((p) => {
     const r = rooms[p], u = state.users[p], down = gone(p), live = !down && r.live && lives.includes(p), views = live ? r.views ?? liveNow[state.active]?.[p] ?? -1 : -1;
     // Immer drei Zeilen, damit alle Plattformen gleich hoch sind
@@ -1576,7 +1577,7 @@ function header() {
     c.setAttribute("role", "img"); c.setAttribute("aria-label", n.title);
     counts.push(c);
     return n;
-  }));
+  }), stats);
   $("counts").replaceChildren(...counts);
   showDots(); followStream();
 }
@@ -2118,6 +2119,29 @@ watchOnline(20000);
 addEventListener("offline", () => watchOnline(0));
 addEventListener("online", () => watchOnline(0));
 
+/* ---------- Auslastung in der oberen Leiste ---------- */
+let rate = 0, last = null, statsTimer = 0;
+async function showStats() {
+  clearTimeout(statsTimer);
+  const box = $("stats"), on = prefs.stats && !DOCK;
+  box.hidden = !on;
+  if (!on) { last = null; return; }
+  if (!document.hidden && !prefs.head_hidden) try { // sieht gerade niemand, dann auch nicht messen
+    const d = await api("/api/memory"), now = performance.now(), sec = last ? d.at - last.at : 0;
+    if (sec > 1) {
+      const cpu = Math.max(0, Math.min(100, (d.cpu - last.cpu) / sec / d.cores * 100)), per = (rate - last.rate) / ((now - last.now) / 1000);
+      const texts = [`CPU ${cpu < 10 ? cpu.toFixed(1) : Math.round(cpu)} %`, d.mb < 1000 ? `${d.mb} MB` : `${(d.mb / 1024).toFixed(1)} GB`, tr("{0} Nachr./s", per < 10 ? per.toFixed(1) : Math.round(per))];
+      [...box.children].forEach((n, i) => { n.textContent = LANG === "de" ? texts[i].replace(/(\d)\.(\d)/, "$1,$2") : texts[i]; });
+      box.title = tr("Auslastung durch MultiChat, Video und Emotes mitgerechnet");
+      box.setAttribute("aria-label", [...box.children].map((n) => n.textContent).join(", "));
+    }
+    if (!last || sec > 1) last = { ...d, now, rate };
+  } catch { /* naechster Versuch folgt */ }
+  else last = null; // nach einer Pause neu anfangen
+  clearTimeout(statsTimer);
+  statsTimer = setTimeout(showStats, 3000);
+}
+
 /* ---------- Arbeitsspeicher begrenzen ---------- */
 // Nur mit eingetragener Grenze. Eine harte Grenze kennt der eingebaute Browser nicht, darum wird stufenweise gespart.
 let calm = 0, over = 0, trimmed = 0, ramSeen = 0;
@@ -2189,6 +2213,7 @@ function applyState(next) {
   if (muted !== JSON.stringify(prefs.muted) || !old.setup.kick_redirect) showMuted();
   if (prefs.insults) loadInsults();
   newLimit();
+  if ($("stats").hidden === prefs.stats) showStats();
   swapEmotes();
   if (marks !== marksOf()) { messages.forEach(markHit); card?.showMute?.(); }
   header(); showLogins(); showNews();
@@ -2358,7 +2383,7 @@ $("add-streamer").onclick = addStreamer;
 function openSetup(tab = "channels") {
   draft = structuredClone(state.streamers); showDraft();
   showPrivate();
-  f.lang.value = LANG; f.hover.checked = prefs.hover; f.emote_anim.checked = prefs.emote_anim; f.ram.value = prefs.ram || ""; f.mentions.checked = prefs.mentions; f.insults.checked = prefs.insults; f.insults_tr.checked = prefs.insults_tr; f.insults_tr.disabled = !prefs.insults; f.suggest.checked = prefs.suggest; for (const k of Object.values(EXTRA)) f[k].checked = prefs[k]; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos; f.on_close.value = prefs.on_close; f.tray.checked = prefs.tray; f.on_close.disabled = !prefs.tray;
+  f.lang.value = LANG; f.hover.checked = prefs.hover; f.emote_anim.checked = prefs.emote_anim; f.ram.value = prefs.ram || ""; f.stats.checked = prefs.stats; f.mentions.checked = prefs.mentions; f.insults.checked = prefs.insults; f.insults_tr.checked = prefs.insults_tr; f.insults_tr.disabled = !prefs.insults; f.suggest.checked = prefs.suggest; for (const k of Object.values(EXTRA)) f[k].checked = prefs[k]; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos; f.on_close.value = prefs.on_close; f.tray.checked = prefs.tray; f.on_close.disabled = !prefs.tray;
   f.theme.value = prefs.theme; f.accent.value = prefs.accent; f.name_colors.checked = prefs.name_colors; f.zebra.checked = prefs.zebra;
   f.anim.checked = prefs.anim;
   for (const [n] of ANIMS) f["move_" + n].checked = !prefs.anim_off.split(",").includes(n);
@@ -2377,7 +2402,7 @@ function openSetup(tab = "channels") {
 }
 async function saveSetup() {
   applyState(await sendConfig({
-    lang: f.lang.value, hover: f.hover.checked, emote_anim: f.emote_anim.checked, ram: Math.round(+f.ram.value) || 0, mentions: f.mentions.checked, insults: f.insults.checked, insults_tr: f.insults_tr.checked, suggest: f.suggest.checked, ...Object.fromEntries(Object.values(EXTRA).map((k) => [k, f[k].checked])), side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, on_close: f.on_close.value, tray: f.tray.checked, ...design(),
+    lang: f.lang.value, hover: f.hover.checked, emote_anim: f.emote_anim.checked, stats: f.stats.checked, ram: Math.round(+f.ram.value) || 0, mentions: f.mentions.checked, insults: f.insults.checked, insults_tr: f.insults_tr.checked, suggest: f.suggest.checked, ...Object.fromEntries(Object.values(EXTRA).map((k) => [k, f[k].checked])), side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, on_close: f.on_close.value, tray: f.tray.checked, ...design(),
     streamers: cleanDraft(),
     ...Object.fromEntries(PRIVATE.filter((k) => !f[k].disabled).map((k) => [k, f[k].value])),
   }));

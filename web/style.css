@@ -88,6 +88,8 @@ body:not(.nohead) #counts { display: none; }
 .conn.onair span { font-weight: 600; }
 .conn.off { border-left-color: var(--line); }
 .conn.off .logo { opacity: .45; }
+#stats { --c: var(--dim); color: var(--dim); font-variant-numeric: tabular-nums; min-width: 82px; }
+#stats:has(> :empty) { opacity: 0; } /* bis die erste Messung da ist */
 
 /* Kleiner Griff mittig unter der Kopfzeile, klappt sie weg */
 #foldline { position: relative; height: 0; z-index: 3; display: flex; justify-content: center; align-items: flex-start; gap: 5px; }

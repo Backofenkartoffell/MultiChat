@@ -24,7 +24,7 @@
 <header>
   <button id="streamer" aria-haspopup="menu" aria-expanded="false" title="Streamer wechseln"></button>
   <div id="streamer-menu" role="menu" aria-label="Streamer wechseln" hidden></div>
-  <div id="conns"></div>
+  <div id="conns"><div id="stats" class="conn" role="img" hidden><span></span><span></span><span></span></div></div>
   <div class="filters">
     <select id="video" aria-label="Stream anzeigen"></select>
     <select id="filter" aria-label="Chats filtern"></select>
@@ -199,8 +199,9 @@
             <select name="on_close"><option value="ask">Nachfragen</option><option value="tray">Neben der Uhr weiterlaufen</option><option value="quit">Ganz beenden</option></select>
           </label>
         </fieldset>
-        <fieldset><legend>Arbeitsspeicher</legend>
-          <label class="field">Höchstens (MB)<input name="ram" type="number" min="300" max="64000" step="50" placeholder="Automatisch"><small>Leer lassen ist richtig für fast alle: MultiChat nimmt sich, was es braucht. Mit einem Wert versucht es, darunter zu bleiben, erst mit kürzerem Chatverlauf, dann mit Emotes als Standbild.</small><small><b>Richtwert: mindestens 400 MB ohne Video, mindestens 800 MB mit Video. Bei sehr großen Chats besser etwas mehr.</b></small></label>
+        <fieldset><legend>Leistung</legend>
+          <label class="check"><input type="checkbox" name="stats"><span>Auslastung oben anzeigen<small>Zeigt in der oberen Leiste, wie viel Prozessor und Arbeitsspeicher MultiChat braucht und wie viele Nachrichten pro Sekunde kommen.</small></span></label>
+          <label class="field">Arbeitsspeicher höchstens (MB)<input name="ram" type="number" min="300" max="64000" step="50" placeholder="Automatisch"><small>Leer lassen ist richtig für fast alle: MultiChat nimmt sich, was es braucht. Mit einem Wert versucht es, darunter zu bleiben, erst mit kürzerem Chatverlauf, dann mit Emotes als Standbild.</small><small><b>Richtwert: mindestens 400 MB ohne Video, mindestens 800 MB mit Video. Bei sehr großen Chats besser etwas mehr.</b></small></label>
           <p class="hint" id="ram-now"></p>
         </fieldset>
         <fieldset><legend>Hilfe</legend>
