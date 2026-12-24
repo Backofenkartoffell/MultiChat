@@ -9,12 +9,15 @@ import sys
 import threading
 import time
 
-faulthandler.enable()
-faulthandler.dump_traceback_later(230, exit=True)
+faulthandler.enable(file=sys.__stderr__)
+faulthandler.dump_traceback_later(230, exit=True, file=sys.__stderr__)
 start = time.time()
 sys.dont_write_bytecode = True
 sys.path.insert(0, sys.argv[1])
 import server  # noqa: E402
+print(f"Server geladen nach {time.time() - start:.1f} s", flush=True)
+import webview  # noqa: E402
+print(f"Fensterbaukasten geladen nach {time.time() - start:.1f} s", flush=True)
 import fenster  # noqa: E402
 import installer  # noqa: E402
 
@@ -32,7 +35,7 @@ def scene():
         if server.window:
             break
         if i in (30, 100, 180):  # woran haengt es?
-            faulthandler.dump_traceback(all_threads=True)
+            faulthandler.dump_traceback(file=sys.__stderr__, all_threads=True)
         time.sleep(0.5)
     check("Fenster geht auf", bool(server.window), f"nach {time.time() - start:.0f} s")
     if not server.window:

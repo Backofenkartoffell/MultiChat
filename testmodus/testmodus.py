@@ -34,6 +34,9 @@ class Log:
         if self.out:
             self.out.flush()
 
+    def __getattr__(self, name):  # alles andere, etwa fileno, kann nur die echte Ausgabe
+        return getattr(self.__dict__.get("out"), name)
+
 
 def clean_test(raw):
     """Antworten: {Frage: "ja" | "nein" | "weg"} und eine Notiz"""
