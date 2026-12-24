@@ -1125,7 +1125,7 @@ def ask_leave(_):
 
 def leave(mode):
     """Fenster weg. Beim Beenden laeuft MultiChat nur weiter, wenn OBS gerade das Dock benutzt."""
-    global visible, in_tray
+    global visible, in_tray, greeted
     if not tray_on():
         mode = "quit"
     if mode == "quit" and not obs_alive():
@@ -1144,6 +1144,7 @@ def leave(mode):
         frame.pause(True)
     else:
         in_tray = visible = False
+        greeted = False  # laeuft nur noch fuer OBS weiter, das naechste Oeffnen ist wieder ein Start
         window.hide()
         tray.hide(window.native)
         window.load_html("")

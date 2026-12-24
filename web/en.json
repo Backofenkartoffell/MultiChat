@@ -561,5 +561,6 @@
 "{0} hat hier noch nichts geschrieben.": "{0} hasn't written here yet.",
 "Je Streamer ein Profil, trag nur die Plattformen ein, die er nutzt. Oben links im Fenster wechselst du zwischen ihnen. Mit den Pfeilen legst du ihre Reihenfolge fest. Zum Mitlesen reicht das, zum Schreiben und Moderieren meldest du dich bei der Plattform an.": "One profile per streamer. Only fill in the platforms they use. Switch between them at the top left of the window. Use the arrows to set their order. That is enough for reading. To write and moderate, sign in to the platform.",
 "Nach oben": "Move up",
-"Nach unten": "Move down"
+"Nach unten": "Move down",
+"Ziehen ändert die Größe, Doppelklick passt sie dem Video an": "Drag to resize, double-click to fit the video"
 }

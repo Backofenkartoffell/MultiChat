@@ -421,7 +421,21 @@ function showAnimation(d) {
   pace = PACE[d.anim_speed] || 1;
   document.documentElement.style.setProperty("--pace", pace);
 }
-$("splash").addEventListener("animationend", (e) => { if (e.target === $("splash")) e.target.remove(); });
+// Startbild: Beim Programmstart setzt es der Server. Kommt das Fenster von neben der Uhr zurueck, spielt es noch einmal.
+const splashNew = $("splash").cloneNode(true);
+const splashEnds = (n) => n.addEventListener("animationend", (e) => { if (e.target === n) n.remove(); });
+splashEnds($("splash"));
+// ready: liegt schon still bereit, waehrend das Fenster weg ist. So blitzt beim Zurueckholen nicht erst der Chat auf.
+function splash(ready) {
+  $("splash")?.remove();
+  if (!moves("start")) return;
+  const n = splashNew.cloneNode(true);
+  n.hidden = false;
+  n.className = ready ? "always ready" : "always";
+  n.style.setProperty("--pace", pace);
+  splashEnds(n);
+  document.body.prepend(n);
+}
 // Setzt eine Klasse nur fuer die Dauer ihrer Animation, damit sie beim Filtern nicht noch einmal ablaeuft
 function animate(node, name) {
   node.classList.add(name);
@@ -1833,6 +1847,19 @@ function setVideo(key, percent) {
   chatBox.style.setProperty(key === "video_h" ? "--vh" : "--vw", v + "%");
   return v;
 }
+// Unter 400 x 300 spielt Twitch nicht zuverlaessig. Ein kleineres Video rechnet darum innen mit 300 Zeilen und wird verkleinert gezeigt.
+function fitFrame() {
+  const box = $("player"), f = box.querySelector("iframe");
+  if (!f || !box.clientWidth || !box.clientHeight) return;
+  const w = Math.min(box.clientWidth, box.clientHeight * 16 / 9), inner = Math.max(w, 300 * 16 / 9);
+  Object.assign(f.style, { width: inner + "px", height: inner * 9 / 16 + "px", scale: w / inner });
+}
+new ResizeObserver(fitFrame).observe($("player"));
+// Groesse in Prozent, bei der das Video den Bereich genau fuellt. null: geht in diesem Fenster nicht
+function fitVideo() {
+  const { width, height } = chatBox.getBoundingClientRect(), v = direction() === "column" ? width * 9 / 16 / height * 100 : height * 16 / 9 / width * 100;
+  return v >= 15 && v <= 85 ? v : null;
+}
 vsplit.onpointerdown = (e) => {
   if (e.button) return;
   e.preventDefault();
@@ -1844,7 +1871,8 @@ vsplit.onpointermove = (e) => {
   if (!vdrag) return;
   const b = chatBox.getBoundingClientRect(), d = direction();
   const part = d === "column" ? (e.clientY - b.top) / b.height : d === "row" ? (e.clientX - b.left) / b.width : (b.right - e.clientX) / b.width;
-  vdrag.value = setVideo(vdrag.key, part * 100);
+  const fit = fitVideo();
+  vdrag.value = setVideo(vdrag.key, fit && Math.abs(part * 100 - fit) < 2 ? fit : part * 100); // rastet ein, wo nichts uebrig bleibt
 };
 vsplit.onlostpointercapture = () => {
   if (!vdrag) return;
@@ -1853,7 +1881,7 @@ vsplit.onlostpointercapture = () => {
   vsplit.classList.remove("drag"); document.body.classList.remove("resizing");
   if (value !== prefs[key]) savePrefs({ [key]: value });
 };
-vsplit.ondblclick = () => savePrefs(sizeKey() === "video_h" ? { video_h: 42 } : { video_w: 65 });
+vsplit.ondblclick = () => { const key = sizeKey(); savePrefs({ [key]: setVideo(key, fitVideo() ?? (key === "video_h" ? 42 : 65)) }); };
 vsplit.onkeydown = (e) => {
   const d = direction(), grow = { column: "ArrowDown", row: "ArrowRight", "row-reverse": "ArrowLeft" }[d], shrink = { column: "ArrowUp", row: "ArrowLeft", "row-reverse": "ArrowRight" }[d];
   if (e.key !== grow && e.key !== shrink) return;
@@ -1905,7 +1933,10 @@ async function showVideo(force) {
     : p === "kick" ? `https://player.kick.com/${encodeURIComponent(ch)}?muted=true`
     : `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ch)}?autoplay=1&mute=1` });
   if (p === "youtube") f.referrerPolicy = "strict-origin-when-cross-origin"; // ohne Herkunft verweigert YouTube das Einbetten
+  f.className = "wait";
+  f.onload = () => { f.className = ""; };
   $("player").append(f);
+  fitFrame();
   videoMode = "play";
   followStream();
 }
@@ -2246,7 +2277,7 @@ function askLeave() {
   $("leave-tray").focus();
   return true;
 }
-function setAway(away) { if (away) { videoRun++; videoMode = ""; $("player").replaceChildren(); } else if ($("video").value) showVideo(); }
+function setAway(away) { splash(away); if (away) { videoRun++; videoMode = ""; $("player").replaceChildren(); } else if ($("video").value) showVideo(); }
 for (const mode of ["tray", "quit"]) $("leave-" + mode).onclick = async () => {
   $("leave").close();
   try { await api("/api/window", { action: "leave", mode }); } catch (e) { toast(e.message, true); }

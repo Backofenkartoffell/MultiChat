@@ -22,6 +22,9 @@
   --dim: #b4bbc8; --hit: #ffbf4738; --zebra: #ffffff0b;
 }
 :root { --accent: #a970ff; --on-accent: #14161a; }
+/* Grund der Griffe zum Ein- und Ausklappen. Sie liegen auch auf Chat und Video, bei Glas scheint das durch. */
+body { --grip: var(--solid); }
+[data-theme=glass] body { --grip: #12161f59; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { overflow: hidden; } /* das Fenster selbst rollt nie, sonst blitzen bei Bewegungen Scrollbalken auf */
@@ -79,7 +82,7 @@ body:not(.nohead) #counts { display: none; }
 .count.onair { color: var(--text); font-weight: 600; }
 .count:not(.onair) .logo { opacity: .5; }
 #titlebar #counts { margin-left: 10px; }
-#foldline #counts { position: absolute; left: 12px; top: 0; height: 30px; max-width: calc(50% - 47px); font-size: 11.5px; line-height: 13px; flex-wrap: wrap; align-content: center; overflow: hidden; }
+#foldline #counts { position: absolute; left: 12px; top: 0; height: 30px; max-width: calc(50% - 62px); font-size: 11.5px; line-height: 13px; flex-wrap: wrap; align-content: center; overflow: hidden; }
 #foldline #counts.float { left: 0; padding: 0 10px; height: auto; min-height: 24px; background: var(--solid); border: 1px solid var(--line); border-width: 0 1px 1px 0; border-radius: 0 0 9px 0; }
 .conn.onair { color: var(--text); }
 .conn.onair span { font-weight: 600; }
@@ -88,22 +91,19 @@ body:not(.nohead) #counts { display: none; }
 
 /* Kleiner Griff mittig unter der Kopfzeile, klappt sie weg */
 #foldline { position: relative; height: 0; z-index: 3; display: flex; justify-content: center; align-items: flex-start; gap: 5px; }
-#foldline button { --tone: 20%; flex: none; --high: 15px; height: round(var(--high), 1px); margin-top: -1px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 5px; background: linear-gradient(color-mix(in srgb, var(--accent) var(--tone), transparent) 0 0), var(--solid); border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--solid)); border-top: 0; border-radius: 0 0 9px 9px; color: color-mix(in srgb, var(--accent) 45%, var(--text)); font-size: 12px; }
+#foldline button { --tone: 20%; flex: none; width: 88px; height: 22px; margin-top: -1px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 5px; background: linear-gradient(color-mix(in srgb, var(--accent) var(--tone), transparent) 0 0), var(--grip); border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--grip)); border-top: 0; border-radius: 0 0 9px 9px; color: color-mix(in srgb, var(--accent) 45%, var(--text)); font-size: 12px; }
 #foldline button:hover, #foldline button:focus-visible { --tone: 42%; border-color: var(--accent); color: var(--text); }
 #foldline button svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-#fold { width: 58px; }
 #fold svg { width: 18px; height: 9px; }
 #fold-mod svg { width: 14px; height: 14px; }
 body:not(.nohead) #fold-mod { display: none; }
 body.nohead:not(.sliding) header { display: none; }
 /* Beim Ein- und Ausklappen nur ganze Pixel, sonst zittert der Text im Chat */
 @property --up { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --high { syntax: "<length>"; inherits: false; initial-value: 15px; }
 @property --pad { syntax: "<length>"; inherits: false; initial-value: 7px; }
 body.sliding header { margin-top: calc(-1 * round(var(--up), 1px)); clip-path: inset(round(var(--up), 1px) 0 0 0); }
-.nohead #foldline button { --high: 24px; }
 .nohead #fold svg { transform: scaleY(-1); }
-.nohead #fold-mod { position: absolute; left: calc(50% + 34px); padding: 0 11px; } /* so bleibt der Griff in der Mitte */
+.nohead #fold-mod { position: absolute; left: calc(50% + 49px); } /* so bleibt der Griff in der Mitte */
 #foldline #fold-mod[aria-pressed=true] { --tone: 38%; color: var(--text); }
 #fold-mod[aria-pressed=false] .tick { display: none; }
 main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 7px min(var(--side, 320px), 65vw); }
@@ -119,8 +119,8 @@ main.sliding { overflow: clip; }
 .noside #toggle-side { translate: -27px 0; }
 body:not(.nomod, .dock) .noside .msg .tools { margin-right: 16px; }
 /* Der Pfeil sitzt an der Trennlinie: > klappt die Seitenleiste weg, < holt sie zurueck. Im schmalen Fenster v und ^ */
-#toggle-side { --tone: 20%; position: relative; z-index: 4; place-self: center start; width: 15px; height: 58px; padding: 0; display: grid; place-items: center; background: linear-gradient(color-mix(in srgb, var(--accent) var(--tone), transparent) 0 0), var(--solid); border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--solid)); border-left: 0; border-radius: 0 9px 9px 0; color: color-mix(in srgb, var(--accent) 45%, var(--text)); }
-.noside #toggle-side { border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--solid)); border-right: 0; border-radius: 9px 0 0 9px; }
+#toggle-side { --tone: 20%; position: relative; z-index: 4; place-self: center start; width: 15px; height: 58px; padding: 0; display: grid; place-items: center; background: linear-gradient(color-mix(in srgb, var(--accent) var(--tone), transparent) 0 0), var(--grip); border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--grip)); border-left: 0; border-radius: 0 9px 9px 0; color: color-mix(in srgb, var(--accent) 45%, var(--text)); }
+.noside #toggle-side { border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--grip)); border-right: 0; border-radius: 9px 0 0 9px; }
 #toggle-side:hover, #toggle-side:focus-visible { --tone: 42%; border-color: var(--accent); color: var(--text); }
 #toggle-side svg { width: 9px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #toggle-side[aria-expanded=false] svg { transform: scaleX(-1); }
@@ -128,7 +128,7 @@ body:not(.nomod, .dock) .noside .msg .tools { margin-right: 16px; }
 .chat[data-pos=right] { flex-direction: row; }
 .chat[data-pos=left] { flex-direction: row-reverse; }
 .chatcol { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-#player { flex: 0 0 var(--vh, 42%); min-width: 0; min-height: 0; background: #000; }
+#player { flex: 0 0 var(--vh, 42%); min-width: 0; min-height: 0; background: var(--bg); position: relative; overflow: clip; }
 .chat:not([data-pos=bottom]) #player { flex-basis: var(--vw, 65%); }
 #vsplit { flex: 0 0 7px; cursor: row-resize; background: var(--panel); border: solid var(--line); border-width: 1px 0; touch-action: none; }
 .chat:not([data-pos=bottom]) #vsplit { cursor: col-resize; border-width: 0 1px; }
@@ -144,10 +144,12 @@ body:not(.nomod, .dock) .noside .msg .tools { margin-right: 16px; }
 @container (max-height: 130px) { .offline p { display: none; } }
 /* Suche oben im Chat. Liegt der Griff der oberen Leiste darueber (.under), braucht er etwas Platz. */
 .searchbar { flex: none; --pad: 7px; padding: round(var(--pad), 1px) 12px 7px; border-bottom: 1px solid var(--line); }
-.searchbar.under { --pad: 21px; }
-.nohead .searchbar.under { --pad: 30px; }
+.searchbar.under { --pad: 28px; }
 #search { display: block; width: 100%; }
-#player iframe { width: 100%; height: 100%; border: 0; display: block; }
+/* Genau 16:9, damit der Player keine schwarzen Balken malt (Groesse setzt fitFrame). Was uebrig bleibt, hat die Farbe des Designs. */
+#player iframe { position: absolute; left: 50%; top: 50%; translate: -50% -50%; border: 0; display: block; }
+#player iframe.wait { opacity: 0; } /* bis die Seite des Players da ist, waere er weiss */
+.an-video #player iframe { transition: opacity calc(.25s * var(--pace, 1)); }
 .logwrap { background: var(--bg); position: relative; flex: 1; min-height: 0; }
 #log, #font-sample { font-size: var(--chat, 14px); }
 #font-sample { padding: 8px 12px; margin: 0 0 18px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; white-space: nowrap; }
@@ -364,8 +366,8 @@ a { color: var(--link); }
   main.noside { grid-template-rows: minmax(0, 1fr) 0 0; }
   #resizer, #toggle-side { grid-area: 2 / 1; }
   aside { grid-area: 3 / 1; }
-  #toggle-side { place-self: start end; margin-right: 14px; width: 58px; height: 15px; border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--solid)); border-top: 0; border-radius: 0 0 9px 9px; }
-  .noside #toggle-side { border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--solid)); border-bottom: 0; border-radius: 9px 9px 0 0; }
+  #toggle-side { place-self: start end; margin-right: 14px; width: 58px; height: 15px; border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--grip)); border-top: 0; border-radius: 0 0 9px 9px; }
+  .noside #toggle-side { border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--grip)); border-bottom: 0; border-radius: 9px 9px 0 0; }
   .noside #toggle-side { translate: 0 calc(-15px - var(--low, 55px)); }
   #toggle-side svg { transform: rotate(90deg); height: 16px; }
   #toggle-side[aria-expanded=false] svg { transform: rotate(-90deg); }
@@ -642,7 +644,6 @@ html.round:not(:has(body.maximized, body.full)) { clip-path: inset(0 round 12px)
 .an-bars #poll-bars i { transition: width calc(.35s * var(--pace, 1)) ease-out; }
 .an-notices .toast { animation: slide-in calc(.2s * var(--pace, 1)) ease-out; }
 .an-notices .offline { animation: fade-in calc(.3s * var(--pace, 1)) ease-out; }
-.an-bars #foldline button { transition: --high calc(.26s * var(--pace, 1)) cubic-bezier(.35, .05, .2, 1); }
 .an-bars #fold-mod { animation: fade-in calc(.26s * var(--pace, 1)) ease-out; }
 .an-bars #counts { --way: 24px; transition: opacity calc(.26s * var(--pace, 1)), translate calc(.26s * var(--pace, 1)) cubic-bezier(.35, .05, .2, 1), display calc(.26s * var(--pace, 1)) allow-discrete; }
 .an-bars #foldline #counts { --way: -24px; }
@@ -691,6 +692,7 @@ body:not(.an-dialogs) #tour-spot, body:not(.an-bars) #titlebar { transition: non
 #splash .l2 { animation-delay: calc(.28s * var(--pace, 1)); }
 #splash .l3 { animation-delay: calc(.4s * var(--pace, 1)); }
 #splash b { font-size: 19px; font-weight: 600; letter-spacing: .02em; animation: splash-line calc(.36s * var(--pace, 1)) ease-out calc(.5s * var(--pace, 1)) both; --rise: 10px; }
+#splash.ready, #splash.ready * { animation-play-state: paused; }
 @keyframes splash-logo { from { opacity: 0; scale: .7; } }
 @keyframes splash-line { from { opacity: 0; translate: 0 var(--rise, 190px); } }
 @keyframes splash-out { to { opacity: 0; scale: 1.04; } }
