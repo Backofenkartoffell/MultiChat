@@ -614,5 +614,7 @@
 "Auslastung oben anzeigen": "Show usage at the top",
 "Zeigt in der oberen Leiste, wie viel Prozessor und Arbeitsspeicher MultiChat braucht und wie viele Nachrichten pro Sekunde kommen.": "Shows in the top bar how much CPU and memory MultiChat uses and how many messages arrive per second.",
 "{0} Nachr./s": "{0} msg/s",
-"Auslastung durch MultiChat, Video und Emotes mitgerechnet": "Usage by MultiChat, including video and emotes"
+"Auslastung durch MultiChat, Video und Emotes mitgerechnet": "Usage by MultiChat, including video and emotes",
+"Beides": "Both",
+"Mod-Aktionen und Events erscheinen hier zusammen.": "Mod actions and events appear here together."
 }

@@ -87,7 +87,7 @@ async function api(path, body) {
   return d;
 }
 
-const prefs = { words: "", people: "", muted: [], side_events: false, hover: true, mentions: true, insults: false, insults_tr: true, suggest: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, emote_anim: true, ram: 0, ram_ignore: 0, stats: false, head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
+const prefs = { words: "", people: "", muted: [], side_log: "mod", hover: true, mentions: true, insults: false, insults_tr: true, suggest: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, emote_anim: true, ram: 0, ram_ignore: 0, stats: false, head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
 let state = { channels: {}, streamers: [], users: {}, setup: {} };
 const PLATFORMS = ["twitch", "kick", "youtube", "tiktok"];
 const WRITE = ["twitch", "kick", "youtube"]; // TikTok laesst Programme nur mitlesen
@@ -603,32 +603,63 @@ async function act(action, m, extra = {}) {
   } catch (e) { toast(e.message, true); return false; }
 }
 
-// Dieselben Events wie im eigenen Dock von OBS, hier in der Seitenleiste neben dem Mod-Protokoll
+/* Seitenleiste: Mod-Protokoll, Events oder beides nach der Zeit gemischt. Jeder Eintrag steht in seiner Liste und noch einmal in "Beides". */
+const LOGS = { mod: "modlog", events: "eventlog", both: "bothlog" };
+function addLog(kind, make) {
+  for (const [id, max] of [[LOGS[kind], 200], ["bothlog", 400]]) {
+    const box = $(id), row = make();
+    box.querySelector(".empty")?.remove();
+    if (moves("mod")) animate(row, "new");
+    box.prepend(row);
+    while (box.children.length > max) box.lastChild.remove();
+  }
+}
+function clearLogs() {
+  const text = { modlog: tr("Bans, Timeouts und gelöschte Nachrichten erscheinen hier."), eventlog: tr("Subs, Bits, Kicks und Raids erscheinen hier."), bothlog: tr("Mod-Aktionen und Events erscheinen hier zusammen.") };
+  for (const id in text) $(id).replaceChildren(el("p", { class: "empty" }, text[id]));
+}
+// Dieselben Events wie im eigenen Dock von OBS
 function eventlog(m) {
-  $("eventlog").querySelector(".empty")?.remove();
-  const row = el("div", { class: `entry ${m.platform} event ${m.event}` }, el("time", {}, clock(m.time) + " "), logo(m.platform),
-    el("span", { class: "gift" }, m.label), m.system ? "" : el("b", {}, m.name + " "), m.text);
-  if (moves("mod")) animate(row, "new");
-  $("eventlog").prepend(row);
-  while ($("eventlog").children.length > 200) $("eventlog").lastChild.remove();
+  addLog("events", () => el("div", { class: `entry ${m.platform} event ${m.event}` }, el("time", {}, clock(m.time) + " "), logo(m.platform),
+    el("span", { class: "gift" }, m.label), m.system ? "" : el("b", {}, m.name + " "), m.text));
 }
-function showLogTab() {
-  const events = prefs.side_events && !DOCK;
-  $("modlog").hidden = events; $("eventlog").hidden = !events;
-  $("tab-log").setAttribute("aria-selected", !events); $("tab-events").setAttribute("aria-selected", events);
-}
-$("tab-log").onclick = () => { savePrefs({ side_events: false }); showLogTab(); };
-$("tab-events").onclick = () => { savePrefs({ side_events: true }); showLogTab(); };
 function modlog(room, text, user, secret) {
   if (room.closed) return;
-  $("modlog").querySelector(".empty")?.remove();
-  const row = el("div", { class: "entry " + room.platform }, el("time", {}, clock(Date.now()) + " "), text);
-  if (secret) row.append(el("span", { class: "private" }, ": " + secret));
-  if (user) row.append(el("button", { class: "modonly", onclick: async (e) => { const b = e.target; b.disabled = true; if (await act("unban", user)) b.remove(); else b.disabled = false; } }, tr("Aufheben")));
-  if (moves("mod")) animate(row, "new");
-  $("modlog").prepend(row);
-  while ($("modlog").children.length > 200) $("modlog").lastChild.remove();
+  const time = clock(Date.now()), buttons = [];
+  // Der Knopf steht zweimal da, in der eigenen Liste und in "Beides". Beide gehen zusammen aus und weg.
+  const undo = async () => {
+    for (const b of buttons) b.disabled = true;
+    const ok = await act("unban", user);
+    for (const b of buttons) if (ok) b.remove(); else b.disabled = false;
+  };
+  addLog("mod", () => {
+    const row = el("div", { class: "entry " + room.platform }, el("time", {}, time + " "), text);
+    if (secret) row.append(el("span", { class: "private" }, ": " + secret));
+    if (user) { const b = el("button", { class: "modonly", onclick: undo }, tr("Aufheben")); buttons.push(b); row.append(b); }
+    return row;
+  });
 }
+let logShown = null;
+function showLogTab() {
+  const names = Object.keys(LOGS), now = DOCK ? "mod" : names.includes(prefs.side_log) ? prefs.side_log : "mod", was = logShown;
+  if (was !== now) {
+    logShown = now;
+    for (const n of names) { $(LOGS[n]).hidden = n !== now; $("tab-" + n).setAttribute("aria-selected", n === now); }
+    // Die neue Liste gleitet von der Seite herein, auf der ihr Reiter liegt
+    if (was && moves("bars") && !document.hidden) $(LOGS[now]).animate([{ opacity: 0, translate: `${names.indexOf(now) > names.indexOf(was) ? 34 : -34}px 0` }, { opacity: 1, translate: "0 0" }], { duration: 240 * pace, easing: "cubic-bezier(.2, .7, .3, 1)" });
+  }
+  markLogTab();
+}
+// Der Strich unter dem gewaehlten Reiter gleitet mit
+function markLogTab() {
+  const b = $("tab-" + (logShown || "mod")), bar = $("tab-bar");
+  if (!b.offsetWidth) return;
+  const first = !bar.style.width;
+  bar.style.width = b.offsetWidth + "px"; bar.style.translate = b.offsetLeft + "px 0";
+  if (first) for (const a of bar.getAnimations()) a.finish(); // beim Start steht er gleich richtig
+}
+for (const n in LOGS) $("tab-" + n).onclick = () => { savePrefs({ side_log: n }); showLogTab(); };
+new ResizeObserver(markLogTab).observe(document.querySelector(".logtabs"));
 
 function openCard(m) {
   card = { room: m.room, platform: m.platform, userId: m.userId, name: m.name };
@@ -1633,8 +1664,7 @@ function syncRooms(old, next) {
   if (other) for (const t in EXTRA) setEmotes(t, [], extra[t].global);
   if (other || !next.channels.twitch) loadEmotes(); // Kanal-Emotes folgen, sobald Twitch die Kanal-ID nennt
   if (other) { // anderer Streamer: nichts vom vorigen stehen lassen
-    $("modlog").replaceChildren(el("p", { class: "empty" }, tr("Bans, Timeouts und gelöschte Nachrichten erscheinen hier.")));
-    $("eventlog").replaceChildren(el("p", { class: "empty" }, tr("Subs, Bits, Kicks und Raids erscheinen hier.")));
+    clearLogs();
     $("search").value = ""; $("text").value = ""; picked.clear(); wanted = "both"; showTarget(); openPicker(false);
     paused = false; unseen = 0; refilter();
     closeHints(); closePoll(); named = null;

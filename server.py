@@ -858,7 +858,7 @@ def build():
 
 def prefs():
     c = store.cfg
-    return {"lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "muted": c.get("muted", []), "side_events": c.get("side_events", False), "hover": c.get("hover", True), "mentions": c.get("mentions", True), "insults": c.get("insults", False), "insults_tr": c.get("insults_tr", True), "suggest": c.get("suggest", True),
+    return {"lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "muted": c.get("muted", []), "side_log": c.get("side_log") or ("events" if c.get("side_events") else "mod"), "hover": c.get("hover", True), "mentions": c.get("mentions", True), "insults": c.get("insults", False), "insults_tr": c.get("insults_tr", True), "suggest": c.get("suggest", True),
            "stream": c.get("stream", False), "mod": c.get("mod", True), "bttv": c.get("bttv", True),
            "ffz": c.get("ffz", True), "seventv": c.get("seventv", True), "emote_anim": c.get("emote_anim", True), "ram": c.get("ram", 0), "stats": c.get("stats", False), "ram_ignore": c.get("ram_ignore", 0),
            "head_hidden": c.get("head_hidden", False), "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320),
@@ -940,7 +940,7 @@ def post_config(p):
                 store.cfg[key] = str(p[key])[:1000]
         if "muted" in p:
             store.cfg["muted"] = clean_muted(p["muted"])
-        for key in ("hover", "mentions", "insults", "insults_tr", "suggest", "stream", "mod", "bttv", "ffz", "seventv", "emote_anim", "stats", "tray", "head_hidden", "side_hidden", "side_events", "name_colors", "zebra", "anim"):
+        for key in ("hover", "mentions", "insults", "insults_tr", "suggest", "stream", "mod", "bttv", "ffz", "seventv", "emote_anim", "stats", "tray", "head_hidden", "side_hidden", "name_colors", "zebra", "anim"):
             if key in p:
                 store.cfg[key] = bool(p[key])
         for key, low, high in (("side_width", 220, 1600), ("side_height", 12, 80), ("video_h", 15, 85), ("video_w", 15, 85),
@@ -973,6 +973,8 @@ def post_config(p):
             store.cfg["accent"] = p["accent"]
         if p.get("video") in ("", "twitch", "kick", "youtube"):
             store.cfg["video"] = p["video"]
+        if p.get("side_log") in ("mod", "events", "both"):
+            store.cfg["side_log"] = p["side_log"]
         if p.get("chat_pos") in ("bottom", "right", "left"):
             store.cfg["chat_pos"] = p["chat_pos"]
         if re.fullmatch(r"[a-z,]{0,300}", str(p.get("anim_off"))) and "anim_off" in p:  # einzeln abgeschaltete, z. B. "bars,menus"
@@ -1059,6 +1061,8 @@ def post_backup_load(p):
     if opened is None:
         raise ApiError(400, tr("Zuerst eine Backup-Datei aussuchen"))
     new = {k: v for k, v in opened.items() if k in prefs() or k in ("streamers", "streamer", "emotes", *CLIENT_IDS)}
+    if opened.get("side_events") and "side_log" not in new:  # Backup aus der Zeit vor 2.6
+        new["side_log"] = "events"
     new.pop("stream", None)
     for name, plat in platforms.items():
         if plat.auth:  # eine Anmeldung gehoert zu ihrer Client-ID
