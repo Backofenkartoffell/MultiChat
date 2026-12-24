@@ -36,7 +36,7 @@ button.armed { background: var(--danger); color: var(--mark-text); border-color:
 .twitch { --c: var(--twitch); } .kick { --c: var(--kick); }
 
 #titlebar { position: relative; flex: none; height: 34px; display: flex; align-items: center; gap: 8px; padding-left: 12px; background: var(--panel); color: var(--dim); font-size: 12.5px; app-region: drag; user-select: none; }
-.tb-logo { width: 17px; height: 17px; }
+.tb-logo { width: 18px; height: 18px; }
 .tb-buttons { margin-left: auto; height: 100%; display: flex; app-region: no-drag; }
 .tb-buttons button { width: 46px; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; color: var(--text); }
 .tb-buttons button:hover { background: var(--raised); }

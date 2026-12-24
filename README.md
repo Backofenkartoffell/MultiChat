@@ -1,3 +1,5 @@
+<img src="docs/logo.svg" alt="MultiChat-Logo" width="96">
+
 # MultiChat
 
 Zeigt den Twitch- und Kick-Chat eines Streamers in einem Fenster und lässt dich beide moderieren. Zwischen mehreren Streamern wechselst du mit einem Klick.
