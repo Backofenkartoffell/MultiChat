@@ -24,6 +24,7 @@
 :root { --accent: #a970ff; --on-accent: #14161a; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+html { overflow: hidden; } /* das Fenster selbst rollt nie, sonst blitzen bei Bewegungen Scrollbalken auf */
 body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: var(--page); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
 button, input, select { font: inherit; color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 5px; padding: 6px 10px; }
 button { cursor: pointer; }
@@ -70,6 +71,16 @@ header { display: flex; gap: 8px; align-items: center; padding: 8px 12px; backgr
 .conn { flex: none; box-sizing: border-box; height: 46px; min-width: 70px; display: grid; grid-template-rows: 16px 15px 15px; align-items: center; justify-items: start; padding-left: 9px; border-left: 4px solid var(--c); margin-right: 8px; font-size: 12px; line-height: 15px; color: var(--dim); }
 .conn span, .conn small { max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: inherit; }
 .conn .logo { width: 14px; height: 14px; margin: 0; }
+/* Live-Zahlen bei eingeklappter Leiste: in der Titelleiste oder links neben dem Griff */
+#counts { display: flex; align-items: center; gap: 0 12px; color: var(--dim); font-size: 12px; line-height: 14px; white-space: nowrap; }
+body:not(.nohead) #counts { display: none; }
+.count { display: flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.count .logo { width: 14px; height: 14px; margin: 0; }
+.count.onair { color: var(--text); font-weight: 600; }
+.count:not(.onair) .logo { opacity: .5; }
+#titlebar #counts { margin-left: 10px; }
+#foldline #counts { position: absolute; left: 12px; top: 0; height: 30px; max-width: calc(50% - 47px); font-size: 11.5px; line-height: 13px; flex-wrap: wrap; align-content: center; overflow: hidden; }
+#foldline #counts.float { left: 0; padding: 0 10px; height: auto; min-height: 24px; background: var(--solid); border: 1px solid var(--line); border-width: 0 1px 1px 0; border-radius: 0 0 9px 0; }
 .conn.onair { color: var(--text); }
 .conn.onair span { font-weight: 600; }
 .conn.off { border-left-color: var(--line); }
@@ -77,25 +88,42 @@ header { display: flex; gap: 8px; align-items: center; padding: 8px 12px; backgr
 
 /* Kleiner Griff mittig unter der Kopfzeile, klappt sie weg */
 #foldline { position: relative; height: 0; z-index: 3; display: flex; justify-content: center; align-items: flex-start; gap: 5px; }
-#foldline button { --tone: 20%; flex: none; height: 15px; margin-top: -1px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 5px; background: linear-gradient(color-mix(in srgb, var(--accent) var(--tone), transparent) 0 0), var(--solid); border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--solid)); border-top: 0; border-radius: 0 0 9px 9px; color: color-mix(in srgb, var(--accent) 45%, var(--text)); font-size: 12px; }
+#foldline button { --tone: 20%; flex: none; --high: 15px; height: round(var(--high), 1px); margin-top: -1px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 5px; background: linear-gradient(color-mix(in srgb, var(--accent) var(--tone), transparent) 0 0), var(--solid); border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--solid)); border-top: 0; border-radius: 0 0 9px 9px; color: color-mix(in srgb, var(--accent) 45%, var(--text)); font-size: 12px; }
 #foldline button:hover, #foldline button:focus-visible { --tone: 42%; border-color: var(--accent); color: var(--text); }
-#foldline svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#foldline button svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #fold { width: 58px; }
 #fold svg { width: 18px; height: 9px; }
 #fold-mod svg { width: 14px; height: 14px; }
 body:not(.nohead) #fold-mod { display: none; }
-.nohead header { display: none; }
-.nohead #foldline button { height: 24px; }
+body.nohead:not(.sliding) header { display: none; }
+/* Beim Ein- und Ausklappen nur ganze Pixel, sonst zittert der Text im Chat */
+@property --up { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --high { syntax: "<length>"; inherits: false; initial-value: 15px; }
+@property --pad { syntax: "<length>"; inherits: false; initial-value: 7px; }
+body.sliding header { margin-top: calc(-1 * round(var(--up), 1px)); clip-path: inset(round(var(--up), 1px) 0 0 0); }
+.nohead #foldline button { --high: 24px; }
 .nohead #fold svg { transform: scaleY(-1); }
-.nohead #fold-mod { padding: 0 11px; }
+.nohead #fold-mod { position: absolute; left: calc(50% + 34px); padding: 0 11px; } /* so bleibt der Griff in der Mitte */
 #foldline #fold-mod[aria-pressed=true] { --tone: 38%; color: var(--text); }
 #fold-mod[aria-pressed=false] .tick { display: none; }
 main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 7px min(var(--side, 320px), 65vw); }
-main.noside { grid-template-columns: minmax(0, 1fr); }
-.noside #resizer, .noside aside { display: none; }
+.chat { grid-area: 1 / 1; }
+#resizer, #toggle-side { grid-area: 1 / 2; }
+aside { grid-area: 1 / 3; }
+main.noside { grid-template-columns: minmax(0, 1fr) 0 0; }
+main.noside:not(.sliding) :is(#resizer, aside) { display: none; }
+main.sliding { overflow: clip; }
 #resizer { cursor: col-resize; background: var(--panel); border-left: 1px solid var(--line); touch-action: none; }
 #resizer:hover, #resizer.drag, #resizer:focus-visible { background: var(--dim); outline: 0; }
-#toggle-side[aria-expanded=false] { color: var(--dim); }
+/* Eingeklappt liegt der Pfeil im Chat, links neben dem Scrollbalken (15 px Pfeil, 12 px Balken) */
+.noside #toggle-side { translate: -27px 0; }
+body:not(.nomod, .dock) .noside .msg .tools { margin-right: 16px; }
+/* Der Pfeil sitzt an der Trennlinie: > klappt die Seitenleiste weg, < holt sie zurueck. Im schmalen Fenster v und ^ */
+#toggle-side { --tone: 20%; position: relative; z-index: 4; place-self: center start; width: 15px; height: 58px; padding: 0; display: grid; place-items: center; background: linear-gradient(color-mix(in srgb, var(--accent) var(--tone), transparent) 0 0), var(--solid); border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--solid)); border-left: 0; border-radius: 0 9px 9px 0; color: color-mix(in srgb, var(--accent) 45%, var(--text)); }
+.noside #toggle-side { border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--solid)); border-right: 0; border-radius: 9px 0 0 9px; }
+#toggle-side:hover, #toggle-side:focus-visible { --tone: 42%; border-color: var(--accent); color: var(--text); }
+#toggle-side svg { width: 9px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#toggle-side[aria-expanded=false] svg { transform: scaleX(-1); }
 .chat { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .chat[data-pos=right] { flex-direction: row; }
 .chat[data-pos=left] { flex-direction: row-reverse; }
@@ -115,9 +143,9 @@ main.noside { grid-template-columns: minmax(0, 1fr); }
 @container (max-height: 215px) { .offline svg { display: none; } .offline h2 { margin-top: 0; font-size: 16px; } .offline p { margin-bottom: 8px; } }
 @container (max-height: 130px) { .offline p { display: none; } }
 /* Suche oben im Chat. Liegt der Griff der oberen Leiste darueber (.under), braucht er etwas Platz. */
-.searchbar { flex: none; padding: 7px 12px; border-bottom: 1px solid var(--line); }
-.searchbar.under { padding-top: 21px; }
-.nohead .searchbar.under { padding-top: 30px; }
+.searchbar { flex: none; --pad: 7px; padding: round(var(--pad), 1px) 12px 7px; border-bottom: 1px solid var(--line); }
+.searchbar.under { --pad: 21px; }
+.nohead .searchbar.under { --pad: 30px; }
 #search { display: block; width: 100%; }
 #player iframe { width: 100%; height: 100%; border: 0; display: block; }
 .logwrap { background: var(--bg); position: relative; flex: 1; min-height: 0; }
@@ -129,7 +157,7 @@ main.noside { grid-template-columns: minmax(0, 1fr); }
 
 .msg { position: relative; padding: 3px 14px 3px 10px; border-left: 4px solid var(--c); overflow-wrap: anywhere; }
 :where(.zebra) .msg.alt { background: var(--zebra); }
-.msg:hover, .msg:focus-within { background: var(--panel); }
+.msg:hover, .msg:has(:focus-visible) { background: var(--panel); }
 .msg time { color: var(--dim); font-size: .86em; margin-right: 6px; font-variant-numeric: tabular-nums; }
 .logo { width: 15px; height: 15px; fill: var(--c); vertical-align: -2px; margin-right: 7px; }
 .msg .logo { width: 1.07em; height: 1.07em; }
@@ -138,6 +166,8 @@ main.noside { grid-template-columns: minmax(0, 1fr); }
 .msg .name { all: unset; cursor: pointer; font-weight: 600; margin-right: 6px; }
 .msg .name:hover, .msg .name:focus-visible { text-decoration: underline; }
 .msg img { height: 1.86em; vertical-align: middle; margin: -3px 1px; }
+.stack { display: inline-grid; vertical-align: middle; margin: -3px 1px; } /* 7TV: Emote mit Schnee, Hut und Co. darueber */
+.stack > img { grid-area: 1 / 1; place-self: center; margin: 0; }
 .msg .quote { display: block; color: var(--dim); font-size: .86em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .msg.person { background: color-mix(in srgb, var(--accent) 20%, transparent); box-shadow: inset 3px 0 var(--accent); }
 .msg.hit { background: var(--hit); }
@@ -150,31 +180,56 @@ main.noside { grid-template-columns: minmax(0, 1fr); }
 #stream[aria-pressed=true] { background: var(--warn); color: var(--mark-text); border-color: var(--warn); font-weight: 600; }
 #stream-note { border-left: 4px solid var(--warn); padding-left: 10px; margin: 0 0 16px; }
 .msg.system { color: var(--dim); font-style: italic; }
-.tools { position: absolute; right: 10px; top: -8px; display: none; gap: 3px; z-index: 1; background: var(--solid); padding: 2px; border-radius: 6px; }
-.msg:hover .tools, .msg:focus-within .tools { display: flex; }
-.msg:first-child .tools { top: 0; }
-.tools button { padding: 2px 8px; font-size: 13px; }
+/* Subs in der Farbe der Plattform, Bits und Kicks golden */
+.msg.event { --gift: var(--c); background: color-mix(in srgb, var(--gift) 17%, transparent); box-shadow: inset 3px 0 var(--gift); color: var(--text); font-style: normal; }
+.msg.event.coins { --gift: var(--warn); }
+.msg.event:hover { background: color-mix(in srgb, var(--gift) 26%, transparent); }
+.gift { font-size: .79em; font-weight: 700; font-style: normal; color: var(--mark-text); background: var(--gift); border-radius: 3px; padding: 1px 6px; margin-right: 6px; white-space: nowrap; }
+.tools { position: absolute; right: 10px; top: calc(3px + .725em); translate: 0 -50%; display: none; align-items: center; gap: 3px; z-index: 1; background: var(--solid); padding: 2px; border-radius: 6px; }
+/* Mittig auf der ersten Zeile. Nur mit der Tastatur bleiben sie ohne Maus offen, nach einem Klick nicht. */
+.msg:hover .tools, .msg:has(:focus-visible) .tools { display: flex; }
+.msg:has(> .quote) .tools { top: calc(3px + 2em); }
+.tools button { padding: 1px 8px; font-size: 13px; line-height: 20px; }
 
 #composer { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px; background: var(--panel); border-top: 1px solid var(--line); }
 #text { flex: 1; min-width: 120px; }
 #replying { width: 100%; color: var(--dim); font-size: 13px; }
 
-aside { min-width: 0; background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+aside { overflow-x: clip; min-width: 0; background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
 aside > section { padding: 12px; border-bottom: 1px solid var(--line); }
 h2 { font-size: 13px; margin: 0 0 8px; color: var(--dim); font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips button { padding: 4px 9px; font-size: 13px; }
 .chips button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
 .modlog { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 0 !important; }
-#modlog { overflow-y: auto; flex: 1; font-size: 13px; }
+#modlog, #eventlog { overflow-y: auto; flex: 1; font-size: 13px; }
+.logtabs { flex: none; display: flex; gap: 4px; margin: -4px 0 9px; border-bottom: 1px solid var(--line); }
+.logtabs button { padding: 5px 9px 6px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--dim); font-size: 13px; font-weight: 600; margin-bottom: -1px; }
+.logtabs button:hover { color: var(--text); }
+.logtabs button[aria-selected=true] { color: var(--text); border-bottom-color: var(--accent); }
+.entry.event { --gift: var(--c); padding: 6px 8px; background: color-mix(in srgb, var(--gift) 14%, transparent); }
+.entry.event.coins { --gift: var(--warn); }
+.entry .logo { width: 14px; height: 14px; margin: 0 5px 0 2px; }
 .entry { padding: 4px 0 4px 8px; border-left: 3px solid var(--c); margin-bottom: 5px; overflow-wrap: anywhere; }
 .entry time, .empty { color: var(--dim); }
 .entry button { padding: 0 6px; font-size: 12px; margin-left: 6px; }
-#card { border-left: 4px solid var(--c); max-height: 60%; overflow-y: auto; flex: none; }
+/* Das Profil fuellt die ganze Seitenleiste, solange es offen ist. Nur die Liste der Nachrichten rollt. */
+#card { border-left: 4px solid var(--c); flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+#card > * { flex: none; }
+aside:has(#card:not([hidden])) > :not(#card) { display: none; }
 #card .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 #card .head b { font-size: 17px; overflow-wrap: anywhere; }
+#card .head { gap: 8px; flex-wrap: wrap; }
+#card .head .row { display: flex; gap: 6px; margin: 0 0 0 auto; }
+#card .head button { padding: 4px 9px; font-size: 13px; }
+#card .head .lit { background: color-mix(in srgb, var(--accent) 24%, transparent); border-color: var(--accent); }
+#muted { list-style: none; margin: 6px 0; padding: 0; max-height: 210px; overflow-y: auto; font-weight: 400; }
+#muted li { display: flex; align-items: center; gap: 8px; padding: 5px 8px; background: var(--raised); border: 1px solid var(--line); border-radius: 5px; margin-bottom: 5px; }
+#muted b { margin-right: auto; font-weight: 600; overflow-wrap: anywhere; }
+#muted button { padding: 3px 9px; font-size: 13px; }
+#muted:empty { display: none; }
 #card input { width: 100%; margin-bottom: 8px; }
-#card .history { margin-top: 10px; font-size: 13px; }
+#card .history { flex: 1 0 90px; height: 0; overflow-y: auto; margin-top: 10px; font-size: 13px; }
 #card .history p { margin: 3px 0; overflow-wrap: anywhere; }
 #card .history time { color: var(--dim); }
 #card .history .gone { text-decoration: line-through; color: var(--dim); }
@@ -206,10 +261,13 @@ dialog { position: fixed; inset: 0; margin: auto; max-height: calc(100vh - 12px)
 #tour-spot.none { border-color: transparent; }
 #tour-card { position: absolute; width: min(350px, calc(100vw - 20px)); padding: 16px 18px; background: var(--solid); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 14px 40px #0008; }
 #tour h1 { margin-top: 0; }
-#tour-lang { width: 100%; margin: -4px 0 16px; }
+#tour-lang { width: 100%; margin: -4px 0 12px; }
+#tour-anim { display: flex; align-items: center; gap: 8px; margin: 0 0 18px; }
+#tour-anim span { margin-right: auto; font-weight: 600; font-size: 13.5px; }
+#tour-anim button { min-width: 58px; }
+#tour-anim button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600; box-shadow: inset 0 -2px var(--accent); }
 .tour-foot { display: flex; gap: 8px; align-items: center; }
 #tour-count { margin-right: auto; color: var(--dim); font-size: 12.5px; white-space: nowrap; }
-@media (prefers-reduced-motion: reduce) { #tour-spot { transition: none; } }
 #setup-form { height: 100%; display: grid; grid-template: "head head" auto "nav body" minmax(0, 1fr) "foot foot" auto / 170px minmax(0, 1fr); }
 .set-head { grid-area: head; display: flex; gap: 10px; align-items: center; padding: 12px 12px 12px 22px; border-bottom: 1px solid var(--line); }
 .set-head h1 { font-size: 20px; margin: 0 auto 0 0; }
@@ -232,6 +290,10 @@ dialog { position: fixed; inset: 0; margin: auto; max-height: calc(100vh - 12px)
 .check input { margin: 3px 0 0; width: 16px; height: 16px; flex: none; accent-color: var(--accent); }
 fieldset { border: 0; padding: 0; margin: 0 0 18px; min-width: 0; }
 legend { font-weight: 600; font-size: 13.5px; padding: 0; margin-bottom: 7px; }
+/* Gruppen in den Einstellungen mit einem Strich dazwischen */
+.set-body legend { font-size: 14.5px; }
+.set-body fieldset ~ fieldset legend { width: 100%; box-sizing: border-box; padding-top: 14px; border-top: 1px solid var(--line); }
+.set-body fieldset > :last-child { margin-bottom: 0; }
 .themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 10px; }
 .themes label { color-scheme: inherit; cursor: pointer; font-size: 13px; text-align: center; color: var(--text); background: var(--page); border: 1px solid var(--line); border-radius: 7px; padding: 8px; }
 .themes label:has(:checked) { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -247,7 +309,7 @@ legend { font-weight: 600; font-size: 13.5px; padding: 0; margin-bottom: 7px; }
 .custom { display: flex; align-items: center; gap: 8px; margin-left: 6px; font-size: 13px; }
 .custom input { width: 38px; height: 28px; padding: 2px; cursor: pointer; }
 /* Beim Aussuchen soll man den Chat dahinter sehen */
-body:has(#setup:is([data-tab=design], [data-tab=view])) #shade[data-for=setup] { background: #0003; }
+body:has(#setup[data-tab=design]) #shade[data-for=setup] { background: #0003; }
 option { background: var(--solid); color: var(--text); }
 .plain-names .msg .name { color: var(--text) !important; }
 /* Glas: Fenster ueber dem Chat scheinen weichgezeichnet durch */
@@ -292,6 +354,14 @@ a { color: var(--link); }
 @media (max-width: 760px) {
   main, main.noside { grid-template-columns: minmax(0, 1fr); }
   main:not(.noside) { grid-template-rows: minmax(0, 1fr) 9px var(--sideh, 35%); }
+  main.noside { grid-template-rows: minmax(0, 1fr) 0 0; }
+  #resizer, #toggle-side { grid-area: 2 / 1; }
+  aside { grid-area: 3 / 1; }
+  #toggle-side { place-self: start end; margin-right: 14px; width: 58px; height: 15px; border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--solid)); border-top: 0; border-radius: 0 0 9px 9px; }
+  .noside #toggle-side { border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--solid)); border-bottom: 0; border-radius: 9px 9px 0 0; }
+  .noside #toggle-side { translate: 0 calc(-15px - var(--low, 55px)); }
+  #toggle-side svg { transform: rotate(90deg); height: 16px; }
+  #toggle-side[aria-expanded=false] svg { transform: rotate(-90deg); }
   #resizer { cursor: row-resize; border-left: 0; border-top: 1px solid var(--line); display: grid; place-items: center; }
   #resizer::after { content: ""; width: 44px; height: 3px; border-radius: 2px; background: var(--dim); opacity: .6; }
   #resizer:hover::after, #resizer.drag::after { background: var(--panel); opacity: 1; }
@@ -300,7 +370,6 @@ a { color: var(--link); }
   .chat[data-pos] { flex-direction: column; }
   .chat[data-pos] #player { flex-basis: var(--vh, 42%); }
   .chat[data-pos] #vsplit { cursor: row-resize; border-width: 1px 0; }
-  #card { max-height: none; }
   .modlog { flex: none; }
   #setup-form { grid-template: "head" auto "nav" auto "body" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); }
   .set-nav { flex-direction: row; padding: 8px; border-right: 0; border-bottom: 1px solid var(--line); }
@@ -332,10 +401,32 @@ a { color: var(--link); }
 /* Emote-Auswahl */
 .send { display: flex; gap: 8px; }
 #emotes { padding: 5px 8px; }
-#send { transition: background-color .15s, border-color .15s; }
 #send.twitch, #send.kick, #send.youtube { background: var(--c); border-color: var(--c); color: var(--mark-text); }
 #emotes[aria-expanded=true] { color: var(--accent); border-color: var(--accent); }
 .chatcol { position: relative; }
+/* Das Video faehrt herein oder hinaus (foldVideo): --off ist das Stueck, das noch draussen liegt */
+@property --off { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.gliding { overflow: clip; }
+.gliding #player { --way: calc(-1 * round(var(--off), 1px)); margin-top: var(--way); }
+.gliding[data-pos=right] #player { margin: 0 0 0 var(--way); }
+.gliding[data-pos=left] #player { margin: 0 var(--way) 0 0; }
+@media (max-width: 760px) { .gliding[data-pos] #player { margin: var(--way) 0 0; } }
+/* Der Chat wechselt die Seite (showLayout) */
+.moving #player { view-transition-name: player; }
+.moving #vsplit { view-transition-name: vsplit; }
+.moving .chatcol { view-transition-name: chat; }
+.moving #fold { view-transition-name: fold; }
+.moving #fold-mod { view-transition-name: fold-mod; }
+.moving #foldline #counts { view-transition-name: counts; }
+.moving::view-transition-group(*) { animation-duration: calc(.42s * var(--pace, 1)); animation-timing-function: cubic-bezier(.35, .05, .2, 1); }
+.moving::view-transition-group(chat), .moving::view-transition-group(player) { overflow: clip; }
+/* Nur das neue Bild zeigen: Ineinander geblendet stuende jeder Text kurz doppelt da */
+.moving::view-transition-old(*) { animation: none; opacity: 0; }
+.moving::view-transition-new(*) { animation: none; opacity: 1; }
+.moving::view-transition-new(vsplit) { opacity: 0; } /* er wechselt die Richtung und wuerde zum Streifen verzerrt */
+.moving:not([data-theme=glass])::view-transition-group(chat) { background: var(--page); }
+.moving::view-transition-new(chat) { width: 100%; height: 100%; object-fit: none; object-position: left bottom; }
+.moving::view-transition-new(player) { width: 100%; height: 100%; object-fit: contain; }
 #picker { position: absolute; right: 12px; bottom: 60px; z-index: 4; width: min(380px, calc(100% - 24px)); max-height: min(420px, calc(100% - 72px)); display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--solid); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 34px #0007; }
 #emote-list { overflow-y: auto; min-height: 60px; }
 #emote-list h2 { margin: 4px 0 6px; }
@@ -351,6 +442,7 @@ a { color: var(--link); }
 .grid.row { height: 40px; overflow: hidden; }
 #emote-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 #emote-tabs button { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 9px; font-size: 13px; }
+#emote-tabs button { padding-inline: 6px; }
 #emote-tabs .logo { margin: 0; vertical-align: 0; }
 #emote-tabs button[aria-selected=true] { border-color: var(--accent); background: var(--raised); box-shadow: inset 0 -2px var(--accent); font-weight: 600; }
 .emote:hover { background: var(--raised); border-color: var(--line); }
@@ -358,8 +450,8 @@ a { color: var(--link); }
 [data-theme=glass] #picker { background: #262d3bf0; backdrop-filter: blur(22px); }
 
 /* Mod-Modus */
-.tools .modonly { display: flex; gap: 3px; }
-.nomod .modonly, .nomod #modes, .nomod .modlog { display: none; }
+.tools .modonly { display: flex; align-items: center; gap: 3px; }
+.nomod .modonly, .nomod main:not(.sliding) :is(#modes, .modlog) { display: none; }
 #modmode b { font-weight: 600; }
 #modmode[aria-pressed=true] { color: var(--accent); border-color: var(--accent); }
 #modmode[aria-pressed=false] { color: var(--dim); }
@@ -367,7 +459,9 @@ a { color: var(--link); }
 
 /* Schmal: Zeile 1 Streamer und Knoepfe, Zeile 2 Verbindungen, Zeile 3 Suche und Filter */
 /* Reicht der Platz nicht, rutscht die Auswahl nach unten, nicht die Knoepfe */
-@media (min-width: 901px) and (max-width: 1060px) { header:has(.conn:nth-child(3)) .filters { order: 1; } }
+/* Passt nicht alles in eine Zeile, rutschen die Auswahlfelder in die zweite */
+@media (min-width: 901px) and (max-width: 1060px) { header:has(.conn:nth-child(3)):has(#chatpos:not([hidden])) .filters { order: 1; } }
+@media (min-width: 901px) and (max-width: 960px) { header:has(.conn:nth-child(4)) .filters { order: 1; } }
 @media (max-width: 900px) {
   #streamer { flex: 1 1 calc(100% - 225px); max-width: none; margin: 0; }
   .top-actions { order: 1; }
@@ -381,6 +475,7 @@ a { color: var(--link); }
 @media (max-width: 700px) { #streamer-list li { grid-template-columns: 1fr 1fr; } #streamer-list label.name { grid-column: auto; } }
 /* Dock in OBS: oft sehr schmal */
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 480px) { header .filters { flex: 1 1 100%; } } /* sonst sind die Auswahlfelder im Dock abgeschnitten */
 @media (max-width: 420px) {
   header { padding: 6px 8px; gap: 6px; }
   #streamer { flex: 1 1 calc(100% - 145px); min-width: 0; }
@@ -399,7 +494,7 @@ a { color: var(--link); }
 }
 
 /* Linux: Raender zum Ziehen kommen vom Desktop, Milchglas kann nur er selbst */
-body:not(.linux) .linux-only, .linux .win-only, .linux #tb-resize, .notray .needs-tray, .nofrost .needs-frost { display: none !important; }
+body:not(.dock) .dock-only, body:not(.linux) .linux-only, .linux .win-only, .linux #tb-resize, .notray .needs-tray, .nofrost .needs-frost { display: none !important; }
 /* WebKitGTK malt Auswahlfelder sonst im Stil des Desktops, ohne unsere Farben und Symbole */
 .linux { --pfeil: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%20stroke%3D%22%238a919d%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2.5%204.5L6%208l3.5-3.5%22/%3E%3C/svg%3E"); }
 .linux select { appearance: none; padding-right: 28px; background-image: var(--pfeil); background-repeat: no-repeat; background-position: right 9px center; background-size: 12px 12px; }
@@ -431,3 +526,115 @@ html.round:not(:has(body.maximized, body.full)) { clip-path: inset(0 round 12px)
 .linux.full #titlebar { inset: 40px 0 auto 0; margin: 0 auto; width: min(420px, 92vw); height: 40px; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 34px #0009; transform: translateY(-90px); opacity: 0; pointer-events: none; transition: transform .18s, opacity .18s; }
 .linux.full #titlebar .tb-buttons { height: 38px; }
 .linux.full.peek #titlebar, .linux.full #titlebar:focus-within { transform: none; opacity: 1; pointer-events: auto; }
+
+/* Auswahlfelder selbst gestalten, wo der Browser es kann (Windows). Sonst zeichnet das System die Liste. */
+@supports (appearance: base-select) {
+  body:not(.linux) select, body:not(.linux) ::picker(select) { appearance: base-select; }
+  body:not(.linux) select { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 35px; box-sizing: border-box; cursor: pointer; }
+  body:not(.linux) .field select { display: flex; }
+  select::picker-icon { content: ""; flex: none; width: 7px; height: 7px; margin: -4px 2px 0 2px; border: solid var(--dim); border-width: 0 1.8px 1.8px 0; rotate: 45deg; }
+  ::picker(select) { margin: 4px 0; padding: 5px; background: var(--solid); color: var(--text); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 34px #0007; }
+  select option { display: flex; align-items: center; min-height: 0; padding: 7px 12px; border-radius: 5px; font-weight: 400; white-space: nowrap; cursor: pointer; }
+  select option::checkmark { display: none; }
+  select option:checked { color: var(--accent); font-weight: 600; }
+  select option:is(:hover, :focus-visible) { background: var(--raised); outline: 0; }
+  /* Listen rollen aus ihrem Feld heraus und beim Schliessen wieder hinein, der Pfeil dreht sich mit.
+     "An beide" liegt ganz unten, seine Liste geht nach oben auf. */
+  .an-lists ::picker(select) { --shut: inset(-40px -40px 100% -40px); --from: -14px; pointer-events: none; clip-path: var(--shut); translate: 0 var(--from);
+    transition: clip-path calc(.26s * var(--pace, 1)) cubic-bezier(.3, .6, .25, 1), translate calc(.26s * var(--pace, 1)) cubic-bezier(.3, .6, .25, 1), display calc(.26s * var(--pace, 1)) allow-discrete, overlay calc(.26s * var(--pace, 1)) allow-discrete; }
+  .an-lists #target::picker(select) { --shut: inset(100% -40px -40px -40px); --from: 14px; }
+  .an-lists select:open::picker(select) { pointer-events: auto; clip-path: inset(-40px); translate: 0 0; }
+  @starting-style { .an-lists select:open::picker(select) { clip-path: var(--shut); translate: 0 var(--from); } }
+  .an-lists select::picker-icon { transition: rotate calc(.26s * var(--pace, 1)), margin calc(.26s * var(--pace, 1)); }
+  select:open::picker-icon { rotate: 225deg; margin-top: 4px; }
+}
+
+/* Dieselbe Liste fuer den aelteren Browser in OBS (openOptions) */
+.options { position: fixed; inset: auto; margin: 0; padding: 5px; box-sizing: border-box; overflow-y: auto; background: var(--solid); color: var(--text); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 34px #0007; }
+.options button { display: block; width: 100%; padding: 7px 12px; border: 0; border-radius: 5px; background: none; text-align: left; font-weight: 400; white-space: nowrap; }
+.options button[aria-selected=true] { color: var(--accent); font-weight: 600; }
+.options button:hover, .options button:focus-visible { background: var(--raised); outline: 0; }
+
+/* Animationen. Kurz, einmalig und nur mit opacity, translate und scale, das kostet auch alte Rechner wenig.
+   --pace streckt oder kuerzt alle zusammen. Welche an ist, sagen die Klassen an-... am body (ANIMS in app.js). */
+/* clip haelt die neue Zeile unten verdeckt, bis sie heraufgleitet. contain sagt dem Browser, dass der Chat fuer
+   sich steht: Ohne das rechnet er alle Nachrichten neu, sobald sich drumherum etwas bewegt, und es ruckelt. */
+.clip { overflow: clip; contain: layout paint; }
+@keyframes slide-in { from { opacity: 0; translate: -14px 0; } }
+@keyframes pop-in { from { opacity: 0; scale: .96; translate: 0 8px; } }
+@keyframes drop-in { from { opacity: 0; translate: 0 -8px; } }
+@keyframes rise-in { from { opacity: 0; translate: 0 10px; } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes side-in { from { opacity: 0; translate: 18px 0; } }
+@keyframes flash { from { background-color: color-mix(in srgb, var(--danger) 38%, transparent); } }
+.entry.new { animation: slide-in calc(.2s * var(--pace, 1)) ease-out; }
+.msg.struck { animation: flash calc(.7s * var(--pace, 1)) ease-out; }
+.an-dialogs dialog[open]:not(#tour, #setup) { animation: pop-in calc(.19s * var(--pace, 1)) cubic-bezier(.2, .9, .3, 1); }
+.an-settings #shade, .an-dialogs #shade, .an-dialogs #tour[open], .an-settings [data-panel] { animation: fade-in calc(.18s * var(--pace, 1)) ease-out; }
+/* Einstellungen: wachsen aus ihrem Knopf (transform-origin setzt growFrom) und schrumpfen beim Schliessen dorthin zurueck */
+.an-settings #setup { transition: opacity calc(.2s * var(--pace, 1)) ease-out, scale calc(.28s * var(--pace, 1)) cubic-bezier(.2, .85, .25, 1), display calc(.28s * var(--pace, 1)) allow-discrete; }
+.an-settings #setup:not([open]) { opacity: 0; scale: .04; pointer-events: none; transition-duration: calc(.17s * var(--pace, 1)); transition-timing-function: ease-in; }
+@starting-style { .an-settings #setup[open] { opacity: 0; scale: .04; } }
+/* Listen rollen sich nach unten auf. Der Rand ausserhalb bleibt frei, sonst fehlte der Schatten. */
+.an-lists #streamer-menu { clip-path: inset(-40px); transition: clip-path calc(.26s * var(--pace, 1)) cubic-bezier(.3, .6, .25, 1), translate calc(.26s * var(--pace, 1)) cubic-bezier(.3, .6, .25, 1), display calc(.26s * var(--pace, 1)) allow-discrete; }
+.an-lists #streamer-menu[hidden] { clip-path: inset(-40px -40px 100% -40px); translate: 0 -14px; pointer-events: none; }
+@starting-style { .an-lists #streamer-menu:not([hidden]) { clip-path: inset(-40px -40px 100% -40px); translate: 0 -14px; } }
+#streamer[aria-expanded=true]::after { transform: translateY(2px) rotate(225deg); }
+.an-lists #streamer::after { transition: transform calc(.26s * var(--pace, 1)); }
+.an-emotes #picker { animation: rise-in calc(.18s * var(--pace, 1)) ease-out; }
+.an-notices .toast { animation: slide-in calc(.2s * var(--pace, 1)) ease-out; }
+.an-notices .offline { animation: fade-in calc(.3s * var(--pace, 1)) ease-out; }
+.an-bars #foldline button { transition: --high calc(.26s * var(--pace, 1)) cubic-bezier(.35, .05, .2, 1); }
+.an-bars #fold-mod { animation: fade-in calc(.26s * var(--pace, 1)) ease-out; }
+.an-bars #counts { --way: 24px; transition: opacity calc(.26s * var(--pace, 1)), translate calc(.26s * var(--pace, 1)) cubic-bezier(.35, .05, .2, 1), display calc(.26s * var(--pace, 1)) allow-discrete; }
+.an-bars #foldline #counts { --way: -24px; }
+.nohead.sliding #conns { visibility: hidden; } /* sie wandern gerade als #counts */
+.an-bars:not(.nohead) #counts { opacity: 0; translate: 0 var(--way); }
+@starting-style { .an-bars.nohead #counts { opacity: 0; translate: 0 var(--way); } }
+.an-bars .searchbar { transition: --pad calc(.26s * var(--pace, 1)) cubic-bezier(.35, .05, .2, 1); }
+#tour-card.hello { animation: pop-in calc(.3s * var(--pace, 1)) cubic-bezier(.2, .9, .3, 1); }
+.an-bars #card { animation: side-in calc(.2s * var(--pace, 1)) ease-out; }
+.an-bars #toggle-side { transition: translate calc(.26s * var(--pace, 1)) cubic-bezier(.35, .05, .2, 1); }
+.an-bars #toggle-side svg { transition: transform calc(.26s * var(--pace, 1)); }
+.an-bars #fold svg { transition: transform calc(.22s * var(--pace, 1)); }
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: calc(.35s * var(--pace, 1)); }
+.an-buttons :is(button, select, input) { transition: background-color calc(.14s * var(--pace, 1)), border-color calc(.14s * var(--pace, 1)), color calc(.14s * var(--pace, 1)), scale calc(.1s * var(--pace, 1)); }
+.an-buttons button:active:not(:disabled) { scale: .95; }
+body:not(.an-dialogs) #tour-spot, body:not(.an-bars) #titlebar { transition: none !important; }
+#anim-play { margin-bottom: 16px; }
+#anim-demo { margin: 0 0 10px; height: 92px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+#anim-demo b { margin-right: 4px; }
+#anim-parts:disabled { opacity: .5; }
+#anim-parts .field { margin: 10px 0 0; }
+
+/* Eigene Docks in OBS: nur das Mod-Protokoll oder nur Events */
+.view-mod :is(header, #foldline, .chat, #resizer, #toggle-side, #modes, #card, .logtabs) { display: none !important; }
+.view-events :is(header, #foldline, aside, #resizer, #toggle-side, .searchbar, #composer, #player, #vsplit) { display: none !important; }
+:is(.view-mod, .view-events) main { display: flex; }
+.view-mod aside, .view-events .chat { flex: 1; }
+.view-mod main .modlog { display: flex !important; flex: 1; }
+.view-events .name { pointer-events: none; }
+.view-events .tools > button { display: none; } /* Antworten geht nur im Chat */
+.view-events #lines:empty::before { content: attr(data-empty); display: block; padding: 6px 14px; color: var(--dim); }
+/* Trennstriche zwischen den Eintraegen */
+.view-events .msg:not(:first-child), .view-mod .entry:not(:first-child) { border-top: 1px solid color-mix(in srgb, var(--text) 28%, transparent); }
+.view-events .msg, .view-mod .entry { padding-top: 6px; padding-bottom: 6px; margin: 0; }
+/* Im Chat-Dock gibt es die Seitenleiste nur fuer Profile, das Mod-Protokoll hat ein eigenes Dock */
+.dock.view-chat main :is(#modes, .modlog), .dock label:has([name=side]) { display: none; }
+@media (max-width: 760px) { .dock.view-chat main:not(.noside) { grid-template-rows: minmax(0, 1fr) 9px 60%; } }
+
+/* Startbild: Das Logo erscheint, seine drei Zeilen gleiten wie Chatnachrichten herein, dann gibt es den Chat frei.
+   Es sperrt nichts, die Titelleiste liegt darueber. */
+#splash { position: fixed; inset: 0; z-index: 39; display: grid; place-content: center; justify-items: center; gap: 16px; background: var(--page); color: var(--text); pointer-events: none; animation: splash-out calc(.35s * var(--pace, 1)) ease-in calc(1.05s * var(--pace, 1)) both; }
+#splash svg { width: 112px; height: 112px; animation: splash-logo calc(.4s * var(--pace, 1)) cubic-bezier(.2, .9, .3, 1.25) both; }
+#splash g { animation: splash-line calc(.36s * var(--pace, 1)) cubic-bezier(.2, .8, .3, 1) both; }
+#splash .l1 { animation-delay: calc(.16s * var(--pace, 1)); }
+#splash .l2 { animation-delay: calc(.28s * var(--pace, 1)); }
+#splash .l3 { animation-delay: calc(.4s * var(--pace, 1)); }
+#splash b { font-size: 19px; font-weight: 600; letter-spacing: .02em; animation: splash-line calc(.36s * var(--pace, 1)) ease-out calc(.5s * var(--pace, 1)) both; --rise: 10px; }
+@keyframes splash-logo { from { opacity: 0; scale: .7; } }
+@keyframes splash-line { from { opacity: 0; translate: 0 var(--rise, 190px); } }
+@keyframes splash-out { to { opacity: 0; scale: 1.04; } }
+@media (prefers-reduced-motion: reduce) { #splash:not(.always) { display: none; } }
+#foldline .count .logo { width: 12px; height: 12px; } /* zwei Zeilen passen sonst nicht neben den Griff */

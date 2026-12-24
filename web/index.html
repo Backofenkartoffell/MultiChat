@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<div id="splash" hidden aria-hidden="true"><svg viewBox="0 0 1081 1081"><rect width="1081" height="1081" rx="166"/><g class="l1"><rect x="162" y="242" width="571" height="142" rx="71" fill="#fff"/><path fill="#53fc18" d="M342 242H233a71 71 0 0 0 0 142h109z"/></g><g class="l2"><rect x="162" y="469" width="757" height="142" rx="71" fill="#fff"/><path fill="#a970ff" d="M342 469H233a71 71 0 0 0 0 142h109z"/></g><g class="l3"><rect x="162" y="697" width="671" height="142" rx="71" fill="#fff"/><path fill="#fe0032" d="M342 697H233a71 71 0 0 0 0 142h109z"/></g></svg><b>MultiChat</b></div>
 <div id="edge"></div>
 <div id="titlebar" hidden>
   <i id="tb-resize"></i>
@@ -25,8 +26,8 @@
   <div id="streamer-menu" role="menu" aria-label="Streamer wechseln" hidden></div>
   <div id="conns"></div>
   <div class="filters">
-    <select id="filter" aria-label="Chats filtern"></select>
     <select id="video" aria-label="Stream anzeigen"></select>
+    <select id="filter" aria-label="Chats filtern"></select>
     <select id="chatpos" aria-label="Position des Chats" title="Wo der Chat neben dem Video steht" hidden>
       <option value="bottom">Chat unten</option><option value="right">Chat rechts</option><option value="left">Chat links</option>
     </select>
@@ -35,10 +36,9 @@
     <button id="update" class="primary" hidden></button>
     <button id="modmode" class="icon" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.2l6.5 2.3v4.7c0 4-2.7 7-6.5 8.6-3.8-1.6-6.5-4.6-6.5-8.6V4.5z"/><path class="tick" d="M7 9.8l2.2 2.2L13.2 7.8"/></svg><b id="modtext">Mod an</b></button>
     <button id="open-setup" class="icon" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h7m4 0h5M2 14h3m4 0h9"/><circle cx="11" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg><span>Einstellungen</span></button>
-    <button id="toggle-side" class="icon" aria-controls="side"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3.5" width="16" height="13" rx="2"/><path d="M12.5 3.5v13"/></svg></button>
   </div>
 </header>
-<div id="foldline"><button id="fold" aria-expanded="true"><svg viewBox="0 0 20 10" aria-hidden="true"><path d="M5 7l5-4 5 4"/></svg></button><button id="fold-mod" aria-label="Mod-Modus"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.2l6.5 2.3v4.7c0 4-2.7 7-6.5 8.6-3.8-1.6-6.5-4.6-6.5-8.6V4.5z"/><path class="tick" d="M7 9.8l2.2 2.2L13.2 7.8"/></svg><b></b></button></div>
+<div id="foldline"><div id="counts"></div><button id="fold" aria-expanded="true"><svg viewBox="0 0 20 10" aria-hidden="true"><path d="M5 7l5-4 5 4"/></svg></button><button id="fold-mod" aria-label="Mod-Modus"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.2l6.5 2.3v4.7c0 4-2.7 7-6.5 8.6-3.8-1.6-6.5-4.6-6.5-8.6V4.5z"/><path class="tick" d="M7 9.8l2.2 2.2L13.2 7.8"/></svg><b></b></button></div>
 
 <main>
   <section class="chat">
@@ -47,7 +47,7 @@
     <div class="chatcol">
     <div class="searchbar"><input id="search" type="search" placeholder="Name oder Nachricht suchen" aria-label="Chat durchsuchen"></div>
     <div class="logwrap">
-      <div id="log" tabindex="0" aria-label="Chat"></div>
+      <div id="log" tabindex="0" aria-label="Chat"><div class="clip"><div id="lines"></div></div></div>
       <button id="resume" hidden></button>
     </div>
     <form id="composer">
@@ -69,6 +69,7 @@
   </section>
 
   <div id="resizer" role="separator" aria-orientation="vertical" aria-label="Größe der Seitenleiste" tabindex="0" title="Ziehen ändert die Größe, Doppelklick setzt sie zurück"></div>
+  <button id="toggle-side" aria-controls="side"><svg viewBox="0 0 10 20" aria-hidden="true"><path d="M3 5l4 5-4 5"/></svg></button>
 
   <aside id="side">
     <section id="card" hidden></section>
@@ -82,8 +83,9 @@
       </div>
     </section>
     <section class="modlog">
-      <h2>Mod-Protokoll</h2>
-      <div id="modlog"><p class="empty">Bans, Timeouts und gelöschte Nachrichten erscheinen hier.</p></div>
+      <div class="logtabs" role="tablist"><button id="tab-log" role="tab" aria-controls="modlog">Mod-Protokoll</button><button id="tab-events" role="tab" aria-controls="eventlog">Events</button></div>
+      <div id="modlog" role="tabpanel"><p class="empty">Bans, Timeouts und gelöschte Nachrichten erscheinen hier.</p></div>
+      <div id="eventlog" role="tabpanel" hidden><p class="empty">Subs, Bits, Kicks und Raids erscheinen hier.</p></div>
     </section>
   </aside>
 </main>
@@ -105,7 +107,7 @@
   <p>MultiChat kann unten rechts neben der Uhr weiterlaufen. Der Chat läuft dann weiter, und ein Klick auf das Symbol holt das Fenster zurück.</p>
   <button type="button" class="primary" id="leave-tray">Im Hintergrund weiterlaufen</button>
   <button type="button" id="leave-quit">Ganz beenden</button>
-  <small>MultiChat merkt sich deine Wahl. Ändern kannst du sie in den Einstellungen unter „Anzeige“.</small>
+  <small>MultiChat merkt sich deine Wahl. Ändern kannst du sie in den Einstellungen unter „Allgemein“.</small>
 </dialog>
 
 <dialog id="tour" aria-labelledby="tour-title">
@@ -114,6 +116,7 @@
     <h1 id="tour-title"></h1>
     <p id="tour-text"></p>
     <select id="tour-lang" aria-label="Sprache / Language"><option value="en">English</option><option value="de">Deutsch</option></select>
+    <div id="tour-anim" role="group" aria-labelledby="tour-anim-text"><span id="tour-anim-text">Möchtest du Animationen?</span><button type="button" data-anim="true">Ja</button><button type="button" data-anim="false">Nein</button></div>
     <div class="tour-foot">
       <span id="tour-count"></span>
       <button type="button" id="tour-skip">Überspringen</button>
@@ -133,8 +136,10 @@
 
     <nav class="set-nav" aria-label="Abschnitte">
       <button type="button" data-tab="channels">Streamer</button>
-      <button type="button" data-tab="view">Anzeige</button>
+      <button type="button" data-tab="general">Allgemein</button>
+      <button type="button" data-tab="chat">Chat</button>
       <button type="button" data-tab="design">Design</button>
+      <button type="button" data-tab="animation">Animation</button>
       <button type="button" data-tab="twitch" class="twitch">Twitch <i class="dot"></i></button>
       <button type="button" data-tab="kick" class="kick">Kick <i class="dot"></i></button>
       <button type="button" data-tab="youtube" class="youtube">YouTube <i class="dot"></i></button>
@@ -153,32 +158,53 @@
         <p class="hint" id="tiktok-note">TikTok geht nur zum Mitlesen und inoffiziell: MultiChat öffnet dafür die Live-Seite unsichtbar im Hintergrund, ohne Anmeldung. Das braucht etwas Leistung und kann ausfallen, wenn TikTok etwas ändert.</p>
       </section>
 
-      <section data-panel="view">
-        <h2>Anzeige</h2>
-        <p class="hint">Wie Chat, Video und Seitenleiste aussehen.</p>
-        <label class="field">Sprache / Language
-          <select name="lang"><option value="en">English</option><option value="de">Deutsch</option></select>
-          <small>Die Oberfläche lädt nach dem Speichern neu, der angezeigte Chat beginnt dabei von vorn.</small>
-        </label>
-        <label class="slider"><span>Schriftgröße im Chat<small>Emotes und Logos wachsen mit. Normal ist 14.</small></span><input type="range" name="font" min="11" max="28"><output></output></label>
-        <div id="font-sample" aria-hidden="true"><b>pixelpia</b> So groß ist der Chat 😀</div>
-        <label class="field">Nutzer hervorheben<input name="people" placeholder="z. B. ein Mod oder Freund"><small>Alle Nachrichten dieser Leute werden markiert. Mehrere Namen mit Komma trennen.</small></label>
-        <label class="field">Wörter hervorheben<input name="words" placeholder="z. B. dein Name"><small>Mehrere Wörter mit Komma trennen.</small></label>
-        <label class="field">Chat neben dem Video
-          <select name="chat_pos"><option value="bottom">Unten</option><option value="right">Rechts</option><option value="left">Links</option></select>
-        </label>
-        <label class="check needs-tray"><input type="checkbox" name="tray"><span>Symbol neben der Uhr zeigen<small>Aus: Das X beendet MultiChat immer ganz.</small></span></label>
-        <label class="field needs-tray">Beim Schließen des Fensters
-          <select name="on_close"><option value="ask">Nachfragen</option><option value="tray">Neben der Uhr weiterlaufen</option><option value="quit">Ganz beenden</option></select>
-        </label>
-        <label class="check"><input type="checkbox" name="hover"><span>Chat anhalten, solange die Maus darüber ist<small>So triffst du beim Moderieren die richtige Nachricht.</small></span></label>
-        <label class="check"><input type="checkbox" name="bttv"><span>BetterTTV-Emotes zeigen<small>Lädt Emotes von betterttv.com, im Chat und in der Emote-Auswahl.</small></span></label>
-        <label class="check"><input type="checkbox" name="side"><span>Seitenleiste zeigen<small>Mit Chatmodus und Mod-Protokoll.</small></span></label>
+      <section data-panel="general">
+        <h2>Allgemein</h2>
+        <p class="hint">Sprache und wie sich das Programm verhält.</p>
+        <fieldset><legend>Sprache / Language</legend>
+          <label class="field">
+            <select name="lang" aria-label="Sprache / Language"><option value="en">English</option><option value="de">Deutsch</option></select>
+            <small>Die Oberfläche lädt nach dem Speichern neu, der angezeigte Chat beginnt dabei von vorn.</small>
+          </label>
+        </fieldset>
+        <fieldset class="needs-tray"><legend>Fenster</legend>
+          <label class="check needs-tray"><input type="checkbox" name="tray"><span>Symbol neben der Uhr zeigen<small>Aus: Das X beendet MultiChat immer ganz.</small></span></label>
+          <label class="field needs-tray">Beim Schließen des Fensters
+            <select name="on_close"><option value="ask">Nachfragen</option><option value="tray">Neben der Uhr weiterlaufen</option><option value="quit">Ganz beenden</option></select>
+          </label>
+        </fieldset>
+        <fieldset><legend>Hilfe</legend>
+          <button type="button" id="tour-again">Tour anzeigen</button>
+        </fieldset>
+      </section>
+      <section data-panel="chat">
+        <h2>Chat</h2>
+        <p class="hint">Was im Chat auffällt, was fehlt und welche Emotes du siehst.</p>
+        <fieldset><legend>Hervorheben</legend>
+          <label class="field">Leute<input name="people" placeholder="z. B. ein Mod oder Freund"><small>Alle Nachrichten dieser Leute werden markiert. Mehrere Namen mit Komma trennen.</small></label>
+          <label class="field">Wörter<input name="words" placeholder="z. B. dein Name"><small>Mehrere Wörter mit Komma trennen.</small></label>
+        </fieldset>
+        <fieldset><legend>Ausgeblendete Nutzer</legend>
+          <div class="field">
+            <ul id="muted"></ul>
+            <small id="no-muted">Gerade ist niemand ausgeblendet.</small>
+            <small>Klick im Chat auf einen Namen und dann auf „Ausblenden“. Die Nachrichten verschwinden nur bei dir.</small>
+          </div>
+        </fieldset>
+        <fieldset><legend>Emotes von</legend>
+          <label class="check"><input type="checkbox" name="bttv"><span>BetterTTV<small>Lädt Emotes von betterttv.com.</small></span></label>
+          <label class="check"><input type="checkbox" name="ffz"><span>FrankerFaceZ<small>Lädt Emotes von frankerfacez.com.</small></span></label>
+          <label class="check"><input type="checkbox" name="seventv"><span>7TV<small>Lädt Emotes von 7tv.app. Viele davon bewegen sich, das kostet auf alten Rechnern etwas Leistung.</small></span></label>
+        </fieldset>
+        <fieldset><legend>Verhalten</legend>
+          <label class="check"><input type="checkbox" name="hover"><span>Chat anhalten, solange die Maus darüber ist<small>So triffst du beim Moderieren die richtige Nachricht.</small></span></label>
+        </fieldset>
       </section>
 
       <section data-panel="design">
         <h2>Design</h2>
-        <p class="hint">Du siehst Änderungen sofort. Erst „Speichern“ behält sie.</p>
+        <p class="hint">Farben und Schrift siehst du sofort. Erst „Speichern“ behält sie.</p>
+        <p class="hint dock-only">Gilt nur für dieses Dock in OBS. Die App behält ihre eigenen Einstellungen.</p>
         <fieldset><legend>Farbschema</legend>
           <div class="themes">
             <label data-theme="dark"><input type="radio" name="theme" value="dark"><i><b></b><b></b><b></b></i>Dunkel</label>
@@ -197,8 +223,34 @@
             <label class="custom">Eigene Farbe<input type="color" name="accent"></label>
           </div>
         </fieldset>
-        <label class="check"><input type="checkbox" name="name_colors"><span>Farbige Chatnamen<small>Aus: alle Namen in der normalen Textfarbe.</small></span></label>
-        <label class="check"><input type="checkbox" name="zebra"><span>Nachrichten abwechselnd hinterlegen<small>Macht lange Chats leichter lesbar.</small></span></label>
+        <fieldset><legend>Text im Chat</legend>
+          <label class="slider"><span>Schriftgröße<small>Emotes und Logos wachsen mit. Normal ist 14.</small></span><input type="range" name="font" min="11" max="28"><output></output></label>
+          <div id="font-sample" aria-hidden="true"><b>pixelpia</b> So groß ist der Chat 😀</div>
+          <label class="check"><input type="checkbox" name="name_colors"><span>Farbige Namen<small>Aus: alle Namen in der normalen Textfarbe.</small></span></label>
+          <label class="check"><input type="checkbox" name="zebra"><span>Nachrichten abwechselnd hinterlegen<small>Macht lange Chats leichter lesbar.</small></span></label>
+        </fieldset>
+        <fieldset><legend>Aufteilung</legend>
+          <label class="field">Chat neben dem Video
+            <select name="chat_pos"><option value="bottom">Unten</option><option value="right">Rechts</option><option value="left">Links</option></select>
+          </label>
+          <label class="check"><input type="checkbox" name="side"><span>Seitenleiste zeigen<small>Mit Chatmodus und Mod-Protokoll.</small></span></label>
+        </fieldset>
+      </section>
+
+      <section data-panel="animation">
+        <h2>Animation</h2>
+        <p class="hint">Du siehst Änderungen sofort. Erst „Speichern“ behält sie.</p>
+        <p class="hint dock-only">Gilt nur für dieses Dock in OBS. Die App behält ihre eigenen Einstellungen.</p>
+        <label class="check"><input type="checkbox" name="anim"><span>Animationen<small>Aus: Alles erscheint sofort, ohne Bewegung.</small></span></label>
+        <p class="hint" id="anim-system" hidden>Dein System ist auf weniger Bewegung eingestellt. Darum sind Animationen aus, bis du sie hier einschaltest.</p>
+        <div id="anim-demo" aria-hidden="true"><div></div></div>
+        <button type="button" id="anim-play">Vorführen</button>
+        <fieldset id="anim-parts"><legend>Was sich bewegt</legend>
+          <div id="anim-list"></div>
+          <label class="field">Tempo
+            <select name="anim_speed"><option value="slow">Ruhig</option><option value="normal">Normal</option><option value="fast">Flott</option></select>
+          </label>
+        </fieldset>
       </section>
 
       <section data-panel="twitch" class="twitch">
@@ -256,10 +308,11 @@
 
       <section data-panel="obs">
         <h2>OBS</h2>
-        <p class="hint">Zeigt MultiChat direkt in OBS Studio als Dock, mit denselben Streamern, Anmeldungen und Einstellungen. Ist die App zu, läuft sie für OBS unsichtbar im Hintergrund.</p>
+        <p class="hint">Zeigt MultiChat direkt in OBS Studio als Dock, mit denselben Streamern und Anmeldungen. Das Design stellst du im Dock getrennt ein. Ist die App zu, läuft sie für OBS unsichtbar im Hintergrund.</p>
         <p id="obs-status"></p>
         <p class="row"><button type="button" class="primary" id="obs-install" hidden></button> <button type="button" id="obs-remove" hidden>Plugin entfernen</button></p>
-        <p class="hint">In OBS blendest du es im Menü „Docks“ unter „MultiChat“ ein und aus. Die Zuschauer sehen davon nichts.</p>
+        <p class="hint">In OBS blendest du es im Menü „Docks“ unter „MultiChat“ ein und aus. Dort findest du auch eigene Docks für das Mod-Protokoll und für Events wie Subs, Bits und Kicks. Die Zuschauer sehen davon nichts.</p>
+        <p class="hint">Rastet ein Dock nicht ein, sind die Docks in OBS gesperrt: Nimm im Menü „Docks“ den Haken bei „Docks sperren“ weg.</p>
       </section>
 
       <section data-panel="updates">
@@ -268,7 +321,6 @@
         <p id="unsafe" class="hint" hidden>Auf diesem System gibt es keinen Schlüsselbund. Deine Anmeldungen liegen deshalb unverschlüsselt in einer Datei, die nur dein Benutzerkonto lesen darf.</p>
         <p id="version"></p>
         <button type="button" id="check-update">Nach Updates suchen</button>
-        <button type="button" id="tour-again">Tour anzeigen</button>
       </section>
     </div>
 

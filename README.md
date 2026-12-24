@@ -23,9 +23,9 @@ Click a line to see the feature.
 <details name="preview" open>
 <summary><b>Chat and moderation</b></summary>
 
-All chats run in one window. Delete, timeout and ban work right on the message.
+All chats run in one window. Delete, timeout and ban work right on the message, with a quick “Sure?” first. Subs, bits and Kicks stand out in color.
 
-![Chats from four platforms in one window, a spammer gets a timeout](docs/chat.gif)
+![Chats from four platforms in one window, a spammer gets a timeout, then subs and bits show up in color in chat and under Events](docs/chat.gif)
 
 </details>
 
@@ -41,7 +41,7 @@ One profile per streamer, dots show who is live where. One click hides or shows 
 <details name="preview">
 <summary><b>Emotes</b></summary>
 
-Emotes from Twitch, Kick and BetterTTV, with favorites. A Kick emote only goes to Kick.
+Emotes from Twitch, Kick, BetterTTV, FrankerFaceZ and 7TV, with favorites. A Kick emote only goes to Kick.
 
 ![A Kick emote is added to the favorites and to the message, which then only goes to Kick](docs/emotes.gif)
 
@@ -66,9 +66,22 @@ Color schemes, accent colors and transparent glass with adjustable frosting.
 </details>
 
 <details name="preview">
-<summary><b>Dock in OBS</b></summary>
+<summary><b>Animations</b></summary>
 
-MultiChat right inside OBS Studio, with its own streamer and its own mod view. The top bar folds away.
+Messages, bars, lists and windows glide smoothly. Every animation has its own switch, plus one for all of them.
+
+![Messages glide into the chat, the top bar and sidebar slide in and out, the settings grow out of their button](docs/animation.gif)
+
+</details>
+
+<details name="vorschau">
+<summary><b>Docks in OBS</b></summary>
+
+MultiChat right inside OBS Studio, with its own streamer, design and mod view. Events and the mod log each have a dock of their own.
+
+![Three docks side by side: chat, events with subs, bits, Kicks and a raid, and the mod log](docs/obs-docks.png)
+
+The top bar folds away, the viewer counts stay visible.
 
 ![The narrow dock: chat with a highlighted user, the top bar folds away and comes back](docs/obs-dock.gif)
 
@@ -110,7 +123,7 @@ Get the right file from the [downloads](https://github.com/Backofenkartoffell/Mu
 - **Window buttons:** Your desktop decides on which side they are and in which order.
 - **Glass theme:** Transparency works almost everywhere, frosted glass only where the desktop offers it (Pantheon, KDE).
 - **Icon next to the clock:** KDE, Cinnamon and XFCE show it, GNOME only with the “AppIndicator” extension. Without the icon, the X quits the app.
-- **Old computers:** The chat needs hardly any power. Video, animated emotes and above all TikTok need much more.
+- **Old computers:** The chat needs hardly any power. Video, animated emotes (above all from 7TV) and TikTok need much more. Emotes can be turned off under “Chat”.
 - **OBS dock:** Windows only for now. If there is demand, it can be built for Linux too, [just write](https://github.com/Backofenkartoffell/MultiChat/issues).
 
 </details>
@@ -174,12 +187,13 @@ The setup is cumbersome because Google requires your own project for it. You don
 **Chat**
 - Several streamers as profiles, switched with one click at the top left. Colored dots show who is live where.
 - Live status and viewer count for each platform
-- Emotes from Twitch, Kick and BetterTTV, with favorites
-- Search by name or message, highlight users and words
+- Emotes from Twitch, Kick, BetterTTV, FrankerFaceZ and 7TV, with favorites
+- Subs, gifted subs, bits and Kicks in color in the chat and collected under “Events”, along with raids
+- Search by name or message, highlight users and words, hide individual people
 
 **Moderation**
-- Hover over a message: reply, delete, timeout, ban
-- Click a name: recent messages, warn (Twitch only), unban and more
+- Hover over a message: reply, delete, timeout, ban. MultiChat asks once before doing it.
+- Click a name: recent messages, highlight, hide, warn (Twitch only), unban and more
 - Log with the actions of all mods, “Undo” reverses a ban
 - “Mod off” hides all tools when you just want to watch
 
@@ -187,21 +201,22 @@ The setup is cumbersome because Google requires your own project for it. You don
 - Video next to or above the chat, freely resizable
 - Themes dark, light, OLED black and glass, your own accent color, font size
 - Full screen with F11, top bar and sidebar fold away
+- Animations, switchable one by one or all together
 - English and German
 
 **For streamers**
 - **Streaming mode** hides accounts, credentials and deleted messages in case the window is visible on stream
-- **OBS dock** (Windows, OBS 32 or newer): MultiChat right inside OBS, installed in the settings under “OBS” or [on its own](https://github.com/Backofenkartoffell/MultiChat-OBS)
+- **OBS docks** (Windows, OBS 32 or newer): chat, events and mod log right inside OBS, installed in the settings under “OBS” or [on its own](https://github.com/Backofenkartoffell/MultiChat-OBS)
 
 <details>
 <summary><b>Tips</b></summary>
 
-- **The chat pauses** while the mouse is over it, so you hit the right message. You can turn this off under “Display”.
+- **The chat pauses** while the mouse is over it, so you hit the right message. You can turn this off under “Chat”.
 - **Emotes:** The smiley next to “Send” opens the picker. The star or a right-click makes an emote a favorite. A message with a Kick emote only goes to Kick, one with a Twitch emote only to Twitch.
 - **Resizing:** Drag the lines between chat, video and sidebar, double-click to reset them.
 - **“chat only”:** The streamer is offline, but the chat is connected. MultiChat only sees whether someone is live on Twitch if you are signed in there.
-- **Icon next to the clock:** The first time you close the window, MultiChat asks whether to keep running in the background. You can change this under “Display”.
-- **OBS dock:** Sign-ins, streamers and design are the same as in the app. It remembers on its own which streamer it shows and whether mod mode is on.
+- **Icon next to the clock:** The first time you close the window, MultiChat asks whether to keep running in the background. You can change this under “General”.
+- **OBS dock:** Sign-ins and streamers are the same as in the app. It remembers its own design, which streamer it shows and whether mod mode is on. There are separate docks for the mod log and for events. If one won't snap into place, untick “Lock Docks” in the “Docks” menu of OBS.
 
 </details>
 
@@ -209,7 +224,7 @@ The setup is cumbersome because Google requires your own project for it. You don
 
 - MultiChat only runs on your computer. There is no server and no tracking.
 - Sign-ins and settings are stored encrypted on your side: tied to your user account on Windows, in the keyring on Linux. If there is no keyring on Linux, MultiChat says so in the settings.
-- It only connects to the platforms you enter (for Kick including its chat service Pusher), to BetterTTV for emotes and to GitHub for updates.
+- It only connects to the platforms you enter (for Kick including its chat service Pusher), to BetterTTV, FrankerFaceZ and 7TV for emotes and to GitHub for updates.
 
 <details>
 <summary><b>Known limits</b></summary>
@@ -218,7 +233,8 @@ The setup is cumbersome because Google requires your own project for it. You don
 - **Chat modes** like slow mode or followers only can only be changed for Twitch, Kick does not offer this.
 - **YouTube:** Only bans made through MultiChat can be undone.
 - **TikTok** has no API for this. MultiChat opens the live page invisibly in the background, without signing in. This takes performance and may stop working.
-- **BetterTTV** only has channel emotes for Twitch. MultiChat also shows them in the same streamer's Kick chat.
+- **Animations:** If your system is set to reduced motion, they are off until you turn them on.
+- **BetterTTV and FrankerFaceZ** only have channel emotes for Twitch. MultiChat also shows them in the same streamer's Kick chat.
 
 </details>
 
@@ -242,4 +258,4 @@ powershell -ExecutionPolicy Bypass -File bauen.ps1
 
 Questions, bugs or ideas? [Write here](https://github.com/Backofenkartoffell/MultiChat/issues).
 
-<sub>MultiChat is a private project and is not affiliated with Twitch, Kick, YouTube, TikTok or BetterTTV.</sub>
+<sub>MultiChat is a private project and is not affiliated with Twitch, Kick, YouTube, TikTok, BetterTTV, FrankerFaceZ or 7TV.</sub>

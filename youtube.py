@@ -110,11 +110,11 @@ def _message(item):
             b = b.get("liveChatAuthorBadgeRenderer", {})
             badges.append(BADGES.get((b.get("icon") or {}).get("iconType"), "") or (tr("Mitglied") if "customThumbnail" in b else ""))
         amount = _text(x.get("purchaseAmountText"))
-        return [{"type": "msg", **base, "parts": _parts(x.get("message")), "badges": [b for b in [*badges, amount] if b]}]
+        return [{"type": "msg", **base, "parts": _parts(x.get("message")), "badges": [b for b in [*badges, amount] if b], "amount": amount}]
     if kind == "liveChatPaidStickerRenderer":
-        return [{"type": "sys", **base, "text": f"{base['name']}: Super Sticker {_text(x.get('purchaseAmountText'))}"}]
+        return [{"type": "sys", **base, "text": f"{base['name']}: Super Sticker {_text(x.get('purchaseAmountText'))}", "amount": _text(x.get("purchaseAmountText"))}]
     if kind == "liveChatMembershipItemRenderer":
-        return [{"type": "sys", **base, "text": f"{base['name']}: {_text(x.get('headerPrimaryText')) or _text(x.get('headerSubtext'))}"}]
+        return [{"type": "sys", **base, "text": f"{base['name']}: {_text(x.get('headerPrimaryText')) or _text(x.get('headerSubtext'))}", "member": True}]
     return []
 
 

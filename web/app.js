@@ -1,6 +1,9 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
-const DOCK = location.search === "?obs"; // laeuft als Dock in OBS
+const DOCK = location.search.startsWith("?obs"); // laeuft als Dock in OBS
+// Neben dem Chat gibt es in OBS eigene Docks fuer das Mod-Protokoll und fuer Events
+const VIEW = { "?obs=mod": "mod", "?obs=events": "events" }[location.search] || "chat";
+document.body.classList.add("view-" + VIEW);
 
 /* Sprache: Im Code stehen die Texte auf Deutsch, I18N (aus /lang.js) enthaelt die englischen. */
 function tr(text, ...values) {
@@ -82,7 +85,7 @@ async function api(path, body) {
   return d;
 }
 
-const prefs = { words: "", people: "", hover: true, stream: false, mod: true, bttv: true, head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, chat_pos: "bottom", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
+const prefs = { words: "", people: "", muted: [], side_events: false, hover: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
 let state = { channels: {}, streamers: [], users: {}, setup: {} };
 const PLATFORMS = ["twitch", "kick", "youtube", "tiktok"];
 const WRITE = ["twitch", "kick", "youtube"]; // TikTok laesst Programme nur mitlesen
@@ -94,7 +97,7 @@ const byId = new Map();
 let card = null, reply = null;
 
 /* ---------- Chat-Verlauf ---------- */
-const log = $("log");
+const lines = $("lines"), log = $("log");
 let paused = false, hovering = false, unseen = 0;
 const atBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 40;
 const frozen = () => paused || (hovering && prefs.hover);
@@ -129,9 +132,25 @@ log.addEventListener("mouseleave", () => { hovering = false; follow(); });
 $("resume").onclick = () => { paused = false; hovering = false; follow(); };
 new ResizeObserver(() => { logSize = sizeOf(); follow(); }).observe(log);
 
+// Ausgeblendete Nutzer: Ihre Nachrichten sind nur hier unsichtbar, auf der Plattform passiert nichts.
+const isMuted = (platform, id) => !!id && prefs.muted.some((x) => x.platform === platform && x.id === id);
+function setMuted(user, on) {
+  const rest = prefs.muted.filter((x) => x.platform !== user.platform || x.id !== user.id);
+  savePrefs({ muted: on ? [...rest, user] : rest });
+  showMuted();
+}
+function showMuted() {
+  for (const m of messages) m.node.hidden = !matches(m); // was schon da war, kommt beim Einblenden zurueck
+  follow();
+  $("muted").replaceChildren(...prefs.muted.map((x) => el("li", {}, logo(x.platform), el("b", {}, x.name),
+    el("button", { type: "button", onclick: () => { setMuted(x, false); toast(tr("{0} wird wieder angezeigt", x.name)); } }, tr("Einblenden")))));
+  $("no-muted").hidden = prefs.muted.length > 0;
+  if (card) card.showMute?.();
+}
+if (VIEW === "events") lines.dataset.empty = tr("Subs, Bits, Kicks und Raids erscheinen hier.");
 const matches = (m) => {
   const q = $("search").value.trim().toLowerCase(), f = $("filter").value;
-  return (!f || m.platform === f) && (!q || (m.name + " " + m.text).toLowerCase().includes(q));
+  return !isMuted(m.platform, m.userId) && (!f || m.platform === f) && (!q || (m.name + " " + m.text).toLowerCase().includes(q));
 };
 function refilter() { for (const m of messages) m.node.hidden = !matches(m); paused = false; follow(); }
 $("search").oninput = refilter;
@@ -147,14 +166,17 @@ function markHit(m) {
 
 let alt = false;
 function push(m) {
-  if (m.room.closed) return;
+  if (m.room.closed || VIEW === "events" && !m.event) return;
   m.platform = m.room.platform;
   if (m.id && byId.has(m.platform + m.id)) return;
   m.name = m.name || "";
-  const node = m.node = el("div", { class: "msg " + m.platform + (m.system ? " system" : "") + ((alt = !alt) ? " alt" : "") });
+  if (m.event && !DOCK) eventlog(m);
+  if (m.quiet && VIEW !== "events") m.event = m.label = ""; // Raids und Spenden auf YouTube faerbt nur das Event-Dock
+  const node = m.node = el("div", { class: "msg " + m.platform + (m.system ? " system" : "") + (m.event ? " event " + m.event : "") + ((alt = !alt) ? " alt" : "") });
   if (m.quote) node.append(el("span", { class: "quote" }, tr("Antwort an {0}", m.quote)));
   node.append(el("time", {}, clock(m.time)));
   node.append(logo(m.platform));
+  if (m.event) node.append(el("span", { class: "gift" }, m.label));
   if (m.system) node.append(m.text);
   else {
     for (const b of m.badges) node.append(el("span", { class: "badge" + (b === "Mod" || b === "Streamer" ? " mod" : "") }, b));
@@ -165,33 +187,41 @@ function push(m) {
     if (WRITE.includes(m.platform)) node.append(el("div", { class: "tools" },
       el("button", { onclick: () => setReply(m), title: tr("Antworten") }, tr("Antworten")),
       el("span", { class: "modonly" },
-        el("button", { onclick: () => act("delete", m), title: tr("Diese Nachricht löschen") }, tr("Löschen")),
-        el("button", { onclick: () => act("timeout", m, { minutes: 10 }), title: tr("10 Minuten Timeout") }, "10 min"),
+        sureButton(tr("Löschen"), () => act("delete", m), { title: tr("Diese Nachricht löschen") }),
+        sureButton("10 min", () => act("timeout", m, { minutes: 10 }), { title: tr("10 Minuten Timeout") }),
         banButton(() => act("ban", m)))));
   }
   node.hidden = !matches(m);
   messages.push(m);
   if (m.id) byId.set(m.platform + m.id, m);
-  log.append(node);
+  const slide = moves("messages") && !document.hidden && !frozen() && !node.hidden;
+  lines.append(node);
   if (messages.length > HARD_MAX) drop();
   if (!node.hidden) unseen++;
   if (card && !m.system && card.room === m.room && card.userId === m.userId) renderHistory();
   follow(); showResume();
+  if (slide) slideUp(lines, node.offsetHeight);
 }
-const system = (room, text) => push({ room, system: true, text, time: Date.now() });
+const system = (room, text, extra) => push({ room, system: true, text, time: Date.now(), ...extra });
+// Subs und Spenden (Bits, Kicks) bekommen eine Farbe und ein Schildchen, damit sie im Chat auffallen
+const subs = (n) => ({ event: "sub", label: "★ " + (n > 1 ? tr("{0} Subs", n) : "Sub") });
+const raid = (n) => ({ event: "raid", label: "➜ Raid" + (n > 0 ? " " + n : ""), quiet: true });
+const coins = (n, what) => ({ event: "coins", label: `◆ ${n} ${what}` });
 
-// Bannen braucht einen zweiten Klick, damit im schnellen Chat nichts schiefgeht.
-function banButton(run) {
-  const b = el("button", { class: "danger" }, tr("Bannen"));
+// Loeschen, Timeout und Bann brauchen einen zweiten Klick, damit im schnellen Chat nichts schiefgeht.
+function sureButton(label, run, props = {}) {
+  const b = el("button", props, label);
   let t;
+  const reset = () => { clearTimeout(t); b.classList.remove("armed"); b.textContent = label; b.style.minWidth = ""; };
   b.onclick = () => {
-    if (b.classList.contains("armed")) { clearTimeout(t); reset(); run(); return; }
+    if (b.classList.contains("armed")) { reset(); run(); return; }
+    b.style.minWidth = b.offsetWidth + "px"; // schrumpft nicht unter der Maus weg
     b.classList.add("armed"); b.textContent = tr("Sicher?");
     t = setTimeout(reset, 3000);
   };
-  const reset = () => { b.classList.remove("armed"); b.textContent = tr("Bannen"); };
   return b;
 }
+const banButton = (run) => sureButton(tr("Bannen"), run, { class: "danger" });
 
 // Namensfarben an das Farbschema anpassen: auf dunklem Grund aufhellen, auf hellem abdunkeln.
 function readable(hex, name) {
@@ -236,10 +266,16 @@ function layerDialogs() {
   $("shade").style.zIndex = 10 + (dialogs.length - 1) * 2;
   $("shade").dataset.for = top ? top.id : "";
 }
+// Punkt, aus dem das Einstellungsfenster waechst: die Mitte des Knopfs, gemessen vom Fenster aus
+function growFrom(d, button) {
+  const b = button.getBoundingClientRect(), seen = b.width > 0;
+  d.style.transformOrigin = seen ? `${b.left + b.width / 2 - d.offsetLeft}px ${b.top + b.height / 2 - d.offsetTop}px` : "50% 0";
+}
 function openDialog(d) {
   d.from = document.activeElement;
   dialogs.push(d);
   d.show();
+  growFrom(d, $("open-setup"));
   layerDialogs();
 }
 for (const d of document.querySelectorAll("dialog")) {
@@ -265,6 +301,7 @@ const winButtons = Object.fromEntries([...document.querySelectorAll("#tb-right b
 function showFull(on) {
   const b = winButtons.full;
   document.body.classList.toggle("full", !!on);
+  placeCounts();
   b.setAttribute("aria-pressed", !!on);
   showMaximized();
   b.title = on ? tr("Vollbild beenden (Esc)") : tr("Vollbild (F11)");
@@ -330,7 +367,61 @@ addEventListener("resize", showMaximized);
 const tintOf = (v) => state.system === "linux" ? Math.round(1000 - v * 8.5) / 10 : v;
 const sliderOf = (tint) => state.system === "linux" ? Math.round((100 - tint) / 0.85) : tint;
 const light = () => document.documentElement.dataset.theme === "light";
+/* Animationen. Jede steht hier mit Namen und hat ihren eigenen Schalter, prefs.anim schaltet alle zusammen.
+   Der Name wird zur Klasse "an-<Name>" am body, abgeschaltete stehen in prefs.anim_off. Die Dauer haengt an --pace.
+   Hat der Nutzer noch nichts gewaehlt, gilt die Einstellung des Systems. */
+const ANIMS = [
+  ["start", tr("Start"), tr("Beim Öffnen erscheint kurz das Logo.")],
+  ["messages", tr("Neue Nachrichten"), tr("Der Chat gleitet weich nach oben.")],
+  ["mod", tr("Moderation"), tr("Gelöschte Nachrichten leuchten kurz auf, neue Einträge gleiten ins Mod-Protokoll.")],
+  ["settings", tr("Einstellungen"), tr("Das Fenster wächst aus seinem Knopf heraus und wieder hinein.")],
+  ["lists", tr("Listen"), tr("Streamer-Liste und Auswahlfelder gleiten nach unten auf.")],
+  ["emotes", tr("Emote-Auswahl"), tr("Kommt weich von unten.")],
+  ["dialogs", tr("Rückfragen"), tr("Kleine Fenster und die Tour blenden sich ein.")],
+  ["notices", tr("Hinweise"), tr("Meldungen unten links gleiten herein.")],
+  ["bars", tr("Leisten"), tr("Obere Leiste und Seitenleiste fahren herein.")],
+  ["video", tr("Video"), tr("Das Video gleitet von seiner Seite herein, beim Umstellen wandert der Chat mit.")],
+  ["theme", tr("Designwechsel"), tr("Die Farben gehen weich ineinander über.")],
+  ["buttons", tr("Knöpfe"), tr("Reagieren weich auf Maus und Klick.")],
+];
+const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const PACE = { slow: 1.7, normal: 1, fast: 0.6 };
+const moves = (name) => document.body.classList.contains("an-" + name);
+let pace = 1;
+const slides = new Map(); // Liste -> laufende Bewegung
+function showAnimation(d) {
+  const off = d.anim_off.split(",");
+  for (const [name] of ANIMS) document.body.classList.toggle("an-" + name, !!d.anim && !off.includes(name));
+  if (!moves("messages")) for (const run of slides.values()) run.cancel();
+  pace = PACE[d.anim_speed] || 1;
+  document.documentElement.style.setProperty("--pace", pace);
+}
+$("splash").addEventListener("animationend", (e) => { if (e.target === $("splash")) e.target.remove(); });
+// Setzt eine Klasse nur fuer die Dauer ihrer Animation, damit sie beim Filtern nicht noch einmal ablaeuft
+function animate(node, name) {
+  node.classList.add(name);
+  node.addEventListener("animationend", (e) => { if (e.target === node) node.classList.remove(name); });
+}
+// Rueckt eine Liste weich nach oben, nachdem unten "height" Pixel dazugekommen sind. Laeuft noch eine
+// Bewegung, geht es von deren Stand aus weiter, so bleibt auch ein schneller Chat eine fliessende Bewegung.
+function slideUp(list, height) {
+  const old = slides.get(list), rest = old?.playState === "running" ? parseFloat(getComputedStyle(list).translate.split(" ")[1]) || 0 : 0;
+  old?.cancel();
+  const run = list.animate([{ translate: `0 ${Math.min(rest + height, 220)}px` }, { translate: "0 0" }], { duration: 240 * pace, easing: "cubic-bezier(.2, .7, .3, 1)" });
+  slides.set(list, run);
+}
+// Wechselt das Design. Aendern sich Farbschema oder Akzentfarbe, blendet der Browser vom alten Bild ins neue ueber.
+// Beim Ziehen im Farbwaehler nicht, dort soll die Farbe sofort folgen.
+let look = null;
 function showDesign(d) {
+  const old = look;
+  look = { ...d }; // Kopie, denn prefs aendert sich an Ort und Stelle
+  const blend = old && (old.theme !== d.theme || old.accent !== d.accent && document.activeElement !== f.accent);
+  if (!blend || !moves("theme") || document.hidden || !document.startViewTransition) return paintDesign(d);
+  const run = document.startViewTransition(() => paintDesign(look)); // laeuft erst im naechsten Bild, dann zaehlt der neueste Stand
+  run.ready.catch(() => {}); run.finished.catch(() => {});           // abgebrochen, weil schon der naechste Wechsel kam
+}
+function paintDesign(d) {
   const root = document.documentElement, was = light();
   root.dataset.theme = d.theme;
   root.style.setProperty("--accent", d.accent);
@@ -338,6 +429,7 @@ function showDesign(d) {
   root.style.setProperty("--on-accent", 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? "#14161a" : "#ffffff");
   document.body.classList.toggle("plain-names", !d.name_colors);
   document.body.classList.toggle("zebra", d.zebra);
+  showAnimation(d);
   root.style.setProperty("--tint", d.tint / 100);
   root.style.setProperty("--chat", d.font + "px");
   showIcons();
@@ -350,6 +442,7 @@ function strike(room, test, note) {
   for (const m of messages) {
     if (m.room !== room || m.system || m.gone || !test(m)) continue;
     m.gone = true;
+    if (moves("mod")) animate(m.node, "struck");
     m.node.classList.add("gone");
     m.node.append(el("span", { class: "note" }, note));
   }
@@ -374,12 +467,29 @@ async function act(action, m, extra = {}) {
   } catch (e) { toast(e.message, true); return false; }
 }
 
+// Dieselben Events wie im eigenen Dock von OBS, hier in der Seitenleiste neben dem Mod-Protokoll
+function eventlog(m) {
+  $("eventlog").querySelector(".empty")?.remove();
+  const row = el("div", { class: `entry ${m.platform} event ${m.event}` }, el("time", {}, clock(m.time) + " "), logo(m.platform),
+    el("span", { class: "gift" }, m.label), m.system ? "" : el("b", {}, m.name + " "), m.text);
+  if (moves("mod")) animate(row, "new");
+  $("eventlog").prepend(row);
+  while ($("eventlog").children.length > 200) $("eventlog").lastChild.remove();
+}
+function showLogTab() {
+  const events = prefs.side_events && !DOCK;
+  $("modlog").hidden = events; $("eventlog").hidden = !events;
+  $("tab-log").setAttribute("aria-selected", !events); $("tab-events").setAttribute("aria-selected", events);
+}
+$("tab-log").onclick = () => { savePrefs({ side_events: false }); showLogTab(); };
+$("tab-events").onclick = () => { savePrefs({ side_events: true }); showLogTab(); };
 function modlog(room, text, user, secret) {
   if (room.closed) return;
   $("modlog").querySelector(".empty")?.remove();
   const row = el("div", { class: "entry " + room.platform }, el("time", {}, clock(Date.now()) + " "), text);
   if (secret) row.append(el("span", { class: "private" }, ": " + secret));
   if (user) row.append(el("button", { class: "modonly", onclick: async (e) => { const b = e.target; b.disabled = true; if (await act("unban", user)) b.remove(); else b.disabled = false; } }, tr("Aufheben")));
+  if (moves("mod")) animate(row, "new");
   $("modlog").prepend(row);
   while ($("modlog").children.length > 200) $("modlog").lastChild.remove();
 }
@@ -388,11 +498,39 @@ function openCard(m) {
   card = { room: m.room, platform: m.platform, userId: m.userId, name: m.name };
   const c = $("card"), who = card;
   c.className = m.platform; c.hidden = false; showSide();
+  // Ausblenden geht ohne Mod-Rechte, es aendert nur die eigene Ansicht
+  const me = { platform: m.platform, id: m.userId, name: m.name }, mute = el("button", { onclick: () => {
+    const on = !isMuted(me.platform, me.id);
+    setMuted(me, on);
+    toast(on ? tr("{0} ist ausgeblendet. Zurückholen kannst du Leute in den Einstellungen unter „Chat“.", me.name) : tr("{0} wird wieder angezeigt", me.name));
+  } });
+  // Dieselbe Liste wie "Nutzer hervorheben" in den Einstellungen
+  const same = (x) => x.trim().replace(/^@/, "").toLowerCase() === m.name.toLowerCase();
+  const names = () => prefs.people.split(",").map((x) => x.trim()).filter(Boolean);
+  const star = el("button", { onclick: () => {
+    const on = !names().some(same), next = (on ? [...names(), m.name] : names().filter((x) => !same(x))).join(", ");
+    if (next.length > 1000) { toast(tr("Die Liste ist voll. Nimm in den Einstellungen erst jemanden heraus."), true); return; }
+    savePrefs({ people: next });
+    messages.forEach(markHit);
+    who.showMute();
+  } });
+  star.hidden = !m.name || m.name.includes(","); // das Komma trennt in der Liste die Namen
+  who.showMute = () => {
+    const lit = names().some(same);
+    star.textContent = lit ? tr("Hervorgehoben") : tr("Hervorheben");
+    star.className = lit ? "lit" : "";
+    star.setAttribute("aria-pressed", lit);
+    star.title = lit ? tr("Klick hebt die Nachrichten nicht mehr hervor") : tr("Alle Nachrichten von {0} im Chat markieren", m.name);
+    const on = isMuted(me.platform, me.id);
+    mute.textContent = on ? tr("Einblenden") : tr("Ausblenden");
+    mute.title = on ? tr("Nachrichten wieder im Chat zeigen") : tr("Nachrichten nur bei dir ausblenden, niemand wird gebannt");
+  };
+  who.showMute();
   const reason = el("input", { placeholder: tr("Grund (optional)"), maxLength: m.platform === "kick" ? 100 : 500 });
   reason.setAttribute("aria-label", tr("Grund"));
-  const to = (label, minutes) => el("button", { onclick: () => act("timeout", who, { minutes, reason: reason.value }) }, label);
+  const to = (label, minutes) => sureButton(label, () => act("timeout", who, { minutes, reason: reason.value }));
   c.replaceChildren(...[
-    el("div", { class: "head" }, el("b", {}, logo(m.platform), m.name), el("button", { onclick: closeCard }, tr("Schließen"))),
+    el("div", { class: "head" }, el("b", {}, logo(m.platform), m.name), el("span", { class: "row" }, star, mute, el("button", { onclick: closeCard }, tr("Schließen")))),
     el("p", { class: "hint" }, LABEL[m.platform] + (m.badges?.length ? ", " + m.badges.join(", ") : "")),
     WRITE.includes(m.platform) ? el("div", { class: "modonly" }, reason,
     el("div", { class: "chips" }, to("1 min", 1), to("10 min", 10), to(tr("1 Std"), 60), to(tr("1 Tag"), 1440), m.platform === "youtube" ? null : to(tr("7 Tage"), 10080),
@@ -407,20 +545,51 @@ function openCard(m) {
 function closeCard() { card = null; $("card").hidden = true; showSide(); }
 function renderHistory() {
   const own = messages.filter((m) => !m.system && m.room === card.room && m.userId === card.userId).slice(-30).reverse();
-  $("card").querySelector(".history").replaceChildren(el("h2", {}, tr("Letzte Nachrichten")),
-    ...own.map((m) => el("p", { class: m.gone ? "gone" : "" }, el("time", {}, clock(m.time) + " "), m.text)));
+  // Wer nach unten gerollt hat, liest an derselben Stelle weiter, auch wenn oben etwas dazukommt
+  const box = $("card").querySelector(".history"), rows = [...box.querySelectorAll("p")], seen = box.scrollTop && rows.find((p) => p.offsetTop >= box.scrollTop + box.offsetTop);
+  const gap = seen ? seen.offsetTop - box.scrollTop : 0;
+  box.replaceChildren(el("h2", {}, tr("Letzte Nachrichten")),
+    ...own.map((m) => el("p", { class: m.gone ? "gone" : "", from: m }, el("time", {}, clock(m.time) + " "), m.text)));
+  const same = seen && [...box.querySelectorAll("p")].find((p) => p.from === seen.from);
+  if (same) box.scrollTop = same.offsetTop - gap;
 }
 
-/* ---------- BetterTTV-Emotes ---------- */
-// "global" gilt ueberall, "channel" gehoert zum Twitch-Kanal des Streamers und gilt hier auch in dessen Kick-Chat.
-const bttv = { channel: [], global: [], byCode: new Map(), load: 0 };
-const emoteImg = (e) => el("img", { src: `https://cdn.betterttv.net/emote/${e.id}/2x.webp`, alt: e.code, title: e.code, loading: "lazy" });
+/* ---------- Emotes von BetterTTV, FrankerFaceZ und 7TV ---------- */
+// "global" gilt ueberall, "channel" gehoert zum Streamer und gilt in allen seinen Chats.
+const EXTRA = { "7tv": "seventv", bttv: "bttv", ffz: "ffz" }; // Dienst -> Schalter in den Einstellungen
+const extra = Object.fromEntries(Object.keys(EXTRA).map((t) => [t, { channel: [], global: [], load: 0 }]));
+let codes = new Map(); // Name -> Emote. Bei gleichem Namen geht der Kanal vor, sonst der spaetere Dienst.
+const EXTRA_URL = {
+  bttv: (e) => `https://cdn.betterttv.net/emote/${e.id}/2x.webp`,
+  ffz: (e) => `https://cdn.frankerfacez.com/emote/${e.id}/${e.file || "2"}`,
+  "7tv": (e) => `https://cdn.7tv.app/emote/${e.id}/2x.webp`,
+};
+const findExtra = (t, e) => [...extra[t].channel, ...extra[t].global].find((x) => x.id === e.id);
+const emoteImg = (e) => el("img", { src: EXTRA_URL[e.t](e), alt: e.code, title: e.code, loading: "lazy" });
 function withEmotes(parts) {
-  if (!bttv.byCode.size) return parts;
-  return parts.flatMap((p) => typeof p !== "string" ? [p] : p.split(/(\s+)/).map((w) => bttv.byCode.has(w) ? emoteImg(bttv.byCode.get(w)) : w));
+  if (!codes.size) return parts;
+  const out = [];
+  for (const p of parts) {
+    if (typeof p !== "string") { out.push(p); continue; }
+    for (const w of p.split(/(\s+)/)) {
+      const e = codes.get(w);
+      if (!e) { if (w) out.push(w); continue; }
+      const img = emoteImg(e), blank = typeof out.at(-1) === "string" && !out.at(-1).trim(), at = out.length - (blank ? 2 : 1);
+      if (e.over && out[at] instanceof Element) { // liegt auf dem Emote davor
+        const below = out[at];
+        out.length = at;
+        if (below.className === "stack") below.append(img);
+        out.push(below.className === "stack" ? below : el("span", { class: "stack" }, below, img));
+      } else out.push(img);
+    }
+  }
+  return out;
 }
-function setEmotes(channel, global) {
-  Object.assign(bttv, { channel, global, byCode: new Map([...global, ...channel].map((e) => [e.code, e])) });
+function setEmotes(t, channel, global) {
+  const tag = (e) => ({ ...e, t });
+  Object.assign(extra[t], { channel: channel.map(tag), global: global.map(tag) });
+  const all = Object.values(extra);
+  codes = new Map([...all.flatMap((x) => x.global), ...all.flatMap((x) => x.channel)].map((e) => [e.code, e]));
   for (const m of messages) if (!m.system) m.node.querySelector(".body").replaceChildren(...withEmotes(m.parts));
   if (!$("picker").hidden) showEmotes();
   follow();
@@ -441,13 +610,14 @@ async function loadOwn(p) {
   } catch (e) { if (o.key === key) Object.assign(o, { key: "", text: e.message }); }
   if (!$("picker").hidden) showEmotes();
 }
-async function loadEmotes(tries = 0) {
-  const mine = ++bttv.load;
-  if (!prefs.bttv) { setEmotes([], []); return; }
+function loadEmotes() { for (const t in EXTRA) loadExtra(t); }
+async function loadExtra(t, tries = 0) {
+  const x = extra[t], mine = ++x.load;
+  if (!prefs[EXTRA[t]]) { if (x.channel.length || x.global.length) setEmotes(t, [], []); return; }
   try {
-    const d = await api("/api/bttv?channel=" + (rooms.twitch?.id || ""));
-    if (mine === bttv.load) setEmotes(d.channel, d.global);
-  } catch { if (mine === bttv.load && tries < 5) setTimeout(() => mine === bttv.load && loadEmotes(tries + 1), 15000); }
+    const d = await api(`/api/extra?from=${t}&twitch=${rooms.twitch?.id || ""}&kick=${rooms.kick?.id || ""}`);
+    if (mine === x.load) setEmotes(t, d.channel, d.global);
+  } catch { if (mine === x.load && tries < 5) setTimeout(() => mine === x.load && loadExtra(t, tries + 1), 15000); }
 }
 
 /* Auswahl neben "Senden" */
@@ -474,30 +644,31 @@ function used(e) {
   mine = { ...mine, recent: { ...mine.recent, [e.t]: [e, ...mine.recent[e.t].filter((x) => emoteKey(x) !== emoteKey(e))].slice(0, 12) } };
   saveMine();
 }
-// Kanal-Emotes von BetterTTV gibt es nur beim jeweiligen Streamer.
-const usable = (e) => e.t === "emoji" || (e.t === "bttv" ? prefs.bttv && bttv.byCode.get(e.code)?.id === e.id : !!rooms[e.t]);
-const TABS = { fav: tr("Favoriten"), twitch: "Twitch", kick: "Kick", bttv: "BetterTTV", emoji: "Emojis" };
+// Kanal-Emotes von BetterTTV, FrankerFaceZ und 7TV gibt es nur beim jeweiligen Streamer.
+const usable = (e) => e.t === "emoji" || (EXTRA[e.t] ? !!prefs[EXTRA[e.t]] && !!findExtra(e.t, e) : !!rooms[e.t]);
+const TABS = { fav: tr("Favoriten"), twitch: "Twitch", kick: "Kick", bttv: "BetterTTV", ffz: "FrankerFaceZ", "7tv": "7TV", emoji: "Emojis" };
+const SHORT = { fav: "★", bttv: "BTTV", ffz: "FFZ", emoji: "😀" };
 const HINTS = {
   twitch: tr("Nachrichten mit Twitch-Emotes gehen nur an Twitch."),
   kick: tr("Nachrichten mit Kick-Emotes gehen nur an Kick."),
-  bttv: tr("Das Bild sieht nur, wer BetterTTV oder MultiChat nutzt. Für andere steht dort der Name."),
+  ...Object.fromEntries(Object.keys(EXTRA).map((t) => [t, tr("Das Bild sieht nur, wer {0} oder MultiChat nutzt. Für andere steht dort der Name.", TABS[t])])),
 };
 let emoteTab = "";
 function showEmotes() {
   const q = $("emote-search").value.trim().toLowerCase();
-  const tabs = Object.keys(TABS).filter((t) => t === "emoji" || t === "fav" || (t === "bttv" ? prefs.bttv : rooms[t]));
+  const tabs = Object.keys(TABS).filter((t) => t === "emoji" || t === "fav" || (EXTRA[t] ? prefs[EXTRA[t]] : rooms[t]));
   if (!tabs.includes(emoteTab)) emoteTab = mine.fav.length ? "fav" : tabs[1];
   $("emote-tabs").replaceChildren(...tabs.map((t) => {
     const b = el("button", { type: "button", class: t, title: TABS[t], onclick: () => { emoteTab = t; $("emote-search").value = ""; showEmotes(); $("emote-list").scrollTop = 0; } },
-      EMOTES.includes(t) ? logo(t) : null, t === "fav" ? "★" : TABS[t]);
-    if (t === "fav") b.setAttribute("aria-label", TABS[t]);
+      EMOTES.includes(t) ? logo(t) : null, SHORT[t] || TABS[t]);
+    if (SHORT[t]) b.setAttribute("aria-label", TABS[t]);
     b.setAttribute("role", "tab"); b.setAttribute("aria-selected", !q && t === emoteTab);
     return b;
   }));
   const button = (t, x) => {
     const e = { t, id: x.id || "", code: x.code, lock: x.lock || "" }, ok = usable(e);
     const title = e.code + (e.lock ? ` (${tr(e.lock)})` : "") + (ok ? "" : tr(" (gibt es bei diesem Streamer nicht)"));
-    const pic = t === "emoji" ? e.code : t === "bttv" ? emoteImg(e) : el("img", { src: EMOTE_URL[t](e), alt: e.code, loading: "lazy" });
+    const pic = t === "emoji" ? e.code : EXTRA[t] ? emoteImg(findExtra(t, e) || e) : el("img", { src: EMOTE_URL[t](e), alt: e.code, loading: "lazy" });
     const b = el("button", { type: "button", class: "emote", title, disabled: !ok, onclick: () => insertEmote(t, e) }, pic);
     b.setAttribute("aria-label", title);
     const star = el("button", { type: "button", class: "star", tabIndex: -1 }, "★");
@@ -519,7 +690,7 @@ function showEmotes() {
     if (t === "fav") return q ? [] : mine.fav.length ? Object.keys(TABS).flatMap((k) => group(k, TABS[k], mine.fav.filter((e) => e.t === k)))
       : [el("p", { class: "empty" }, tr("Noch keine Favoriten. Fahr mit der Maus über ein Emote und klick auf den Stern, oder klick es mit der rechten Maustaste an."))];
     if (t === "emoji") return q ? [] : [...recent(t), ...group(t, tr("Alle Emojis"), EMOJI.map((code) => ({ code })))];
-    const src = t === "bttv" ? bttv : own[t], pre = q ? TABS[t] + ": " : "";
+    const src = extra[t] || own[t], pre = q ? TABS[t] + ": " : "";
     return [...recent(t), ...group(t, pre + tr("Von {0}", streamer), src.channel), ...group(t, pre + tr("Für alle"), src.global),
       ...(!q && src.text ? [el("p", { class: "empty" }, src.text)] : [])];
   });
@@ -553,7 +724,7 @@ function insertEmote(tab, e) {
   const add = (a && !/\s$/.test(a) ? " " : "") + code + (/^\s/.test(b) ? "" : " ");
   if ((a + add + b).length > t.maxLength) { toast(tr("Die Nachricht ist schon zu lang."), true); return; }
   if (p) picked.set(code, { p, send: p === "kick" ? `[emote:${e.id}:${code}]` : code });
-  else if (!words(t.value).includes(code)) picked.delete(code); // gleicher Name, diesmal von BetterTTV
+  else if (!words(t.value).includes(code)) picked.delete(code); // gleicher Name, diesmal von BetterTTV, FrankerFaceZ oder 7TV
   t.value = a + add + b;
   t.focus();
   t.setSelectionRange((a + add).length, (a + add).length);
@@ -574,19 +745,89 @@ $("emote-search").oninput = showEmotes;
 document.addEventListener("pointerdown", (e) => { if (!$("picker").hidden && !e.target.closest("#picker, #composer")) openPicker(false); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("picker").hidden) { openPicker(false); $("text").focus(); } });
 
+/* ---------- Auswahllisten in OBS ---------- */
+// Der Browser in OBS ist aelter und kann die Liste eines Auswahlfelds nicht gestalten. Dort zeigt MultiChat eine
+// eigene, die aussieht und sich bewegt wie in der App. Das Feld selbst bleibt ein normales <select>.
+const ownLists = !CSS.supports("appearance", "base-select") && "popover" in HTMLElement.prototype;
+let options = null; // offene Liste: { node, field, up }
+function openOptions(field) {
+  closeOptions();
+  const pick = (value) => {
+    closeOptions(true);
+    if (field.value === value) return;
+    field.value = value;
+    for (const type of ["input", "change"]) field.dispatchEvent(new Event(type, { bubbles: true }));
+  };
+  const node = el("div", { class: "options" }, ...[...field.options].map((o) => {
+    const b = el("button", { type: "button", onclick: () => pick(o.value) }, o.textContent);
+    b.setAttribute("role", "option"); b.setAttribute("aria-selected", o.selected);
+    return b;
+  }));
+  node.popover = "manual"; node.setAttribute("role", "listbox");
+  document.body.append(node);
+  node.showPopover();
+  const r = field.getBoundingClientRect(), below = innerHeight - r.bottom - 10, above = r.top - 10;
+  const up = node.offsetHeight > below && above > below;
+  node.style.maxHeight = (up ? above : below) + "px";
+  node.style.minWidth = r.width + "px";
+  node.style.left = Math.max(4, Math.min(r.left, innerWidth - node.offsetWidth - 4)) + "px";
+  node.style.top = (up ? r.top - node.offsetHeight - 4 : r.bottom + 4) + "px";
+  options = { node, field, up };
+  if (moves("lists")) node.animate(roll(up), { duration: 260 * pace, easing: "cubic-bezier(.3, .6, .25, 1)" });
+  (node.querySelector("[aria-selected=true]") || node.firstChild)?.focus();
+}
+const roll = (up) => [{ clipPath: up ? "inset(100% -40px -40px -40px)" : "inset(-40px -40px 100% -40px)", translate: `0 ${up ? 14 : -14}px` }, { clipPath: "inset(-40px)", translate: "0 0" }];
+function closeOptions(focus) {
+  if (!options) return;
+  const { node, field, up } = options;
+  options = null;
+  if (focus) field.focus();
+  if (!moves("lists") || document.hidden) return node.remove();
+  node.inert = true;
+  node.animate(roll(up), { duration: 200 * pace, easing: "ease-in", direction: "reverse", fill: "forwards" }).onfinish = () => node.remove();
+}
+if (ownLists) {
+  const field = (e) => !document.body.classList.contains("linux") && e.target.closest?.("select:not(:disabled)");
+  addEventListener("mousedown", (e) => {
+    const s = field(e), was = options?.field;
+    if (options && !options.node.contains(e.target)) closeOptions();
+    if (!s || e.button) return;
+    e.preventDefault(); // sonst kommt die Liste des Systems
+    s.focus();
+    if (was !== s) openOptions(s);
+  }, true);
+  addEventListener("keydown", (e) => {
+    if (!options) {
+      const s = field(e);
+      if (s && ([" ", "Enter", "F4"].includes(e.key) || e.altKey && ["ArrowDown", "ArrowUp"].includes(e.key))) { e.preventDefault(); openOptions(s); }
+      return;
+    }
+    const all = [...options.node.children], at = all.indexOf(document.activeElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];
+    if (to !== undefined) all[Math.max(0, Math.min(to, all.length - 1))].focus();
+    else if (e.key === "Escape" || e.key === "Tab") closeOptions(true);
+    else return; // Eingabe und Leertaste druecken den Knopf
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
+  addEventListener("resize", () => closeOptions());
+  addEventListener("blur", () => closeOptions());
+  addEventListener("scroll", (e) => { if (options && e.target !== log && !options.node.contains(e.target)) closeOptions(); }, true);
+}
+
 /* ---------- Seitenleiste ---------- */
 let dragging = false;
 function showSide() {
   // Ein geoeffnetes Profil holt die ausgeblendete Leiste zurueck, solange es offen ist.
   // Ohne Mod-Modus stuende in der Leiste nur Mod-Werkzeug, dann gibt es sie nur fuer Profile.
-  const hidden = (prefs.side_hidden || !prefs.mod) && !card, b = $("toggle-side"), mod = $("modmode");
+  const hidden = VIEW === "chat" ? (DOCK || prefs.side_hidden || !prefs.mod) && !card : VIEW !== "mod", // im Dock nur fuer Profile
+    b = $("toggle-side"), mod = $("modmode");
   document.body.classList.toggle("nomod", !prefs.mod);
-  document.body.classList.toggle("nohead", prefs.head_hidden);
+  foldHead(prefs.head_hidden);
   $("fold").setAttribute("aria-expanded", !prefs.head_hidden);
   $("fold").title = prefs.head_hidden ? tr("Obere Leiste einblenden") : tr("Obere Leiste ausblenden");
   $("fold").setAttribute("aria-label", $("fold").title);
   placeSearch();
-  b.hidden = !prefs.mod;
+  b.hidden = !prefs.mod || DOCK;
   mod.setAttribute("aria-pressed", prefs.mod);
   mod.title = prefs.mod ? tr("Mod-Modus ist an. Klick blendet alle Mod-Werkzeuge aus") : tr("Mod-Modus ist aus. Klick blendet die Mod-Werkzeuge ein");
   mod.setAttribute("aria-label", tr("Mod-Modus"));
@@ -595,8 +836,8 @@ function showSide() {
   $("fold-mod").querySelector("b").textContent = $("modtext").textContent;
   $("fold-mod").setAttribute("aria-pressed", prefs.mod);
   $("fold-mod").title = mod.title;
-  document.querySelector("main").classList.toggle("noside", hidden);
   if (!dragging) { setSide(prefs.side_width); setSideHeight(prefs.side_height); }
+  foldSide(hidden);
   $("resizer").setAttribute("aria-orientation", stacked.matches ? "horizontal" : "vertical");
   b.setAttribute("aria-expanded", !hidden);
   b.title = hidden ? tr("Seitenleiste einblenden") : tr("Seitenleiste ausblenden");
@@ -604,7 +845,7 @@ function showSide() {
 }
 // In schmalen Fenstern liegt die Leiste unter dem Chat, dann zaehlt ihre Hoehe in Prozent.
 const stacked = matchMedia("(max-width: 760px)");
-stacked.addEventListener("change", () => showSide());
+stacked.addEventListener("change", () => { showSide(); placeCounts(); });
 function setSideHeight(percent) {
   const v = Math.round(Math.max(12, Math.min(percent, 80)) * 10) / 10;
   document.documentElement.style.setProperty("--sideh", v + "%");
@@ -615,9 +856,16 @@ function setSide(px) {
   document.documentElement.style.setProperty("--side", w + "px");
   return w;
 }
-// Das Dock merkt sich Aufteilung, Streamer und Mod-Ansicht selbst. Alles andere teilt es mit der App.
-const dockPrefs = { streamer: null, mod: null, head_hidden: false, side_hidden: true, side_width: 320, side_height: 35, chat_pos: "bottom", video_h: 42, video_w: 65 };
+// Das Dock merkt sich Aufteilung, Streamer, Mod-Ansicht und Design selbst. Alles andere teilt es mit der App.
+const DOCK_LOOK = ["theme", "accent", "name_colors", "zebra", "font", "frost", "tint", "anim", "anim_off", "anim_speed"];
+const dockPrefs = { streamer: null, mod: null, head_hidden: false, side_hidden: true, side_width: 320, side_height: 35, chat_pos: "bottom", video: "", video_h: 42, video_w: 65,
+  ...Object.fromEntries(DOCK_LOOK.map((k) => [k, null])) };
 if (DOCK) { document.body.classList.add("dock"); try { Object.assign(dockPrefs, JSON.parse(localStorage.dock || "{}")); } catch { /* Vorgaben bleiben */ } }
+// Die anderen Docks folgen dem Chat-Dock, wenn dort Streamer oder Design wechseln
+if (DOCK) addEventListener("storage", async (e) => {
+  if (e.key !== "dock" || !e.newValue) return;
+  try { Object.assign(dockPrefs, JSON.parse(e.newValue)); applyState(await api("/api/status")); } catch { /* beim naechsten Abgleich */ }
+});
 function saveDock() {
   try { localStorage.dock = JSON.stringify(dockPrefs); } catch { /* gilt dann bis zum Neustart */ }
 }
@@ -626,6 +874,8 @@ function dockView(s) {
   if (!DOCK) return s;
   const was = JSON.stringify(dockPrefs);
   dockPrefs.mod ??= s.prefs.mod;
+  for (const k of DOCK_LOOK) dockPrefs[k] ??= s.prefs[k];
+  dockPrefs.anim ??= !lessMotion.matches;
   if (!s.streamers.some((x) => x.id === dockPrefs.streamer)) dockPrefs.streamer = s.active;
   if (JSON.stringify(dockPrefs) !== was) saveDock();
   const mine = s.streamers.find((x) => x.id === dockPrefs.streamer) || {};
@@ -647,12 +897,81 @@ async function savePrefs(change) {
   try { await sendConfig(change); } catch (e) { toast(e.message, true); }
 }
 const searchbar = document.querySelector(".searchbar");
+// Bei eingeklappter Leiste stehen die Live-Zahlen in der Titelleiste, im schmalen Fenster, im Vollbild und
+// im OBS-Dock neben dem Griff.
+function placeCounts() {
+  const c = $("counts"), bar = $("titlebar"), up = !bar.hidden && !stacked.matches && !document.body.classList.contains("full");
+  if (up && c.parentNode !== bar) bar.querySelector("span").after(c);
+  else if (!up && c.parentNode !== $("foldline")) $("foldline").prepend(c);
+  placeSearch();
+}
 function placeSearch() {
   const s = searchbar.getBoundingClientRect(), a = $("fold").getBoundingClientRect(), m = $("fold-mod").getBoundingClientRect();
-  searchbar.classList.toggle("under", s.top < a.bottom && s.left < Math.max(a.right, m.right) + 8 && s.right > a.left - 8);
+  const c = $("counts").getBoundingClientRect(), beside = c.width > 0 && $("counts").parentNode === $("foldline");
+  searchbar.classList.toggle("under", s.top < a.bottom && s.left < Math.max(a.right, m.right) + 8 && s.right > (beside ? c.left : a.left) - 8);
+  // Liegt darunter nicht die Suche, sondern das Video, brauchen die Zahlen einen Hintergrund
+  $("counts").classList.toggle("float", beside && !(s.top < a.bottom && s.left <= c.left && s.right >= c.right));
 }
 new ResizeObserver(placeSearch).observe(document.querySelector(".chatcol"));
 new ResizeObserver(placeSearch).observe($("foldline"));
+// Im schmalen Fenster sitzt der Pfeil der eingeklappten Seitenleiste ueber dem Eingabefeld
+new ResizeObserver(() => document.documentElement.style.setProperty("--low", $("composer").offsetHeight + "px")).observe($("composer"));
+// Faehrt die Seitenleiste herein oder hinaus, der Chat daneben (schmal: darueber) gibt den Platz mit frei.
+// Der Chat bricht dabei nur einmal um, gleich zu Beginn auf die Breite am Ende. In jedem Bild neu waere bei
+// 600 Nachrichten viel zu langsam.
+// Startet eine Bewegung erst, wenn ihr erstes Bild gezeichnet ist. Das kostet mit vollem Chat oder Video am meisten
+// Zeit, sonst waere die halbe Strecke schon vorbei, bevor man etwas sieht.
+function soften(run) {
+  run.pause();
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (run.playState === "paused") run.play(); }));
+  return run;
+}
+let sideRun = null, sideFull = null, sideShown = false;
+function foldSide(hide) {
+  const main = document.querySelector("main"), side = $("side"), was = main.classList.contains("noside"), first = !sideShown;
+  sideShown = true; // beim Start steht alles gleich am Platz
+  if (was === hide) return;
+  const slide = !first && moves("bars") && !document.hidden;
+  const prop = stacked.matches ? "gridTemplateRows" : "gridTemplateColumns", size = stacked.matches ? "height" : "width";
+  const tracks = () => getComputedStyle(main)[prop].split(" ").slice(1).map(parseFloat);
+  const now = slide && (sideRun || !was) ? tracks() : [0, 0];
+  if (hide && !sideRun) sideFull = now;
+  sideRun?.cancel(); sideRun = null;
+  const reset = () => { main.classList.remove("sliding"); side.style[size] = lines.style.width = ""; };
+  reset();
+  main.classList.toggle("noside", hide);
+  if (!slide) return;
+  if (!hide) sideFull = tracks();
+  if (now.length < 2 || sideFull?.length !== 2) return;
+  lines.style.width = lines.offsetWidth + "px";
+  side.style[size] = sideFull[1] + "px"; // auch ihr Inhalt bricht unterwegs nicht um
+  main.classList.add("sliding"); // haelt die Leiste sichtbar, bis sie draussen ist
+  const at = ([a, b]) => ({ [prop]: `minmax(0px, 1fr) ${a}px ${b}px` });
+  const run = sideRun = soften(main.animate([at(now), at(hide ? [0, 0] : sideFull)], { duration: 260 * pace, easing: "cubic-bezier(.35, .05, .2, 1)" }));
+  run.onfinish = () => { if (sideRun === run) { sideRun = null; reset(); } };
+  follow(); // wie in foldHead
+}
+// Klappt die obere Leiste weg oder auf. Sie faehrt dabei nach oben hinaus, der Chat darunter waechst mit.
+let headRun = null;
+function foldHead(hide) {
+  const body = document.body, head = document.querySelector("header"), was = body.classList.contains("nohead");
+  if (was === hide) return;
+  const slide = moves("bars") && !document.hidden && !body.classList.contains("tour");
+  const from = headRun?.playState === "running" ? -parseFloat(getComputedStyle(head).marginTop) : was ? null : 0;
+  const conns = $("conns").getBoundingClientRect();
+  headRun?.cancel(); headRun = null;
+  body.classList.toggle("nohead", hide);
+  body.classList.toggle("sliding", slide); // haelt die Leiste sichtbar, bis sie draussen ist
+  placeCounts();
+  if (!slide) return;
+  const height = head.offsetHeight, at = (up) => ({ "--up": `${up}px` }), time = { duration: 260 * pace, easing: "cubic-bezier(.35, .05, .2, 1)" };
+  const run = headRun = head.animate([at(from ?? height), at(hide ? height : 0)], time);
+  // Die Live-Zahlen wandern von ihrem Platz in der Leiste an den neuen
+  const spot = $("counts").getBoundingClientRect();
+  if (hide && from === 0 && spot.width) $("counts").animate([{ translate: `${conns.left - spot.left}px ${conns.top + (conns.height - spot.height) / 2 - spot.top}px`, opacity: 1 }, { translate: "0 0", opacity: 1 }], time);
+  run.onfinish = () => { if (headRun === run) { headRun = null; body.classList.remove("sliding"); } };
+  follow(); // gleich wieder ans Ende, sonst haelt der Chat das Messen oben fuer Hochscrollen und pausiert
+}
 $("fold").onclick = () => { openMenu(false); savePrefs({ head_hidden: !prefs.head_hidden }); };
 $("modmode").onclick = $("fold-mod").onclick = () => savePrefs({ mod: !prefs.mod });
 $("toggle-side").onclick = () => {
@@ -778,6 +1097,7 @@ function header() {
   const used = PLATFORMS.filter((p) => rooms[p]);
   // Strich, Symbol, Status und Zuschauer. Alles Weitere steht im Tooltip.
   const active = state.streamers.find((x) => x.id === state.active), lives = active ? livesOf(active) : [];
+  const counts = [];
   $("conns").replaceChildren(...used.map((p) => {
     const r = rooms[p], u = state.users[p], down = gone(p), live = !down && r.live && lives.includes(p), views = live ? r.views ?? liveNow[state.active]?.[p] ?? -1 : -1;
     // Immer drei Zeilen, damit alle Plattformen gleich hoch sind
@@ -790,8 +1110,13 @@ function header() {
       title: [`${LABEL[p]}: ${r.name}`, down ? tr("keine Verbindung") : !r.live ? r.text : live ? tr("Chat verbunden, streamt gerade") : tr("Chat verbunden"), views >= 0 && tr("{0} Zuschauer", views), role].filter(Boolean).join("\n") },
       logo(p), el("span", {}, what), el("small", {}, third));
     n.setAttribute("role", "img"); n.setAttribute("aria-label", n.title);
+    // Kurzfassung fuer die eingeklappte Leiste
+    const c = el("div", { class: `count ${p}${live ? " onair" : ""}`, title: n.title }, logo(p), views < 0 && live ? tr("Live") : third);
+    c.setAttribute("role", "img"); c.setAttribute("aria-label", n.title);
+    counts.push(c);
     return n;
   }));
+  $("counts").replaceChildren(...counts);
   showDots(); followStream();
 }
 /* Auswahllisten: nur, was der gewaehlte Streamer hat */
@@ -828,6 +1153,12 @@ function closeRoom(platform) {
     m.node.remove(); byId.delete(m.platform + m.id); messages.splice(i, 1);
   }
 }
+// Video an oder aus gilt fuer alle Streamer und auch nach einem Neustart. Hat der Streamer die gemerkte Plattform
+// nicht, kommt das Video von einer anderen, am liebsten von einer, auf der er gerade live ist.
+function pickVideo() {
+  const has = WRITE.filter((p) => rooms[p]), live = has.find((p) => liveNow[state.active]?.[p] != null);
+  $("video").value = !prefs.video ? "" : has.includes(prefs.video) ? prefs.video : live || has[0] || "";
+}
 function syncRooms(old, next) {
   const other = old.active !== next.active;
   const watched = $("video").value, changed = PLATFORMS.filter((p) => other || (old.channels[p] || "") !== next.channels[p]);
@@ -835,12 +1166,13 @@ function syncRooms(old, next) {
     closeRoom(p);
     if (next.channels[p]) openRoom(p, next.channels[p]);
   }
-  if (changed.length) { showLists(); header(); showIcons(); }
-  if (changed.includes(watched)) showVideo();
-  if (other) setEmotes([], bttv.global);
+  if (changed.length) { showLists(); pickVideo(); header(); showIcons(); }
+  if (changed.includes(watched) || $("video").value !== watched) showVideo();
+  if (other) for (const t in EXTRA) setEmotes(t, [], extra[t].global);
   if (other || !next.channels.twitch) loadEmotes(); // Kanal-Emotes folgen, sobald Twitch die Kanal-ID nennt
   if (other) { // anderer Streamer: nichts vom vorigen stehen lassen
     $("modlog").replaceChildren(el("p", { class: "empty" }, tr("Bans, Timeouts und gelöschte Nachrichten erscheinen hier.")));
+    $("eventlog").replaceChildren(el("p", { class: "empty" }, tr("Subs, Bits, Kicks und Raids erscheinen hier.")));
     $("search").value = ""; $("text").value = ""; picked.clear(); wanted = "both"; showTarget(); openPicker(false);
     paused = false; unseen = 0; refilter();
   }
@@ -945,10 +1277,15 @@ function onTwitch(line, ws, room) {
       if (t["source-room-id"] && t["source-room-id"] !== t["room-id"]) badges.push("Shared Chat");
       push({ room, id: t.id, userId: t["user-id"], name: t["display-name"] || m.prefix.split("!")[0],
         color: t.color, badges, text, parts: twitchParts(text, emotes), time: +t["tmi-sent-ts"] || Date.now(),
+        ...(+t.bits > 0 ? coins(+t.bits, "Bits") : {}),
         quote: t["reply-parent-msg-id"] ? `${t["reply-parent-display-name"]}: ${t["reply-parent-msg-body"]}` : "" });
       break;
     }
-    case "USERNOTICE": system(room, [t["system-msg"], m.text].filter(Boolean).join(": ")); break;
+    case "USERNOTICE": {
+      const kind = t["source-msg-id"] || t["msg-id"] || "";
+      system(room, [t["system-msg"], m.text].filter(Boolean).join(": "), /sub|paidupgrade|payforward/.test(kind) ? subs(+t["msg-param-mass-gift-count"]) : kind === "raid" ? raid(+t["msg-param-viewerCount"]) : {});
+      break;
+    }
     case "NOTICE": if (/suspend|exist/i.test(m.text)) setRoom(room, { live: false, text: m.text }); break;
     case "CLEARMSG": {
       const x = byId.get("twitch" + t["target-msg-id"]);
@@ -991,9 +1328,12 @@ const KICK_BADGES = { broadcaster: "Streamer", moderator: "Mod", vip: "VIP", sub
 function onKick(raw, ws, info, room) {
   const e = JSON.parse(raw), d = typeof e.data === "string" ? JSON.parse(e.data || "{}") : e.data || {};
   const user = (u) => ({ room, platform: "kick", userId: String(u.id), name: u.username });
-  switch (e.event.split("\\").pop()) {
+  const kind = e.event.split("\\").pop();
+  if (/^channel/.test(e.channel) && !/^(pusher|KicksGifted)/.test(kind)) return; // den Rest gibt es schon im Chat
+  switch (kind) {
     case "pusher:connection_established":
-      for (const c of [`chatrooms.${info.room}.v2`, `chatrooms.${info.room}`]) ws.send(JSON.stringify({ event: "pusher:subscribe", data: { auth: "", channel: c } }));
+      // Kicks kommen nicht im Chat an, sondern auf dem Kanal des Streamers
+      for (const c of [`chatrooms.${info.room}.v2`, `chatrooms.${info.room}`, `channel_${info.id}`, `channel.${info.id}`]) ws.send(JSON.stringify({ event: "pusher:subscribe", data: { auth: "", channel: c } }));
       break;
     case "pusher_internal:subscription_succeeded": setRoom(room, { live: true }); break;
     case "pusher:error": // Schluessel abgelaufen: Zugang neu holen statt denselben zu wiederholen
@@ -1021,9 +1361,16 @@ function onKick(raw, ws, info, room) {
     }
     case "UserUnbannedEvent": modlog(room, tr("{0} entsperrt{1}", d.user.username, d.unbanned_by?.username ? tr(" durch ") + d.unbanned_by.username : "")); break;
     case "ChatroomClearEvent": strike(room, () => true, tr("geleert")); modlog(room, tr("Chat geleert")); break;
-    case "SubscriptionEvent": system(room, tr("{0} hat abonniert{1}", d.username, d.months ? tr(" ({0} Monate)", d.months) : "")); break;
-    case "GiftedSubscriptionsEvent": system(room, tr("{0} verschenkt {1} Subs", d.gifter_username, d.gifted_usernames?.length || "")); break;
-    case "StreamHostEvent": system(room, tr("{0} hostet mit {1} Zuschauern", d.host_username, d.number_viewers)); break;
+    case "SubscriptionEvent": system(room, tr("{0} hat abonniert{1}", d.username, d.months ? tr(" ({0} Monate)", d.months) : ""), subs()); break;
+    case "GiftedSubscriptionsEvent": system(room, tr("{0} verschenkt {1} Subs", d.gifter_username, d.gifted_usernames?.length || ""), subs(d.gifted_usernames?.length)); break;
+    case "KicksGifted": {
+      const g = d.gift || {}, s = d.sender || {}, amount = +(g.amount ?? d.amount);
+      if (!(amount > 0)) break;
+      const text = [tr("{0} schickt {1}", s.username || "?", g.name || "Kicks"), d.message || g.message].filter(Boolean).join(": ");
+      system(room, plainKick(text), { ...coins(amount, "Kicks"), id: "kicks" + (d.gift_transaction_id || [s.username, amount, d.created_at || Math.round(Date.now() / 3000)].join()) });
+      break;
+    }
+    case "StreamHostEvent": system(room, tr("{0} hostet mit {1} Zuschauern", d.host_username, d.number_viewers), raid(d.number_viewers)); break;
   }
 }
 async function startKick(room) {
@@ -1033,6 +1380,7 @@ async function startKick(room) {
     const info = await api("/api/kick/channel?slug=" + encodeURIComponent(room.name));
     if (room.closed) return;
     setRoom(room, { id: info.id });
+    if (!rooms.twitch) loadEmotes(); // 7TV kennt auch reine Kick-Kanaele
     room.stop = connect(room, info.socket, () => {}, (data, ws) => onKick(data, ws, info, room));
   } catch (e) {
     setRoom(room, { text: e.message });
@@ -1043,10 +1391,11 @@ async function startKick(room) {
 /* YouTube und TikTok liest der eigene Server, die Seite fragt nur nach */
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 function onYoutube(e, room) {
+  const paid = (e) => e.amount ? { event: "coins", label: "◆ " + e.amount, quiet: true } : e.member ? { event: "sub", label: "★ " + tr("Mitglied"), quiet: true } : {};
   const user = (id, name) => ({ room, platform: "youtube", userId: id, name });
-  if (e.type === "msg") push({ ...user(e.user, e.name), id: e.id, color: "", badges: e.badges, time: e.time || Date.now(),
+  if (e.type === "msg") push({ ...user(e.user, e.name), id: e.id, color: "", badges: e.badges, time: e.time || Date.now(), ...paid(e),
     text: e.parts.map((p) => p.alt ?? p).join(""), parts: e.parts.map((p) => typeof p === "string" ? p : el("img", { src: p.img, alt: p.alt, title: p.alt })) });
-  else if (e.type === "sys") system(room, e.text);
+  else if (e.type === "sys") system(room, e.text, paid(e));
   else if (e.type === "del") {
     const x = byId.get("youtube" + e.id);
     if (!x || x.gone) return;
@@ -1089,7 +1438,7 @@ async function startYoutube(room) {
   }
 }
 async function startTiktok(room) {
-  const viewer = DOCK ? "dock" : "app";
+  const viewer = DOCK ? "dock" + VIEW : "app";
   room.stop = () => { api("/api/tiktok/close", { name: room.name, viewer }).catch(() => {}); };
   const TEXT = { connecting: tr("verbindet"), closed: tr("verbindet"), offline: tr("offline"), blocked: tr("TikTok verlangt gerade eine Sicherheitsprüfung") };
   let since = 0;
@@ -1111,17 +1460,30 @@ async function startTiktok(room) {
 }
 
 /* ---------- Video ---------- */
-$("video").onchange = () => showVideo();
+$("video").onchange = () => { savePrefs({ video: $("video").value }); showVideo(); };
 $("chatpos").onchange = () => savePrefs({ chat_pos: $("chatpos").value });
 const chatBox = document.querySelector(".chat"), vsplit = $("vsplit");
 let vdrag = null;
 // Die Richtung kommt aus dem Layout, weil schmale Fenster immer untereinander anordnen.
 const direction = () => getComputedStyle(chatBox).flexDirection;
 const sizeKey = () => direction() === "column" ? "video_h" : "video_w";
+// Wechselt der Chat die Seite, schiebt der Browser Chat und Video als Bilder an ihren neuen Platz. Umgebaut und
+// umgebrochen wird dabei nur einmal.
+let moving = null;
 function showLayout() {
-  chatBox.dataset.pos = prefs.chat_pos;
   $("chatpos").value = prefs.chat_pos;
   showIcons();
+  if (moving) return; // laeuft gleich mit dem neuesten Stand
+  const old = chatBox.dataset.pos;
+  if (!old || old === prefs.chat_pos || !videoShown || stacked.matches || !moves("video") || document.hidden || !document.startViewTransition) return placeVideo();
+  const root = document.documentElement;
+  root.classList.add("moving");
+  const run = moving = document.startViewTransition(() => { moving = null; placeVideo(); placeSearch(); follow(); });
+  run.ready.catch(() => {});
+  run.finished.catch(() => {}).then(() => { if (!moving) root.classList.remove("moving"); });
+}
+function placeVideo() {
+  chatBox.dataset.pos = prefs.chat_pos;
   if (!vdrag) { setVideo("video_h", prefs.video_h); setVideo("video_w", prefs.video_w); }
   vsplit.setAttribute("aria-orientation", direction() === "column" ? "horizontal" : "vertical");
 }
@@ -1158,17 +1520,41 @@ vsplit.onkeydown = (e) => {
   savePrefs({ [sizeKey()]: setVideo(sizeKey(), prefs[sizeKey()] + (e.key === grow ? 3 : -3)) });
 };
 let videoRun = 0, videoMode = ""; // "load", "play", "seen" (Stream lief schon), "none" (kein Stream), "gone" (keine Verbindung)
+// Schiebt den Videobereich von seiner Seite herein oder dorthin hinaus: ueber dem Chat von oben, daneben von links
+// oder rechts. Das Video behaelt dabei seine Groesse, und der Chat bricht nur einmal um.
+let videoShown = false, videoSlide = null;
+function foldVideo(show) {
+  if (videoShown === show) return;
+  videoShown = show;
+  const box = $("player"), hide = (on) => { box.hidden = vsplit.hidden = on; };
+  const from = videoSlide ? parseFloat(getComputedStyle(box).getPropertyValue("--off")) || 0 : null;
+  const reset = () => { videoSlide = null; chatBox.classList.remove("gliding"); lines.style.width = ""; if (!show) { hide(true); box.replaceChildren(); } };
+  videoSlide?.cancel(); videoSlide = null;
+  $("chatpos").hidden = !show;
+  if (!moves("video") || document.hidden) { hide(!show); reset(); return; }
+  hide(!show);
+  lines.style.width = "";
+  lines.style.width = lines.offsetWidth + "px"; // Breite am Ende
+  hide(false);
+  chatBox.classList.add("gliding");
+  const size = direction() === "column" ? box.offsetHeight + vsplit.offsetHeight : box.offsetWidth + vsplit.offsetWidth;
+  const run = videoSlide = soften(box.animate([{ "--off": `${from ?? (show ? size : 0)}px` }, { "--off": `${show ? 0 : size}px` }],
+    { duration: 340 * pace, easing: "cubic-bezier(.3, .1, .2, 1)", fill: "forwards" }));
+  run.onfinish = () => { if (videoSlide === run) { reset(); run.cancel(); } };
+  follow(); // wie in foldHead
+}
 const noStream = (p) => p === "youtube" ? !rooms.youtube?.id : liveNow[state.active]?.[p] === null;
 async function showVideo(force) {
   const run = ++videoRun, p = $("video").value, on = !!rooms[p];
-  $("player").hidden = $("vsplit").hidden = $("chatpos").hidden = !on;
-  $("player").replaceChildren();
+  if (on) $("player").replaceChildren(); // sonst raeumt foldVideo auf, sobald es draussen ist
+  foldVideo(on);
   videoMode = on ? "load" : "";
   showIcons();
   if (!on) return;
   // Laedt der Player ohne Internet, bleibt er fuer immer auf einer Fehlerseite stehen. Darum erst nachsehen.
   let ok = true;
   try { ok = (await api("/api/online?p=" + p))[p]; } catch { /* dann eben versuchen */ }
+  await videoSlide?.finished.catch(() => {}); // der Player laedt erst, wenn alles steht, sonst ruckelt es
   if (run !== videoRun) return;
   if (!ok) { misses[p] = 2; watchOnline(4000); showNoVideo(p, "gone"); header(); return; }
   const ch = p === "youtube" ? rooms.youtube.id : rooms[p].name;
@@ -1235,9 +1621,10 @@ function channelName(value, platform) {
 }
 
 function applyState(next) {
-  const old = state, wasStream = prefs.stream, hadEmotes = prefs.bttv, marks = prefs.words + "\n" + prefs.people;
+  const old = state, wasStream = prefs.stream, hadEmotes = Object.values(EXTRA).map((k) => prefs[k]).join(), marks = prefs.words + "\n" + prefs.people, muted = JSON.stringify(prefs.muted);
   state = next = dockView(next);
   Object.assign(prefs, next.prefs, DOCK ? dockPrefs : {});
+  prefs.anim ??= !lessMotion.matches;
   document.body.classList.toggle("stream", prefs.stream);
   document.body.classList.toggle("linux", state.system === "linux");
   document.body.classList.toggle("notray", !state.can_tray);
@@ -1247,13 +1634,14 @@ function applyState(next) {
   $("stream").textContent = prefs.stream ? tr("Streaming-Modus: an") : tr("Streaming-Modus: aus");
   if (!$("setup").open) showDesign(prefs);
   else if (wasStream !== prefs.stream) { showPrivate(); previewDesign(); }
-  showSide(); showLayout();
+  showSide(); showLayout(); showLogTab();
   if (old.users.twitch !== next.users.twitch) if (rooms.twitch) checkMod(rooms.twitch);
   if (!mineTimer) mine = next.emotes;
   syncRooms(old, next); showDots();
   if (JSON.stringify(old.streamers) !== JSON.stringify(next.streamers) || old.users.twitch !== next.users.twitch) loadLive();
-  if (hadEmotes !== prefs.bttv) loadEmotes();
-  if (marks !== prefs.words + "\n" + prefs.people) messages.forEach(markHit);
+  if (hadEmotes !== Object.values(EXTRA).map((k) => prefs[k]).join()) loadEmotes();
+  if (muted !== JSON.stringify(prefs.muted) || !old.setup.kick_redirect) showMuted();
+  if (marks !== prefs.words + "\n" + prefs.people) { messages.forEach(markHit); card?.showMute?.(); }
   header(); showLogins(); showNews();
 }
 function showLogins() {
@@ -1274,6 +1662,7 @@ for (const [name, color] of Object.entries(ACCENTS)) {
   $("accents").querySelector(".custom").before(b);
 }
 const design = () => ({ theme: f.theme.value, accent: f.accent.value, name_colors: f.name_colors.checked, zebra: f.zebra.checked,
+  anim: f.anim.checked, anim_off: ANIMS.map(([n]) => n).filter((n) => !f["move_" + n].checked).join(), anim_speed: f.anim_speed.value,
   font: +f.font.value, frost: state.system !== "linux" ? +f.frost.value : f.frosted.checked ? prefs.frost || 40 : 0, tint: tintOf(+f.tint.value) });
 function previewDesign() {
   const d = design();
@@ -1292,8 +1681,31 @@ function showTab(name) {
   for (const s of document.querySelectorAll("[data-panel]")) s.hidden = s.dataset.panel !== name;
   document.querySelector(".set-body").scrollTop = 0;
   if (name === "obs") obsCall("/api/obs");
+  if (name === "animation") { showAnimForm(); playDemo(); }
 }
 for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => showTab(b.dataset.tab);
+/* Tab "Animation": ein Schalter je Animation und eine kleine Vorfuehrung */
+$("anim-list").append(...ANIMS.map(([name, title, text]) => el("label", { class: "check" },
+  el("input", { type: "checkbox", name: "move_" + name }), el("span", {}, title, el("small", {}, text)))));
+let demoTimer = 0;
+function playDemo() {
+  const list = $("anim-demo").firstElementChild, say = [["twitch", "pixelpia", tr("Hallo zusammen!")], ["kick", "NightOwl77", "GG 🎉"],
+    ["youtube", "ben_boardgame", tr("Schöner Stream heute")], ["twitch", "lunaflux", tr("So gleitet der Chat")]];
+  clearInterval(demoTimer);
+  list.replaceChildren();
+  const next = () => {
+    const line = say.shift();
+    if (!line || !$("setup").open) { clearInterval(demoTimer); return; }
+    const row = el("div", { class: "msg " + line[0] }, logo(line[0]), el("b", {}, line[1]), " " + line[2]);
+    list.append(row);
+    if (moves("messages")) slideUp(list, row.offsetHeight);
+  };
+  next();
+  demoTimer = setInterval(next, 480);
+}
+$("anim-play").onclick = playDemo;
+function showAnimForm() { $("anim-system").hidden = f.anim.checked || !lessMotion.matches; $("anim-parts").disabled = $("anim-play").disabled = !f.anim.checked; }
+document.querySelector("[data-panel=animation]").addEventListener("input", () => { previewDesign(); showAnimForm(); playDemo(); });
 /* OBS-Plugin */
 function showObs(d) {
   const text = !d.obs ? tr("OBS wurde auf diesem PC nicht gefunden.")
@@ -1349,8 +1761,11 @@ $("add-streamer").onclick = addStreamer;
 function openSetup(tab = "channels") {
   draft = structuredClone(state.streamers); showDraft();
   showPrivate();
-  f.lang.value = LANG; f.hover.checked = prefs.hover; f.bttv.checked = prefs.bttv; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos; f.on_close.value = prefs.on_close; f.tray.checked = prefs.tray; f.on_close.disabled = !prefs.tray;
+  f.lang.value = LANG; f.hover.checked = prefs.hover; for (const k of Object.values(EXTRA)) f[k].checked = prefs[k]; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos; f.on_close.value = prefs.on_close; f.tray.checked = prefs.tray; f.on_close.disabled = !prefs.tray;
   f.theme.value = prefs.theme; f.accent.value = prefs.accent; f.name_colors.checked = prefs.name_colors; f.zebra.checked = prefs.zebra;
+  f.anim.checked = prefs.anim;
+  for (const [n] of ANIMS) f["move_" + n].checked = !prefs.anim_off.split(",").includes(n);
+  f.anim_speed.value = prefs.anim_speed;
   f.font.value = prefs.font; f.frost.value = prefs.frost; f.frosted.checked = prefs.frost > 0; f.tint.min = state.system === "linux" ? 0 : 50; f.tint.value = sliderOf(prefs.tint);
   previewDesign();
   $("redirect").textContent = state.setup.kick_redirect;
@@ -1365,7 +1780,7 @@ function openSetup(tab = "channels") {
 }
 async function saveSetup() {
   applyState(await sendConfig({
-    lang: f.lang.value, hover: f.hover.checked, bttv: f.bttv.checked, side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, on_close: f.on_close.value, tray: f.tray.checked, ...design(),
+    lang: f.lang.value, hover: f.hover.checked, ...Object.fromEntries(Object.values(EXTRA).map((k) => [k, f[k].checked])), side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, on_close: f.on_close.value, tray: f.tray.checked, ...design(),
     streamers: cleanDraft(),
     ...Object.fromEntries(PRIVATE.filter((k) => !f[k].disabled).map((k) => [k, f[k].value])),
   }));
@@ -1423,7 +1838,7 @@ async function loginWeb(p) {
     $("login-" + p).replaceChildren(el("a", { href: `/${p}/login`, target: "_blank", rel: "noopener" }, tr("{0} öffnen und bestätigen", LABEL[p])));
   } catch (e) { alertIn(e.message); }
 }
-const refresh = async () => { try { const s = await api("/api/status"); if (state.version && s.version !== state.version) location.reload(); if (JSON.stringify(dockView(s)) !== JSON.stringify(state)) applyState(s); } catch { /* naechster Versuch folgt */ } };
+const refresh = async () => { try { const s = await api("/api/status"); if (state.version && (s.version !== state.version || s.build !== state.build)) location.reload(); if (JSON.stringify(dockView(s)) !== JSON.stringify(state)) applyState(s); } catch { /* naechster Versuch folgt */ } };
 window.addEventListener("focus", refresh);
 setInterval(refresh, 60000);
 // Wartet auf Aenderungen aus dem anderen Fenster (App oder OBS-Dock)
@@ -1454,6 +1869,7 @@ $("leave-cancel").onclick = () => $("leave").close();
 /* ---------- Hinweis nach einem Update und Einfuehrung ---------- */
 // Der Server weiss, was noch aussteht. Wer es in der App bestaetigt, hat es auch im OBS-Dock erledigt.
 function showNews() {
+  if (VIEW !== "chat") return;
   const box = $("updated");
   if (state.updated && !box.open) {
     $("updated-text").textContent = state.updated_from ? tr("MultiChat wurde von {0} auf {1} aktualisiert.", state.updated_from, state.version) : tr("MultiChat ist jetzt auf Version {0}.", state.version);
@@ -1486,7 +1902,8 @@ function showTour() {
   const [id, title, text] = tour.steps[tour.step], last = tour.step === tour.steps.length - 1;
   $("tour-title").textContent = title;
   $("tour-text").textContent = text;
-  $("tour-lang").hidden = tour.step > 0;
+  $("tour-lang").hidden = $("tour-anim").hidden = tour.step > 0;
+  showTourAnim();
   $("tour-count").textContent = `${tour.step + 1} / ${tour.steps.length}`;
   $("tour-back").hidden = !tour.step;
   $("tour-skip").hidden = last;
@@ -1515,6 +1932,14 @@ function endTour() {
   sendConfig({ tour: false }).then(applyState).catch((e) => toast(e.message, true));
   if (!state.streamers.length) { openSetup(); addStreamer(); }
 }
+// Erste Frage der Tour. Aendern laesst sich das spaeter im Tab "Animation".
+function showTourAnim() { for (const b of document.querySelectorAll("[data-anim]")) b.setAttribute("aria-pressed", String(!!prefs.anim) === b.dataset.anim); }
+for (const b of document.querySelectorAll("[data-anim]")) b.onclick = () => {
+  savePrefs({ anim: b.dataset.anim === "true" });
+  document.body.classList.remove("nohead"); // die Tour zeigt auch die obere Leiste
+  showDesign(prefs); showTourAnim();
+  if (prefs.anim) animate($("tour-card"), "hello");
+};
 $("tour-next").onclick = () => { if (tour.step === tour.steps.length - 1) endTour(); else { tour.step++; showTour(); } };
 $("tour-back").onclick = () => { tour.step--; showTour(); };
 $("tour-skip").onclick = endTour;
@@ -1557,9 +1982,10 @@ setInterval(() => checkUpdate(), 6 * 3600 * 1000);
     const win = DOCK ? {} : await api("/api/window", { action: "init" });
     native = !!win.native; showFull(win.full); windowStyle(win.look);
     $("titlebar").hidden = !native;
+    placeCounts();
     showMaximized();
     applyState(await api("/api/status"));
-    if (!state.streamers.length && !state.tour) { openSetup(); addStreamer(); }
+    if (!state.streamers.length && !state.tour && VIEW === "chat") { openSetup(); addStreamer(); }
   } catch (e) { toast(e.message, true); }
   checkUpdate();
 })();

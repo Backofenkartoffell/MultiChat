@@ -181,6 +181,7 @@ class Frame:
         if self.before:
             place, style = self.before
             self.before, full = None, False
+            self._edge(True)
             user32.SetWindowLongPtrW(h, -16, style)
             user32.SetWindowPlacement(h, ctypes.byref(place))
             user32.SetWindowPos(h, None, 0, 0, 0, 0, FRAME_CHANGED)
@@ -193,9 +194,16 @@ class Frame:
         info = MonitorInfo(ctypes.sizeof(MonitorInfo))
         user32.GetMonitorInfoW(user32.MonitorFromWindow(h, 2), ctypes.byref(info))
         self.before, full = (place, style), True
+        self._edge(False)
         user32.SetWindowLongPtrW(h, -16, style & ~0x00CF0000)  # ohne Titel, Rahmen und Systemknoepfe
         m = info.monitor
         user32.SetWindowPos(h, None, m.left, m.top, m.right - m.left, m.bottom - m.top, 0x0020 | 0x0004)
+
+    def _edge(self, on):
+        """Windows 11 zeichnet um das Fenster eine halbdurchsichtige Linie und runde Ecken. Im Vollbild schiene dort
+        der Hintergrund durch."""
+        self._attr(33, 0 if on else 1)    # Ecken: Vorgabe oder eckig
+        self._attr(34, -1 if on else -2)  # Linie: Vorgabe oder keine
 
     def _resize_top(self):
         if not user32.GetAsyncKeyState(1) & 0x8000 or user32.IsZoomed(self.hwnd):

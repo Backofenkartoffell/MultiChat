@@ -5,6 +5,7 @@ und liest den Chat direkt, dieser Server kuemmert sich um Anmeldung, Tokens und 
 """
 import base64
 import datetime
+import functools
 import hashlib
 import json
 import os
@@ -18,6 +19,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -60,6 +62,7 @@ CSP = (
     "default-src 'self'; style-src 'self' 'unsafe-inline'; "
     "connect-src 'self' wss://irc-ws.chat.twitch.tv wss://*.pusher.com; "
     "img-src 'self' data: https://static-cdn.jtvnw.net https://files.kick.com https://cdn.betterttv.net "
+    "https://cdn.frankerfacez.com https://cdn.7tv.app "
     "https://yt3.ggpht.com https://yt4.ggpht.com https://*.googleusercontent.com https://www.gstatic.com "
     "https://*.tiktokcdn.com https://*.tiktokcdn-eu.com https://*.tiktokcdn-us.com; "
     "frame-src https://player.twitch.tv https://player.kick.com https://www.youtube-nocookie.com; "
@@ -727,37 +730,69 @@ def clean_streamers(value):
     return out
 
 
-class Bttv:
-    """Emotes von BetterTTV. Kanal-Emotes gibt es dort nur fuer Twitch-Kanaele."""
-    api = "https://api.betterttv.net/3/cached"
+class Extra:
+    """Emotes von BetterTTV, FrankerFaceZ und 7TV. Jeder Dienst liefert [{id, code, ...}] fuer den Kanal und fuer alle."""
+    names = {"bttv": "BetterTTV", "ffz": "FrankerFaceZ", "7tv": "7TV"}
 
     def __init__(self):
-        self.shared = None
+        self.seen = {}  # Adresse -> (Zeit, Antwort): App und Docks fragen dasselbe
 
-    def fetch(self, path):
-        st, d = http("GET", self.api + path)
-        if st == 404:  # Kanal nutzt BetterTTV nicht
-            return {}
-        if st != 200:
-            raise ApiError(502, tr("BetterTTV antwortet gerade nicht ({0})", st))
+    def fetch(self, name, url):
+        at, d = self.seen.get(url, (0, None))
+        if d is not None and time.time() - at < 300:
+            return d
+        st, d = http("GET", url)
+        if st == 404:  # Kanal nutzt den Dienst nicht
+            d = {}
+        elif st != 200:
+            raise ApiError(502, tr("{0} antwortet gerade nicht ({1})", self.names[name], st))
+        self.seen[url] = (time.time(), d)
         return d
 
-    @staticmethod
-    def tidy(emotes):
-        # Modifier wie "w!" veraendern nur das naechste Emote und sind selbst kein Bild.
-        return [{"id": e["id"], "code": e["code"]} for e in emotes or []
-                if not e.get("modifier") and re.fullmatch(r"[0-9a-f]{24}", str(e.get("id"))) and e.get("code")]
+    def emotes(self, name, twitch, kick):
+        channel, shared = getattr(self, "_" + name)(twitch, kick)
+        return {"channel": channel, "global": shared}
 
-    def emotes(self, channel):
-        if self.shared is None:
-            self.shared = self.tidy(self.fetch("/emotes/global").get("data"))
-        d = self.fetch(f"/users/twitch/{channel}") if channel else {}
-        return {"channel": self.tidy((d.get("channelEmotes") or []) + (d.get("sharedEmotes") or [])),
-                "global": self.shared}
+    def _bttv(self, twitch, _kick):
+        def tidy(emotes):
+            # Modifier wie "w!" veraendern nur das naechste Emote und sind selbst kein Bild.
+            return [{"id": e["id"], "code": e["code"]} for e in emotes or []
+                    if not e.get("modifier") and re.fullmatch(r"[0-9a-f]{24}", str(e.get("id"))) and e.get("code")]
+        api = "https://api.betterttv.net/3/cached"
+        d = self.fetch("bttv", f"{api}/users/twitch/{twitch}") if twitch else {}
+        return (tidy((d.get("channelEmotes") or []) + (d.get("sharedEmotes") or [])),
+                tidy(self.fetch("bttv", api + "/emotes/global").get("data")))
+
+    def _ffz(self, twitch, _kick):
+        def tidy(sets):
+            out = []
+            for e in (e for x in sets for e in x.get("emoticons") or []):
+                moving, urls = e.get("animated") or {}, e.get("urls") or {}
+                if e.get("modifier") or not e.get("name") or not re.fullmatch(r"[0-9]{1,12}", str(e.get("id"))):
+                    continue
+                out.append({"id": str(e["id"]), "code": e["name"],
+                            "file": ("animated/" if moving else "") + ("2" if "2" in (moving or urls) else "1")})
+            return out
+        api = "https://api.frankerfacez.com/v1"
+        d, g = self.fetch("ffz", f"{api}/room/id/{twitch}") if twitch else {}, self.fetch("ffz", api + "/set/global")
+        shared = [x for k, x in (g.get("sets") or {}).items() if k in map(str, g.get("default_sets") or [])]
+        return tidy((d.get("sets") or {}).values()), tidy(shared)
+
+    def _7tv(self, twitch, kick):
+        def tidy(found):
+            # over: liegt ueber dem Emote davor, z. B. Schnee oder ein Hut
+            return [{"id": e["id"], "code": e["name"],
+                     **({"over": True} if (e.get("flags") or 0) & 1 or ((e.get("data") or {}).get("flags") or 0) & 256 else {})}
+                    for e in (found or {}).get("emotes") or [] if e.get("name") and re.fullmatch(r"[0-9A-Za-z]{20,30}", str(e.get("id")))]
+        api = "https://7tv.io/v3"
+        d = self.fetch("7tv", f"{api}/users/twitch/{twitch}") if twitch else {}
+        if kick and not (d.get("emote_set") or {}).get("emotes"):  # nur auf Kick zu Hause
+            d = self.fetch("7tv", f"{api}/users/kick/{kick}")
+        return tidy(d.get("emote_set")), tidy(self.fetch("7tv", api + "/emote-sets/global"))
 
 
-bttv = Bttv()
-EMOTE_TABS = ("twitch", "kick", "bttv", "emoji")
+extra = Extra()
+EMOTE_TABS = ("twitch", "kick", "bttv", "ffz", "7tv", "emoji")
 
 
 def clean_emotes(value):
@@ -776,6 +811,12 @@ def clean_emotes(value):
 
 
 
+@functools.cache
+def build():
+    """Kennung der Oberflaeche. Aendert sie sich, laedt eine offene Seite (z. B. das Dock in OBS) sich neu."""
+    return zlib.crc32(b"".join((WEB / name).read_bytes() for name in sorted({name for name, _ in FILES.values()})))
+
+
 def status():
     try:
         twitch.validate()
@@ -784,18 +825,21 @@ def status():
     c, active = store.cfg, active_streamer() or {}
     return {
         "system": sys.platform, "can_tray": symbol.available(), "can_frost": frame.can_frost(), "safe": ablage.SAFE,
-        "version": installer.VERSION, "tour": c.get("tour", False),
+        "version": installer.VERSION, "build": build(), "tour": c.get("tour", False),
         "updated": c.get("seen") != installer.VERSION, "updated_from": c.get("seen", ""),
-        "prefs": {"lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "hover": c.get("hover", True),
+        "prefs": {"lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "muted": c.get("muted", []), "side_events": c.get("side_events", False), "hover": c.get("hover", True),
                   "stream": c.get("stream", False), "mod": c.get("mod", True), "bttv": c.get("bttv", True),
+                  "ffz": c.get("ffz", True), "seventv": c.get("seventv", True),
                   "head_hidden": c.get("head_hidden", False), "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320),
                   "side_height": c.get("side_height", 35),
-                  "chat_pos": c.get("chat_pos", "bottom"), "on_close": c.get("on_close", "ask"), "tray": c.get("tray", True),
+                  "chat_pos": c.get("chat_pos", "bottom"), "video": c.get("video", ""), "on_close": c.get("on_close", "ask"), "tray": c.get("tray", True),
                   "video_h": c.get("video_h", 42), "video_w": c.get("video_w", 65),
                   "theme": c.get("theme", "dark"), "accent": c.get("accent", "#a970ff"),
                   "name_colors": c.get("name_colors", True), "zebra": c.get("zebra", False),
+                  # anim None: noch nichts gewaehlt, dann entscheidet die Einstellung des Systems
+                  "anim": c.get("anim"), "anim_off": c.get("anim_off", ""), "anim_speed": c.get("anim_speed", "normal"),
                   "font": c.get("font", 14), "frost": c.get("frost", 40), "tint": max(TINT_MIN, c.get("tint", 65))},
-        "emotes": c.get("emotes") or clean_emotes({}),
+        "emotes": clean_emotes(c.get("emotes")),
         "streamers": streamers(), "active": active.get("id"),
         "channels": {n: active.get(n, "") for n in CHANNELS},
         "users": {n: (p.auth or {}).get("user") for n, p in platforms.items()},
@@ -807,6 +851,29 @@ def status():
                   "youtube_has_secret": bool(store.secret.get("youtube_client_secret")),
                   "youtube_redirect": YOUTUBE_REDIRECT},
     }
+
+
+greeted = False
+
+
+def splash():
+    """Startbild mit Logo, nur beim ersten Laden nach dem Programmstart. Wie es sich bewegt, steht in style.css."""
+    global greeted
+    c, first = store.cfg, not greeted
+    greeted = True
+    if not first or c.get("anim") is False or "start" in c.get("anim_off", "").split(","):
+        return '<div id="splash" hidden'
+    pace = {"slow": 1.7, "fast": 0.6}.get(c.get("anim_speed"), 1)
+    return f'<div id="splash" class="{"always" if c.get("anim") else ""}" style="--pace:{pace}"'
+
+
+def clean_muted(raw):
+    """Ausgeblendete Nutzer: [{platform, id, name}], jeder nur einmal, hoechstens 500."""
+    found = {}
+    for x in raw if isinstance(raw, list) else []:
+        if isinstance(x, dict) and x.get("platform") in CHANNELS and str(x.get("id") or ""):
+            found[x["platform"], str(x["id"])[:100]] = str(x.get("name") or "?")[:100]
+    return [{"platform": p, "id": i, "name": n} for (p, i), n in list(found.items())[-500:]]
 
 
 def post_config(p):
@@ -826,7 +893,9 @@ def post_config(p):
         for key in ("words", "people"):
             if key in p:
                 store.cfg[key] = str(p[key])[:1000]
-        for key in ("hover", "stream", "mod", "bttv", "tray", "head_hidden", "side_hidden", "name_colors", "zebra"):
+        if "muted" in p:
+            store.cfg["muted"] = clean_muted(p["muted"])
+        for key in ("hover", "stream", "mod", "bttv", "ffz", "seventv", "tray", "head_hidden", "side_hidden", "side_events", "name_colors", "zebra", "anim"):
             if key in p:
                 store.cfg[key] = bool(p[key])
         for key, low, high in (("side_width", 220, 1600), ("side_height", 12, 80), ("video_h", 15, 85), ("video_w", 15, 85),
@@ -846,8 +915,14 @@ def post_config(p):
             store.cfg["theme"] = p["theme"]
         if re.fullmatch(r"#[0-9a-f]{6}", str(p.get("accent"))):
             store.cfg["accent"] = p["accent"]
+        if p.get("video") in ("", "twitch", "kick", "youtube"):
+            store.cfg["video"] = p["video"]
         if p.get("chat_pos") in ("bottom", "right", "left"):
             store.cfg["chat_pos"] = p["chat_pos"]
+        if re.fullmatch(r"[a-z,]{0,300}", str(p.get("anim_off"))) and "anim_off" in p:  # einzeln abgeschaltete, z. B. "bars,menus"
+            store.cfg["anim_off"] = p["anim_off"]
+        if p.get("anim_speed") in ("slow", "normal", "fast"):
+            store.cfg["anim_speed"] = p["anim_speed"]
         if p.get("on_close") in ("ask", "tray", "quit"):
             store.cfg["on_close"] = p["on_close"]
         for key in ("kick_client_secret", "youtube_client_secret"):
@@ -1187,7 +1262,9 @@ class Handler(BaseHTTPRequestHandler):
             raw = (WEB / name).read_bytes()
             if u.path == "/":  # Theme schon beim Laden setzen, sonst blitzt das dunkle kurz auf
                 raw = raw.replace(b'lang="de"', f'lang="{sprache.lang}"'.encode())
-                raw = raw.replace(b'data-theme="dark"', f'data-theme="{store.cfg.get("theme", "dark")}"'.encode())
+                raw = raw.replace(b'data-theme="dark"', f'data-theme="{store.cfg.get("theme", "dark")}"'.encode(), 1)  # nur am html-Element, die Kacheln im Tab Design heissen auch so
+                if not u.query:
+                    raw = raw.replace(b'<div id="splash" hidden', splash().encode())
             self.reply(200, raw, ctype)
         elif u.path == "/lang.js":
             texts = json.dumps(sprache.EN if sprache.lang == "en" else {})
@@ -1201,11 +1278,11 @@ class Handler(BaseHTTPRequestHandler):
             if not re.fullmatch(r"[a-z0-9_-]{1,40}", slug):
                 raise ApiError(400, tr("Ungültiger Kanalname"))
             self.reply(200, {**kick.channel(slug), "socket": kick.socket_url()})
-        elif u.path == "/api/bttv":
-            channel = q.get("channel", "")
-            if channel and not re.fullmatch(r"[0-9]{1,20}", channel):
+        elif u.path == "/api/extra":
+            name, ids = q.get("from", ""), (q.get("twitch", ""), q.get("kick", ""))
+            if name not in extra.names or not all(re.fullmatch(r"[0-9]{0,20}", x) for x in ids):
                 raise ApiError(400, tr("Ungültiger Kanal"))
-            self.reply(200, bttv.emotes(channel))
+            self.reply(200, extra.emotes(name, *ids))
         elif u.path == "/api/twitch/emotes":
             if not re.fullmatch(r"[0-9]{1,20}", q.get("channel", "")):
                 raise ApiError(400, tr("Ungültiger Kanal"))
