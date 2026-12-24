@@ -1,0 +1,44 @@
+name: Mac
+on:
+  push:
+    branches: [main, mac]
+    paths: ["*.py", "web/**", "mac/**", ".github/workflows/mac.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  bauen:
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: apple, bild: macos-15 }
+          - { name: intel, bild: macos-15-intel }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.bild }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: python3 -m pip install -q pyinstaller pywebview==6.2.1 pillow
+      - run: sh mac/bauen.sh
+      - name: Aus dem Quellcode testen
+        run: python3 mac/test.py build/mac "$PWD/${{ matrix.name }}.png"
+      - name: Fertige App starten
+        run: |
+          security delete-generic-password -s MultiChat >/dev/null 2>&1 || true
+          rm -rf "$HOME/Library/Application Support/MultiChat"
+          mkdir probe; ditto -x -k dist/MultiChat-*-mac-${{ matrix.name }}.zip probe
+          open probe/MultiChat.app
+          for i in $(seq 1 30); do curl -sf http://localhost:8765/api/status >status.json && break; sleep 1; done
+          python3 -c "import json;d=json.load(open('status.json'));print(d['version'],d['system'],'Schluesselbund',d['safe'])"
+          sleep 6; screencapture -x ${{ matrix.name }}-app.png
+          curl -sf -X POST -H 'X-MultiChat: 1' -d '{}' http://localhost:8765/api/quit; sleep 5
+          if pgrep -x MultiChat; then echo "beendet sich nicht"; exit 1; fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "bild-${{ matrix.name }}", path: "*.png", if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: "mac-${{ matrix.name }}", path: "dist/*.zip" }

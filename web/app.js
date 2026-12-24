@@ -2227,6 +2227,7 @@ function applyState(next) {
   prefs.anim ??= !lessMotion.matches;
   document.body.classList.toggle("stream", prefs.stream);
   document.body.classList.toggle("linux", state.system === "linux");
+  document.body.classList.toggle("darwin", state.system === "darwin");
   document.body.classList.toggle("notray", !state.can_tray);
   document.body.classList.toggle("nofrost", !state.can_frost);
   $("unsafe").hidden = state.safe !== false;
