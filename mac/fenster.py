@@ -3,6 +3,7 @@ import os
 import subprocess
 import threading
 
+import AppKit
 import webview
 import webview.window
 from PyObjCTools import AppHelper
@@ -89,6 +90,19 @@ class Frame:
 
     def hook(self):
         pass
+
+    def theme(self, color):
+        """Titelleiste in der Farbe des Designs, mit heller oder dunkler Schrift"""
+        def paint():
+            view = self.main and BrowserView.instances.get(self.main.uid)
+            if not view:
+                return
+            r, g, b = (int(color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+            name = AppKit.NSAppearanceNameAqua if r + g + b > 1.5 else AppKit.NSAppearanceNameDarkAqua
+            view.window.setAppearance_(AppKit.NSAppearance.appearanceNamed_(name))
+            view.window.setTitlebarAppearsTransparent_(True)
+            view.window.setBackgroundColor_(AppKit.NSColor.colorWithSRGBRed_green_blue_alpha_(r, g, b, 1))
+        AppHelper.callAfter(paint)
 
     def action(self, name):
         pass

@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: apple, bild: macos-15 }
+          - { name: apple, bild: macos-14 }
           - { name: intel, bild: macos-15-intel }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.bild }}
@@ -35,7 +35,8 @@ jobs:
           open probe/MultiChat.app
           for i in $(seq 1 90); do curl -sf http://localhost:8765/api/status >status.json && break; sleep 1; done
           python3 -c "import json;d=json.load(open('status.json'));print(d['version'],d['system'],'Schluesselbund',d['safe'])"
-          sleep 6; screencapture -x ${{ matrix.name }}-app.png
+          curl -sf -X POST -H 'X-MultiChat: 1' -d '{"tour": false, "lang": "de"}' http://localhost:8765/api/config >/dev/null
+          sleep 25; screencapture -x ${{ matrix.name }}-app.png
           curl -sf -X POST -H 'X-MultiChat: 1' -d '{}' http://localhost:8765/api/quit; sleep 5
           if pgrep -x MultiChat; then echo "beendet sich nicht"; exit 1; fi
       - if: always()

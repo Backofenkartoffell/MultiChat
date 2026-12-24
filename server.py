@@ -988,6 +988,8 @@ def post_config(p):
             if p.get(key):
                 store.secret[key] = str(p[key]).strip()
         store.save()
+    if "theme" in p and hasattr(frame, "theme"):  # Mac: die Titelleiste gehoert dem System und folgt dem Design
+        frame.theme(THEMES[store.cfg.get("theme", "dark")])
     if store.cfg.get("tray", True) != had_tray and window:
         threading.Thread(target=switch_tray, daemon=True).start()
     return status()
@@ -1568,6 +1570,8 @@ def main():
         window.events.shown += show_tray
         window.events.closed += tiktok_reader.close_all  # sonst haelt das TikTok-Fenster die App offen
         frame.main = window
+        if hasattr(frame, "theme"):
+            window.events.shown += lambda: frame.theme(THEMES[store.cfg.get("theme", "dark")])
         threading.Thread(target=watch_obs, daemon=True).start()
         threading.Thread(target=renew_plugin, daemon=True).start()
         frame.hook()

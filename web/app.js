@@ -59,7 +59,7 @@ const ICONS = {
 };
 function showIcons() {
   const css = getComputedStyle(document.documentElement), color = (n) => css.getPropertyValue("--" + n).trim();
-  const set = (id, svg) => { $(id).style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")${state.system === "linux" ? ", var(--pfeil)" : ""}`; };
+  const set = (id, svg) => { $(id).style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")${["linux", "darwin"].includes(state.system) ? ", var(--pfeil)" : ""}`; };
   const line = (id, name, c) => set(id, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="${c}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${ICONS[name].replaceAll("COLOR", c)}</svg>`);
   const f = $("filter").value, v = $("video").value;
   if (f) set("filter", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 28 28"><path fill="${color(f)}" d="${LOGO[f]}"/></svg>`);
