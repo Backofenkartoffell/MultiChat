@@ -299,7 +299,8 @@ const SELFTEST = [
   [tr("Hochscrollen"), async () => {
     for (let i = 0; log.scrollHeight < log.clientHeight * 2 && i < 80; i++) fake("Zeile " + i);
     await wait(500);
-    log.dispatchEvent(new WheelEvent("wheel", { deltaY: -400 })); log.scrollTop -= 400;
+    // Nur anhalten, nicht per Skript hochspringen: Danach zeigt WebKit den Chat eine Weile leer. Mit echtem Mausrad passiert das nicht.
+    log.dispatchEvent(new WheelEvent("wheel", { deltaY: -400 }));
     await wait(300);
     const at = log.scrollTop;
     for (let i = 0; i < 5; i++) { fake("Neu " + i); await wait(200); }
