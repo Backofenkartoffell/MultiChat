@@ -1,0 +1,91 @@
+name: Linux
+on:
+  push:
+    branches: [main, linux]
+    paths: ["*.py", "web/**", "linux/**", ".github/workflows/linux.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: dnf install -y -q rpm-build python3
+      - run: |
+          python3 linux/pakete.py
+          V=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' version.py)
+          rpmbuild -bb --define "quelle $PWD" --define "fassung $V" --define "_rpmdir $PWD/dist" --define "_build_name_fmt %%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm" linux/multichat.spec
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with: { name: pakete, path: dist/* }
+
+  testen:
+    needs: bauen
+    timeout-minutes: 9
+    runs-on: ubuntu-latest
+    container: ${{ matrix.bild }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: ubuntu-22, bild: "ubuntu:22.04", art: deb }
+          - { name: ubuntu-24, bild: "ubuntu:24.04", art: deb }
+          - { name: debian, bild: "debian:stable", art: deb }
+          - { name: fedora, bild: "fedora:latest", art: rpm }
+          - { name: opensuse, bild: "opensuse/tumbleweed", art: rpm }
+          - { name: arch, bild: "archlinux:latest", art: tar }
+    name: ${{ matrix.name }}
+    env: { LIBGL_ALWAYS_SOFTWARE: "1", WEBKIT_DISABLE_DMABUF_RENDERER: "1", GDK_BACKEND: x11, DEBIAN_FRONTEND: noninteractive }
+    steps:
+      - if: matrix.name == 'opensuse'
+        run: for i in 1 2 3 4; do zypper -n -q install tar gzip && break; sleep 20; done
+      - uses: actions/download-artifact@v4
+        with: { name: pakete, path: dist }
+      - uses: actions/checkout@v4
+        with: { path: quelle }
+      - name: Installieren
+        run: |
+          case ${{ matrix.name }} in
+            ubuntu*|debian) apt-get update -qq; apt-get install -y -qq xvfb dbus-x11 gnome-keyring python3-gi-cairo ./dist/*.deb >/dev/null ;;
+            fedora) dnf install -y -q xorg-x11-server-Xvfb dbus-daemon gnome-keyring python3-cairo ./dist/*.rpm ;;
+            opensuse) for i in 1 2 3; do zypper -n ref >/dev/null && break; sleep 20; done; zypper lr -u; zypper se -s openh264 gstreamer-plugins-libav | tail -12; zypper -n -q install --recommends --allow-unsigned-rpm xorg-x11-server-Xvfb dbus-1-daemon gnome-keyring python313-gobject-cairo ./dist/*.rpm ;;
+            arch)
+              pacman -Syu --noconfirm --needed xorg-server-xvfb python-cairo python-gobject gtk3 webkit2gtk-4.1 libsecret gst-libav gst-plugins-good gst-plugins-bad >/dev/null
+              tar xzf dist/*.tar.gz; ./MultiChat-*/install.sh ;;
+          esac
+      - name: Starten
+        run: |
+          case ${{ matrix.art }} in tar) D=$HOME/.local/share/multichat ;; *) D=/usr/share/multichat ;; esac
+          Xvfb :9 -screen 0 1400x900x24 >/dev/null 2>&1 &
+          sleep 2
+          # Der Schluesselbund fragt beim ersten Mal nach einem Passwort, hier sitzt niemand davor
+          cat > sitzung.sh <<'S'
+          command -v gnome-keyring-daemon >/dev/null && printf test | gnome-keyring-daemon --unlock --components=secrets
+          exec python3 quelle/linux/test.py "$1" "$2"
+          S
+          rc=0
+          DISPLAY=:9 NO_AT_BRIDGE=1 timeout -k 5 130 dbus-run-session -- sh sitzung.sh "$D" "$PWD/${{ matrix.name }}.png" > test.log 2>&1 </dev/null || rc=$?
+          grep -vE "a11y|atspi|dbus-daemon" test.log || true
+          exit $rc
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "bild-${{ matrix.name }}", path: "*.png", if-no-files-found: ignore }
+
+  flatpak:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq flatpak librsvg2-common >/dev/null
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.gnome.Platform//50 >/dev/null
+      - run: |
+          sh linux/bauen.sh "$PWD/repo"
+          flatpak build-bundle repo MultiChat.flatpak io.github.backofenkartoffell.MultiChat stable --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive ./MultiChat.flatpak
+          ls -la MultiChat.flatpak
+      - uses: actions/upload-artifact@v4
+        with: { name: flatpak, path: MultiChat.flatpak }

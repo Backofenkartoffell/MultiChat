@@ -54,7 +54,7 @@ const ICONS = {
 };
 function showIcons() {
   const css = getComputedStyle(document.documentElement), color = (n) => css.getPropertyValue("--" + n).trim();
-  const set = (id, svg) => { $(id).style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`; };
+  const set = (id, svg) => { $(id).style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")${state.system === "linux" ? ", var(--pfeil)" : ""}`; };
   const line = (id, name, c) => set(id, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="${c}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${ICONS[name].replaceAll("COLOR", c)}</svg>`);
   const f = $("filter").value, v = $("video").value;
   if (f) set("filter", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 28 28"><path fill="${color(f)}" d="${LOGO[f]}"/></svg>`);
@@ -230,7 +230,7 @@ async function setGlass(on, frost) {
 const dialogs = [];
 function layerDialogs() {
   const top = dialogs.at(-1);
-  for (const n of document.body.children) if (!["titlebar", "toasts", "shade"].includes(n.id)) n.inert = !!top && n !== top;
+  for (const n of document.body.children) if (!["titlebar", "edge", "toasts", "shade"].includes(n.id)) n.inert = !!top && n !== top;
   dialogs.forEach((d, i) => { d.style.zIndex = 11 + i * 2; });
   $("shade").hidden = !top;
   $("shade").style.zIndex = 10 + (dialogs.length - 1) * 2;
@@ -257,30 +257,78 @@ document.addEventListener("keydown", (e) => {
   if (top.dispatchEvent(new Event("cancel", { cancelable: true }))) top.close();
 });
 const winAction = (action) => api("/api/window", { action }).catch((e) => toast(e.message, true));
-for (const b of document.querySelectorAll("[data-win]")) b.onclick = () => winAction(b.dataset.win);
+for (const b of document.querySelectorAll("[data-win]")) b.onclick = () => {
+  // Im Vollbild gibt es nichts zu maximieren, der Knopf fuehrt dann hinaus (wie der gruene auf dem Mac)
+  if (b.dataset.win === "max" && document.body.classList.contains("full")) toggleFull(); else winAction(b.dataset.win);
+};
+const winButtons = Object.fromEntries([...document.querySelectorAll("#tb-right button")].map((n) => [n.dataset.win || "full", n]));
 function showFull(on) {
-  const b = $("full");
+  const b = winButtons.full;
   document.body.classList.toggle("full", !!on);
   b.setAttribute("aria-pressed", !!on);
+  showMaximized();
   b.title = on ? tr("Vollbild beenden (Esc)") : tr("Vollbild (F11)");
   b.setAttribute("aria-label", b.title);
 }
-async function toggleFull() { $("full").blur(); const r = await winAction("full"); if (r) showFull(r.full); }
+async function toggleFull() {
+  winButtons.full.blur();
+  const r = await winAction("full");
+  if (!r) return;
+  showFull(r.full);
+  if (r.full) toast(tr("Vollbild beenden: Esc oder F11"));
+}
+/* Linux: Im Vollbild faehrt am oberen Rand oft die Leiste des Desktops herein und wuerde unsere verdecken.
+   Darum schwebt unsere etwas tiefer und bleibt kurz stehen, bis die Maus bei ihr ist. */
+let peekTimer = 0;
+function peek(on, after = 0) {
+  clearTimeout(peekTimer);
+  peekTimer = setTimeout(() => document.body.classList.toggle("peek", on), after);
+}
+$("edge").onmouseenter = $("titlebar").onmouseenter = () => peek(true);
+$("edge").onmouseleave = () => peek(false, 3000);
+$("titlebar").onmouseleave = () => peek(false, 900);
 $("full").onclick = toggleFull;
 document.addEventListener("keydown", (e) => {
   if (!native || e.repeat) return;
   const busy = document.querySelector("dialog[open]") || !$("picker").hidden || !$("streamer-menu").hidden;
   if (e.key === "F11" || (e.key === "Escape" && !busy && document.body.classList.contains("full"))) { e.preventDefault(); toggleFull(); }
 }, true);
+// Unter Windows zieht WebView2 das Fenster an der Titelleiste selbst, unter Linux stoesst es die Seite an
+$("titlebar").onpointerdown = (e) => {
+  if (state.system !== "linux" || e.button || e.target.closest("button")) return;
+  const full = document.body.classList.contains("full");
+  if (e.detail === 2 || e.timeStamp - lastPress < 350) { lastPress = 0; full ? toggleFull() : winAction("max"); return; }
+  lastPress = e.timeStamp;
+  if (!full) winAction("drag");
+};
+let lastPress = 0;
 $("tb-resize").onpointerdown = (e) => { if (!e.button) winAction("resize-top"); };
+let linuxMax = null; // unter Linux meldet das Fenster selbst, ob es maximiert ist
+function windowState(s) { linuxMax = s.max; showFull(s.full); showMaximized(); }
+// Linux: Seite, Reihenfolge und Aussehen der Fensterknoepfe gibt der Desktop vor
+function windowStyle(look) {
+  if (!look) return;
+  const root = document.documentElement, b = (n) => winButtons[n], closeLeft = look.left.includes("close");
+  root.classList.toggle("round", look.round);
+  root.classList.toggle("mac", look.mac);
+  $("tb-left").replaceChildren(...look.left.map(b));
+  $("tb-right").replaceChildren(...look.right.map(b));
+  // Vollbild kommt zur Fenstermitte hin, bei den drei Punkten auf die andere Seite
+  if (closeLeft && !look.mac) $("tb-left").append(b("full"));
+  else $("tb-right").prepend(b("full"));
+}
+for (const e of ["focus", "blur"]) addEventListener(e, () => document.documentElement.classList.toggle("asleep", e === "blur"));
 function showMaximized() {
-  const max = outerWidth >= screen.availWidth && outerHeight >= screen.availHeight, b = document.querySelector("[data-win=max]");
+  const max = linuxMax ?? (outerWidth >= screen.availWidth && outerHeight >= screen.availHeight), b = winButtons.max;
   document.body.classList.toggle("maximized", max);
-  b.title = max ? tr("Verkleinern") : tr("Maximieren");
+  b.title = document.body.classList.contains("full") ? tr("Vollbild beenden (Esc)") : max ? tr("Verkleinern") : tr("Maximieren");
   b.setAttribute("aria-label", b.title);
 }
 addEventListener("resize", showMaximized);
 
+// Ohne Milchglas-Regler waere "Toenung" unter Linux missverstaendlich, dort stellt man die Durchsichtigkeit ein (0 bis 100)
+const tintOf = (v) => state.system === "linux" ? Math.round(1000 - v * 8.5) / 10 : v;
+const sliderOf = (tint) => state.system === "linux" ? Math.round((100 - tint) / 0.85) : tint;
 const light = () => document.documentElement.dataset.theme === "light";
 function showDesign(d) {
   const root = document.documentElement, was = light();
@@ -1191,6 +1239,10 @@ function applyState(next) {
   state = next = dockView(next);
   Object.assign(prefs, next.prefs, DOCK ? dockPrefs : {});
   document.body.classList.toggle("stream", prefs.stream);
+  document.body.classList.toggle("linux", state.system === "linux");
+  document.body.classList.toggle("notray", !state.can_tray);
+  document.body.classList.toggle("nofrost", !state.can_frost);
+  $("unsafe").hidden = state.safe !== false;
   $("stream").setAttribute("aria-pressed", prefs.stream);
   $("stream").textContent = prefs.stream ? tr("Streaming-Modus: an") : tr("Streaming-Modus: aus");
   if (!$("setup").open) showDesign(prefs);
@@ -1222,7 +1274,7 @@ for (const [name, color] of Object.entries(ACCENTS)) {
   $("accents").querySelector(".custom").before(b);
 }
 const design = () => ({ theme: f.theme.value, accent: f.accent.value, name_colors: f.name_colors.checked, zebra: f.zebra.checked,
-  font: +f.font.value, frost: +f.frost.value, tint: +f.tint.value });
+  font: +f.font.value, frost: state.system !== "linux" ? +f.frost.value : f.frosted.checked ? prefs.frost || 40 : 0, tint: tintOf(+f.tint.value) });
 function previewDesign() {
   const d = design();
   $("glass-sliders").hidden = d.theme !== "glass" || !native;
@@ -1299,7 +1351,7 @@ function openSetup(tab = "channels") {
   showPrivate();
   f.lang.value = LANG; f.hover.checked = prefs.hover; f.bttv.checked = prefs.bttv; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos; f.on_close.value = prefs.on_close; f.tray.checked = prefs.tray; f.on_close.disabled = !prefs.tray;
   f.theme.value = prefs.theme; f.accent.value = prefs.accent; f.name_colors.checked = prefs.name_colors; f.zebra.checked = prefs.zebra;
-  f.font.value = prefs.font; f.frost.value = prefs.frost; f.tint.value = prefs.tint;
+  f.font.value = prefs.font; f.frost.value = prefs.frost; f.frosted.checked = prefs.frost > 0; f.tint.min = state.system === "linux" ? 0 : 50; f.tint.value = sliderOf(prefs.tint);
   previewDesign();
   $("redirect").textContent = state.setup.kick_redirect;
   $("redirect-youtube").textContent = state.setup.youtube_redirect;
@@ -1503,7 +1555,7 @@ setInterval(() => checkUpdate(), 6 * 3600 * 1000);
 (async () => {
   try {
     const win = DOCK ? {} : await api("/api/window", { action: "init" });
-    native = !!win.native; showFull(win.full);
+    native = !!win.native; showFull(win.full); windowStyle(win.look);
     $("titlebar").hidden = !native;
     showMaximized();
     applyState(await api("/api/status"));

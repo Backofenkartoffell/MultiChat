@@ -50,8 +50,8 @@ button.armed { background: var(--danger); color: var(--mark-text); border-color:
 .tb-buttons button:hover { background: var(--raised); }
 .tb-buttons button[data-win=close]:hover { background: #c42b1c; color: #fff; }
 .tb-buttons svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; overflow: visible; }
-.tb-buttons .two, .maximized [data-win=max] .one, .full #full .one { display: none; }
-.maximized [data-win=max] .two, .full #full .two { display: inline; }
+.tb-buttons .two, .maximized [data-win=max] .one, .full #full .one, .full [data-win=max] .one { display: none; }
+.maximized [data-win=max] .two, .full #full .two, .full [data-win=max] .two { display: inline; }
 /* Im Vollbild faehrt die Titelleiste nur herein, wenn die Maus ganz oben ist */
 .full #titlebar { position: fixed; inset: 0 0 auto 0; background: var(--solid); app-region: no-drag; transform: translateY(calc(4px - 100%)); opacity: 0; transition: transform .15s .12s, opacity .15s .12s; }
 .full #titlebar:hover, .full #titlebar:focus-within { transform: none; opacity: 1; }
@@ -397,3 +397,37 @@ a { color: var(--link); }
   .slider { grid-template-columns: minmax(0, 1fr) 34px; }
   .slider span { grid-column: 1 / -1; }
 }
+
+/* Linux: Raender zum Ziehen kommen vom Desktop, Milchglas kann nur er selbst */
+body:not(.linux) .linux-only, .linux .win-only, .linux #tb-resize, .notray .needs-tray, .nofrost .needs-frost { display: none !important; }
+/* WebKitGTK malt Auswahlfelder sonst im Stil des Desktops, ohne unsere Farben und Symbole */
+.linux { --pfeil: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%20stroke%3D%22%238a919d%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2.5%204.5L6%208l3.5-3.5%22/%3E%3C/svg%3E"); }
+.linux select { appearance: none; padding-right: 28px; background-image: var(--pfeil); background-repeat: no-repeat; background-position: right 9px center; background-size: 12px 12px; }
+.linux .filters select { background-position: 9px center, right 9px center; background-size: 18px 18px, 12px 12px; }
+/* Fensterknoepfe im Stil von Linux: rund, dezent, Titel in der Mitte */
+.linux #titlebar { justify-content: center; padding: 0; }
+.linux .tb-buttons { position: absolute; top: 0; margin: 0; padding: 0 9px; gap: 9px; align-items: center; }
+.linux #tb-left { left: 0; }
+.linux #tb-right { right: 0; }
+.linux .tb-buttons button { position: relative; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--text) 11%, transparent); }
+.linux .tb-buttons button:hover { background: color-mix(in srgb, var(--text) 24%, transparent); color: var(--text); }
+.linux .tb-buttons button::after { content: ""; position: absolute; inset: -6px -5px; }
+.linux .tb-buttons svg { width: 8px; height: 8px; stroke-width: 1.5; stroke-linecap: round; }
+.asleep .linux .tb-buttons { opacity: .55; }
+.mac .linux .tb-buttons { gap: 8px; padding: 0 12px; }
+.mac .linux .tb-buttons [data-win] { width: 13px; height: 13px; color: #0009; }
+.mac .linux [data-win=close], .mac .linux [data-win=close]:hover { background: #ff5f57; color: #0009; }
+.mac .linux [data-win=min], .mac .linux [data-win=min]:hover { background: #febc2e; color: #0009; }
+.mac .linux [data-win=max], .mac .linux [data-win=max]:hover { background: #28c840; color: #0009; }
+.mac .linux [data-win] svg { width: 6px; height: 6px; stroke-width: 1.8; opacity: 0; }
+.mac .linux .tb-buttons:hover [data-win] svg { opacity: 1; }
+.asleep.mac .linux .tb-buttons:not(:hover) [data-win] { background: color-mix(in srgb, var(--text) 26%, transparent); }
+/* Runde Ecken. Der Hauch Farbe verhindert, dass der Hintergrund der Seite auf das ganze Fenster uebergeht. */
+html.round { background: rgb(0 0 0 / .004); }
+html.round:not(:has(body.maximized, body.full)) { clip-path: inset(0 round 12px); }
+/* Vollbild unter Linux: schwebende Leiste unterhalb der Desktop-Leiste */
+#edge { display: none; }
+.linux.full #edge { display: block; position: fixed; inset: 0 0 auto 0; height: 4px; z-index: 41; }
+.linux.full #titlebar { inset: 40px 0 auto 0; margin: 0 auto; width: min(420px, 92vw); height: 40px; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 34px #0009; transform: translateY(-90px); opacity: 0; pointer-events: none; transition: transform .18s, opacity .18s; }
+.linux.full #titlebar .tb-buttons { height: 38px; }
+.linux.full.peek #titlebar, .linux.full #titlebar:focus-within { transform: none; opacity: 1; pointer-events: auto; }

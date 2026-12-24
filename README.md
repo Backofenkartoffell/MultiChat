@@ -85,6 +85,8 @@ Accounts, credentials and deleted messages disappear, so nothing shows up on str
 
 ## Install
 
+### Windows
+
 1. [Download MultiChat-Setup.exe](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) and run it.
 2. MultiChat is added to the Start menu and the desktop and opens in its own window. On the first start, a short tour you can skip shows the essentials. Only signing in to Twitch, Kick and YouTube uses your browser, once.
 
@@ -93,6 +95,25 @@ The EXE is not signed. If Windows shows “Windows protected your PC”, continu
 **Updates:** When a new version is out, an “Update to …” button appears at the top. One click downloads it, verifies the checksum and restarts MultiChat. Your settings and sign-ins are kept.
 
 **Uninstall:** Windows Settings, Apps, MultiChat, Uninstall.
+
+### Linux
+
+![MultiChat on Linux with rounded corners and window buttons arranged by the desktop](docs/linux.png)
+
+Take the right file from the [downloads](https://github.com/Backofenkartoffell/MultiChat/releases/latest):
+
+| System | File | Install |
+|---|---|---|
+| Ubuntu 22.04 or newer, Debian 13, Mint, elementary OS, Pop!_OS | `multichat_…_all.deb` | double-click or `sudo apt install ./multichat_*_all.deb` |
+| Fedora | `multichat-….noarch.rpm` | `sudo dnf install ./multichat-*.rpm` |
+| openSUSE Tumbleweed | `multichat-….noarch.rpm` | `sudo zypper install --allow-unsigned-rpm ./multichat-*.rpm` |
+| Arch, Manjaro and others | `MultiChat-…-linux.tar.gz` | unpack, run `./install.sh`. If something is missing, it tells you the command. |
+
+- **Updates** work like on Windows, with the button in the app. With .deb and .rpm the system asks for your password, with .tar.gz it doesn't.
+- **Look:** Your desktop decides on which side the window buttons are and in which order. Frosted glass works where the desktop offers it (Pantheon, KDE), transparency almost everywhere.
+- **Icon next to the clock:** KDE, Cinnamon and XFCE show it, GNOME only with the “AppIndicator” extension. Without the icon, the X quits the app.
+- **The OBS dock is Windows only for now.**
+- Old computers: the chat needs hardly any power. Video, animated emotes and above all TikTok need much more.
 
 ## Set up
 
@@ -134,7 +155,7 @@ The setup is cumbersome because Google requires your own project for it. You don
 - **Video:** Turn it on at the top and choose whether the chat sits below, right or left of it. Drag the line between video and chat, double-click to reset it. Without internet or without a running stream it says so there, and the video loads on its own as soon as it works again.
 - **Design:** The settings offer the color schemes dark, light, OLED black and glass, a custom accent color, colored chat names on or off, and alternating message backgrounds. With the glass scheme the window is transparent, with sliders for frosting and tint.
 - **Language:** English or German, in the settings under “Display”. New installations start in English.
-- **OBS:** In the settings under “OBS” you install MultiChat as a dock in OBS Studio 32 or newer, with the same sign-ins, streamers and design as the app. The dock remembers on its own which streamer it shows and whether mod mode is on. More at [MultiChat for OBS](https://github.com/Backofenkartoffell/MultiChat-OBS).
+- **OBS (Windows):** In the settings under “OBS” you install MultiChat as a dock in OBS Studio 32 or newer, with the same sign-ins, streamers and design as the app. The dock remembers on its own which streamer it shows and whether mod mode is on. More at [MultiChat for OBS](https://github.com/Backofenkartoffell/MultiChat-OBS).
 - **Highlight:** In the settings under “Display”, enter users or words whose messages are marked in the chat.
 - **Font size:** In the settings under “Display” you choose how big the chat is. Emotes and logos scale with it.
 - **Top bar:** The small handle in the middle hides it and brings it back. The mod button stays within reach.
@@ -148,7 +169,7 @@ The setup is cumbersome because Google requires your own project for it. You don
 
 - Slow mode, followers only and so on can only be changed for Twitch. Kick does not offer this to apps.
 - MultiChat reads the Kick chat through the same unofficial access as the Kick website. If Kick changes it, reading may stop working.
-- MultiChat only runs on your PC. Channels, settings and sign-ins are stored fully encrypted in `daten.json` in the program folder, tied to your Windows account. Still, don't share this file.
+- MultiChat only runs on your PC. Channels, settings and sign-ins are stored fully encrypted in `daten.json` in the program folder, tied to your Windows account. On Linux they are in the keyring of your desktop. If there is none, MultiChat says so in the settings. Still, don't share this file.
 - MultiChat reads YouTube through the same request as the YouTube website, and writes and moderates through the official API. Only bans made through MultiChat can be undone there.
 - TikTok has no API for its live chat. MultiChat opens the live page silently and invisibly in the background, without signing in, and only reads. This is unofficial, takes some performance and may stop working.
 - The app only talks to the platforms you enter (for Kick including its chat service Pusher), BetterTTV for the emotes, and GitHub for updates.
@@ -165,6 +186,8 @@ powershell -ExecutionPolicy Bypass -File bauen.ps1
 
 The texts in the code are German, the English version is in `web/en.json`.
 
-For an update: raise `VERSION` in `installer.py`, build, and upload `dist\MultiChat-Setup.exe` as a release with a matching tag (e.g. `v1.0.1`).
+On Linux, `python3 linux/pakete.py` builds the .deb and .tar.gz (works on Windows too), `linux/multichat.spec` describes the .rpm. `linux/bauen.sh` builds a Flatpak for your own use.
+
+For an update: raise `VERSION` in `version.py`, build, and upload the files as a release with a matching tag (e.g. `v1.0.1`).
 
 MultiChat is a private project and is not affiliated with Twitch, Kick, YouTube, TikTok or BetterTTV.

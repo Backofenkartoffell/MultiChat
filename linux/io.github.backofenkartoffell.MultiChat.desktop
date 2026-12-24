@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=MultiChat
+Comment=Read and moderate Twitch, Kick, YouTube and TikTok chat in one window
+Comment[de]=Chats von Twitch, Kick, YouTube und TikTok in einem Fenster lesen und moderieren
+Exec=multichat
+Icon=io.github.backofenkartoffell.MultiChat
+Categories=Network;Chat;
+Keywords=Twitch;Kick;YouTube;TikTok;Chat;Stream;
+StartupNotify=true
+StartupWMClass=io.github.backofenkartoffell.MultiChat

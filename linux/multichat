@@ -1,0 +1,6 @@
+#!/bin/sh
+# Startet MultiChat, egal ob aus Flatpak (/app), Paket (/usr) oder Heimordner (~/.local)
+here=$(dirname "$(readlink -f "$0")")
+# Nach einem Update kurz warten, bis die alte Fassung beendet ist
+if [ "$1" = "--warten" ]; then sleep 3; shift; fi
+exec python3 "$here/../share/multichat/start.py" "$@"

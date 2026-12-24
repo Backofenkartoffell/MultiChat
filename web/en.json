@@ -392,5 +392,13 @@
 "Neu laden": "Reload",
 "{0} ist gerade nicht erreichbar. Sobald es wieder geht, lädt das Video von selbst.": "{0} can't be reached right now. The video loads on its own as soon as it works again.",
 "Gerade kein Stream": "No stream right now",
-"Auf {0} läuft gerade nichts. Sobald ein Stream startet, lädt das Video von selbst.": "Nothing is on {0} right now. The video loads on its own as soon as a stream starts."
+"Auf {0} läuft gerade nichts. Sobald ein Stream startet, lädt das Video von selbst.": "Nothing is on {0} right now. The video loads on its own as soon as a stream starts.",
+"Auf diesem System gibt es keinen Schlüsselbund. Deine Anmeldungen liegen deshalb unverschlüsselt in einer Datei, die nur dein Benutzerkonto lesen darf.": "This system has no keyring. Your sign-ins are therefore stored unencrypted in a file that only your user account can read.",
+"Bitte das neue Paket von GitHub laden und selbst installieren.": "Please download the new package from GitHub and install it yourself.",
+"Abgebrochen": "Cancelled",
+"Flatpak hat die neue Version noch nicht. Bitte später noch einmal versuchen.": "Flatpak does not have the new version yet. Please try again later.",
+"Durchsichtigkeit": "Transparency",
+"Weiter rechts siehst du mehr von dem, was hinter dem Fenster liegt. Weiter links ist der Chat besser lesbar. Im Streaming-Modus ist das Fenster nicht durchsichtig.": "Further right shows more of what is behind the window. Further left makes the chat easier to read. In streaming mode the window is not transparent.",
+"Macht alles hinter dem Fenster unscharf. Wie stark, gibt dein Desktop vor.": "Blurs everything behind the window. How strong is up to your desktop.",
+"Vollbild beenden: Esc oder F11": "Exit full screen: Esc or F11"
 }

@@ -18,9 +18,8 @@ from pathlib import Path
 
 import obs
 from sprache import tr
+from version import REPO, VERSION
 
-VERSION = "2.1.0"
-REPO = "Backofenkartoffell/MultiChat"
 ASSET = "MultiChat-Setup.exe"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\MultiChat"
 MAX_SIZE = 200_000_000

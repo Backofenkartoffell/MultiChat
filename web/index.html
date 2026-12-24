@@ -7,11 +7,13 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<div id="edge"></div>
 <div id="titlebar" hidden>
   <i id="tb-resize"></i>
   <svg class="tb-logo" viewBox="0 0 1081 1081" aria-hidden="true"><rect width="1081" height="1081" rx="166"/><g fill="#fff"><rect x="162" y="242" width="571" height="142" rx="71"/><rect x="162" y="469" width="757" height="142" rx="71"/><rect x="162" y="697" width="671" height="142" rx="71"/></g><g fill="#53fc18"><path d="M342 242H233a71 71 0 0 0 0 142h109z"/><path fill="#a970ff" d="M342 469H233a71 71 0 0 0 0 142h109z"/><path fill="#fe0032" d="M342 697H233a71 71 0 0 0 0 142h109z"/></g></svg>
   <span>MultiChat</span>
-  <div class="tb-buttons">
+  <div class="tb-buttons" id="tb-left"></div>
+  <div class="tb-buttons" id="tb-right">
     <button id="full" aria-pressed="false"><svg viewBox="0 0 10 10"><path class="one" d="M0 3V0h3M7 0h3v3M10 7v3H7M3 10H0V7"/><path class="two" d="M3 0v3H0M10 3H7V0M7 10V7h3M0 7h3v3"/></svg></button>
     <button data-win="min" aria-label="Minimieren" title="Minimieren"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>
     <button data-win="max" aria-label="Maximieren" title="Maximieren"><svg viewBox="0 0 10 10"><path class="one" d="M.5.5h9v9h-9z"/><path class="two" d="M.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2"/></svg></button>
@@ -136,7 +138,7 @@
       <button type="button" data-tab="twitch" class="twitch">Twitch <i class="dot"></i></button>
       <button type="button" data-tab="kick" class="kick">Kick <i class="dot"></i></button>
       <button type="button" data-tab="youtube" class="youtube">YouTube <i class="dot"></i></button>
-      <button type="button" data-tab="obs">OBS</button>
+      <button type="button" data-tab="obs" class="win-only">OBS</button>
       <button type="button" data-tab="updates">Updates</button>
     </nav>
 
@@ -165,8 +167,8 @@
         <label class="field">Chat neben dem Video
           <select name="chat_pos"><option value="bottom">Unten</option><option value="right">Rechts</option><option value="left">Links</option></select>
         </label>
-        <label class="check"><input type="checkbox" name="tray"><span>Symbol neben der Uhr zeigen<small>Aus: Das X beendet MultiChat immer ganz.</small></span></label>
-        <label class="field">Beim Schließen des Fensters
+        <label class="check needs-tray"><input type="checkbox" name="tray"><span>Symbol neben der Uhr zeigen<small>Aus: Das X beendet MultiChat immer ganz.</small></span></label>
+        <label class="field needs-tray">Beim Schließen des Fensters
           <select name="on_close"><option value="ask">Nachfragen</option><option value="tray">Neben der Uhr weiterlaufen</option><option value="quit">Ganz beenden</option></select>
         </label>
         <label class="check"><input type="checkbox" name="hover"><span>Chat anhalten, solange die Maus darüber ist<small>So triffst du beim Moderieren die richtige Nachricht.</small></span></label>
@@ -185,8 +187,9 @@
             <label data-theme="glass"><input type="radio" name="theme" value="glass"><i><b></b><b></b><b></b></i>Glas</label>
           </div>
           <div id="glass-sliders" hidden>
-            <label class="slider"><span>Milchglas<small>Wie unscharf alles hinter dem Glas wird. Ganz links ist das Glas klar.</small></span><input type="range" name="frost" min="0" max="100"><output></output></label>
-            <label class="slider"><span>Tönung<small>Wie dunkel das Glas ist. Mehr Tönung macht den Chat besser lesbar. Im Streaming-Modus ist das Fenster nicht durchsichtig.</small></span><input type="range" name="tint" min="50" max="100"><output></output></label>
+            <label class="check linux-only needs-frost"><input type="checkbox" name="frosted"><span>Milchglas<small>Macht alles hinter dem Fenster unscharf. Wie stark, gibt dein Desktop vor.</small></span></label>
+            <label class="slider win-only"><span>Milchglas<small>Wie unscharf alles hinter dem Glas wird. Ganz links ist das Glas klar.</small></span><input type="range" name="frost" min="0" max="100"><output></output></label>
+            <label class="slider"><span class="linux-only">Durchsichtigkeit<small>Weiter rechts siehst du mehr von dem, was hinter dem Fenster liegt. Weiter links ist der Chat besser lesbar. Im Streaming-Modus ist das Fenster nicht durchsichtig.</small></span><span class="win-only">Tönung<small>Wie dunkel das Glas ist. Mehr Tönung macht den Chat besser lesbar. Im Streaming-Modus ist das Fenster nicht durchsichtig.</small></span><input type="range" name="tint" min="50" max="100"><output></output></label>
           </div>
         </fieldset>
         <fieldset><legend>Akzentfarbe</legend>
@@ -262,6 +265,7 @@
       <section data-panel="updates">
         <h2>Updates</h2>
         <p class="hint">Neue Versionen kommen von GitHub. Einstellungen und Anmeldungen bleiben dabei erhalten.</p>
+        <p id="unsafe" class="hint" hidden>Auf diesem System gibt es keinen Schlüsselbund. Deine Anmeldungen liegen deshalb unverschlüsselt in einer Datei, die nur dein Benutzerkonto lesen darf.</p>
         <p id="version"></p>
         <button type="button" id="check-update">Nach Updates suchen</button>
         <button type="button" id="tour-again">Tour anzeigen</button>

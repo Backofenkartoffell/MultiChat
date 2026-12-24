@@ -85,6 +85,8 @@ Konten, Zugangsdaten und gelöschte Texte verschwinden, damit im Stream nichts z
 
 ## Installieren
 
+### Windows
+
 1. [MultiChat-Setup.exe herunterladen](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) und starten.
 2. MultiChat landet im Startmenü und auf dem Desktop und öffnet sich in einem eigenen Fenster. Beim ersten Start zeigt eine kurze, überspringbare Tour das Wichtigste. Nur die Anmeldung bei Twitch, Kick und YouTube läuft einmalig über deinen Browser.
 
@@ -93,6 +95,25 @@ Die EXE ist nicht signiert. Zeigt Windows „Der Computer wurde durch Windows ge
 **Updates:** Gibt es eine neue Version, erscheint oben der Knopf „Update auf …“. Ein Klick lädt sie, prüft die Prüfsumme und startet MultiChat neu. Einstellungen und Anmeldung bleiben erhalten.
 
 **Entfernen:** Windows-Einstellungen, Apps, MultiChat, Deinstallieren.
+
+### Linux
+
+![MultiChat unter Linux mit runden Ecken und Fensterknöpfen nach Vorgabe des Desktops](docs/de/linux.png)
+
+Bei den [Downloads](https://github.com/Backofenkartoffell/MultiChat/releases/latest) die passende Datei nehmen:
+
+| System | Datei | Installieren |
+|---|---|---|
+| Ubuntu 22.04 oder neuer, Debian 13, Mint, elementary OS, Pop!_OS | `multichat_…_all.deb` | doppelklicken oder `sudo apt install ./multichat_*_all.deb` |
+| Fedora | `multichat-….noarch.rpm` | `sudo dnf install ./multichat-*.rpm` |
+| openSUSE Tumbleweed | `multichat-….noarch.rpm` | `sudo zypper install --allow-unsigned-rpm ./multichat-*.rpm` |
+| Arch, Manjaro und andere | `MultiChat-…-linux.tar.gz` | entpacken, `./install.sh` starten. Fehlt etwas, nennt es den passenden Befehl. |
+
+- **Updates** gehen wie unter Windows über den Knopf in der App. Bei .deb und .rpm fragt das System nach deinem Passwort, bei .tar.gz nicht.
+- **Aussehen:** Seite und Reihenfolge der Fensterknöpfe gibt dein Desktop vor. Milchglas gibt es, wo der Desktop es anbietet (Pantheon, KDE), Durchsichtigkeit fast überall.
+- **Symbol neben der Uhr:** KDE, Cinnamon und XFCE zeigen es, GNOME nur mit der Erweiterung „AppIndicator“. Ohne Symbol beendet das X die App.
+- **Das OBS-Dock gibt es bisher nur für Windows.**
+- Alte Rechner: Der Chat braucht kaum Leistung. Video, bewegte Emotes und vor allem TikTok kosten deutlich mehr.
 
 ## Einrichten
 
@@ -134,7 +155,7 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 - **Video:** Oben einschalten und wählen, ob der Chat unten, rechts oder links davon steht. Die Linie zwischen Video und Chat lässt sich ziehen, Doppelklick setzt sie zurück. Ohne Internet oder ohne laufenden Stream steht das dort, und das Video lädt von selbst, sobald es wieder geht.
 - **Design:** In den Einstellungen gibt es die Farbschemas Dunkel, Hell, OLED-Schwarz und Glas, eine freie Akzentfarbe, farbige Chatnamen an oder aus und abwechselnd hinterlegte Nachrichten. Beim Farbschema Glas ist das Fenster durchsichtig, mit Reglern für Milchglas und Tönung.
 - **Sprache:** Englisch oder Deutsch, umschaltbar in den Einstellungen unter „Display“ beziehungsweise „Anzeige“. Neue Installationen starten auf Englisch.
-- **OBS:** In den Einstellungen unter „OBS“ installierst du MultiChat als Dock in OBS Studio 32 oder neuer, mit denselben Anmeldungen, Streamern und Designs wie in der App. Welchen Streamer es zeigt und ob Mod an ist, merkt sich das Dock selbst. Mehr dazu bei [MultiChat für OBS](https://github.com/Backofenkartoffell/MultiChat-OBS).
+- **OBS (Windows):** In den Einstellungen unter „OBS“ installierst du MultiChat als Dock in OBS Studio 32 oder neuer, mit denselben Anmeldungen, Streamern und Designs wie in der App. Welchen Streamer es zeigt und ob Mod an ist, merkt sich das Dock selbst. Mehr dazu bei [MultiChat für OBS](https://github.com/Backofenkartoffell/MultiChat-OBS).
 - **Hervorheben:** In den Einstellungen unter „Anzeige“ trägst du Nutzer oder Wörter ein, deren Nachrichten im Chat markiert werden.
 - **Schriftgröße:** In den Einstellungen unter „Anzeige“ stellst du ein, wie groß der Chat ist. Emotes und Logos wachsen mit.
 - **Obere Leiste:** Der kleine Griff in der Mitte klappt sie weg und wieder auf. Der Mod-Knopf bleibt dabei erreichbar.
@@ -148,7 +169,7 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 
 - Slow-Mode, Nur-Follower und so weiter lassen sich nur für Twitch umschalten. Kick bietet das für Programme nicht an.
 - Den Kick-Chat liest MultiChat über denselben inoffiziellen Zugang wie die Kick-Webseite. Ändert Kick daran etwas, kann das Mitlesen ausfallen.
-- MultiChat läuft nur auf deinem PC. Kanäle, Einstellungen und Anmeldungen liegen komplett verschlüsselt in `daten.json` im Programmordner, gebunden an dein Windows-Konto. Gib diese Datei trotzdem nicht weiter.
+- MultiChat läuft nur auf deinem PC. Kanäle, Einstellungen und Anmeldungen liegen komplett verschlüsselt in `daten.json` im Programmordner, gebunden an dein Windows-Konto. Unter Linux liegen sie im Schlüsselbund deines Desktops. Gibt es keinen, sagt MultiChat das in den Einstellungen. Gib diese Datei trotzdem nicht weiter.
 - YouTube liest MultiChat über dieselbe Abfrage wie die YouTube-Webseite, geschrieben und moderiert wird über die offizielle Schnittstelle. Aufheben lassen sich dort nur Banns, die über MultiChat kamen.
 - TikTok bietet für den Live-Chat keine Schnittstelle an. MultiChat öffnet dafür die Live-Seite stumm und unsichtbar im Hintergrund, ohne Anmeldung, und liest nur mit. Das ist inoffiziell, braucht etwas Leistung und kann ausfallen.
 - Die App spricht nur mit den Plattformen, die du einträgst (bei Kick samt dessen Chat-Dienst Pusher), BetterTTV für die Emotes und für Updates mit GitHub.
@@ -163,6 +184,8 @@ python -m pip install pyinstaller pywebview
 powershell -ExecutionPolicy Bypass -File bauen.ps1
 ```
 
-Für ein Update: `VERSION` in `installer.py` erhöhen, bauen und `dist\MultiChat-Setup.exe` als Release mit passendem Tag (z. B. `v1.0.1`) hochladen.
+Unter Linux startet `python3 linux/pakete.py` den Bau von .deb und .tar.gz (geht auch unter Windows), `linux/multichat.spec` beschreibt das .rpm. `linux/bauen.sh` baut ein Flatpak für den eigenen Gebrauch.
+
+Für ein Update: `VERSION` in `version.py` erhöhen, bauen und die Dateien als Release mit passendem Tag (z. B. `v1.0.1`) hochladen.
 
 MultiChat ist ein privates Projekt und gehört nicht zu Twitch, Kick, YouTube, TikTok oder BetterTTV.

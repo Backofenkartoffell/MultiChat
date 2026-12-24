@@ -1,0 +1,2 @@
+class JavascriptException(Exception):
+    pass

@@ -24,6 +24,10 @@ def _scale(x, y):
     return (dx.value or 96) / 96
 
 
+def available():
+    return True
+
+
 def _later(fn):
     threading.Thread(target=fn, daemon=True).start()
 

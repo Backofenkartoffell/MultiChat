@@ -4,7 +4,6 @@ Laeuft nur auf diesem PC (localhost). Das Programmfenster zeigt die Seite aus we
 und liest den Chat direkt, dieser Server kuemmert sich um Anmeldung, Tokens und Mod-Aktionen.
 """
 import base64
-import ctypes
 import datetime
 import hashlib
 import json
@@ -22,6 +21,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import ablage
 import fenster
 import installer
 import obs
@@ -33,10 +33,9 @@ from sprache import tr
 
 PORT = 8765
 BASE = f"http://localhost:{PORT}"
-# In der EXE liegen die Webseiten-Dateien im entpackten Paket, die Daten neben der EXE.
-FROZEN = getattr(sys, "frozen", False)
+# In der EXE liegen die Webseiten-Dateien im entpackten Paket.
 WEB = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "web"
-DATA = (Path(sys.executable) if FROZEN else Path(__file__)).resolve().parent / "daten.json"
+DATA = ablage.folder() / "daten.json"
 KICK_REDIRECT = f"{BASE}/kick/callback"
 YOUTUBE_REDIRECT = f"{BASE}/youtube/callback"
 CHANNELS = ("twitch", "kick", "youtube", "tiktok")  # lesen geht bei allen, schreiben nicht bei TikTok
@@ -49,6 +48,8 @@ TWITCH_SCOPES = " ".join([
 KICK_SCOPES = "user:read channel:read chat:write moderation:ban moderation:chat_message:manage"
 
 THEMES = {"dark": "#14161a", "light": "#ffffff", "oled": "#000000", "glass": "#232936"}  # Name: Startfarbe des Fensters
+
+TINT_MIN = 50 if sys.platform == "win32" else 15  # so durchsichtig darf das Glas hoechstens werden
 
 FILES = {
     "/": ("index.html", "text/html"),
@@ -72,25 +73,7 @@ class ApiError(Exception):
         self.status, self.message = status, message
 
 
-# ---------- Verschluesselte Ablage (Windows DPAPI, an dein Benutzerkonto gebunden) ----------
-
-class _Blob(ctypes.Structure):
-    _fields_ = [("size", ctypes.c_uint32), ("data", ctypes.c_void_p)]
-
-
-def _dpapi(name, raw):
-    if sys.platform != "win32":
-        return raw
-    buf = ctypes.create_string_buffer(raw, len(raw))
-    src, out = _Blob(len(raw), ctypes.cast(buf, ctypes.c_void_p)), _Blob()
-    if not getattr(ctypes.windll.crypt32, name)(
-            ctypes.byref(src), None, None, None, None, 1, ctypes.byref(out)):
-        raise OSError(tr("Windows konnte die Zugangsdaten nicht ver- oder entschlüsseln"))
-    try:
-        return ctypes.string_at(out.data, out.size)
-    finally:
-        ctypes.windll.kernel32.LocalFree(ctypes.c_void_p(out.data))
-
+# ---------- Verschluesselte Ablage ----------
 
 class Store:
     """Alle Daten der App, auf der Platte komplett verschluesselt."""
@@ -101,7 +84,7 @@ class Store:
         if path.exists():
             try:
                 raw = json.loads(path.read_text("utf-8"))
-                data = json.loads(_dpapi("CryptUnprotectData", base64.b64decode(raw["daten"])))
+                data = json.loads(ablage.unlock(raw["daten"]))
                 self.cfg, self.secret = data["cfg"], data["secret"]
             except (OSError, ValueError, KeyError, TypeError) as e:
                 # Zum Beispiel von einem anderen PC kopiert. Nicht ueberschreiben, beiseitelegen.
@@ -110,9 +93,9 @@ class Store:
 
     def save(self):
         with self.lock:
-            enc = _dpapi("CryptProtectData", json.dumps({"cfg": self.cfg, "secret": self.secret}).encode())
+            enc = ablage.lock(json.dumps({"cfg": self.cfg, "secret": self.secret}).encode())
             tmp = self.path.with_suffix(".tmp")
-            tmp.write_text(json.dumps({"daten": base64.b64encode(enc).decode()}), "utf-8")
+            tmp.write_text(json.dumps({"daten": enc}), "utf-8")
             os.replace(tmp, self.path)
         with changed:
             global revision
@@ -800,6 +783,7 @@ def status():
         pass
     c, active = store.cfg, active_streamer() or {}
     return {
+        "system": sys.platform, "can_tray": symbol.available(), "can_frost": frame.can_frost(), "safe": ablage.SAFE,
         "version": installer.VERSION, "tour": c.get("tour", False),
         "updated": c.get("seen") != installer.VERSION, "updated_from": c.get("seen", ""),
         "prefs": {"lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "hover": c.get("hover", True),
@@ -810,7 +794,7 @@ def status():
                   "video_h": c.get("video_h", 42), "video_w": c.get("video_w", 65),
                   "theme": c.get("theme", "dark"), "accent": c.get("accent", "#a970ff"),
                   "name_colors": c.get("name_colors", True), "zebra": c.get("zebra", False),
-                  "font": c.get("font", 14), "frost": c.get("frost", 40), "tint": max(50, c.get("tint", 65))},
+                  "font": c.get("font", 14), "frost": c.get("frost", 40), "tint": max(TINT_MIN, c.get("tint", 65))},
         "emotes": c.get("emotes") or clean_emotes({}),
         "streamers": streamers(), "active": active.get("id"),
         "channels": {n: active.get(n, "") for n in CHANNELS},
@@ -846,7 +830,7 @@ def post_config(p):
             if key in p:
                 store.cfg[key] = bool(p[key])
         for key, low, high in (("side_width", 220, 1600), ("side_height", 12, 80), ("video_h", 15, 85), ("video_w", 15, 85),
-                               ("font", 11, 28), ("frost", 0, 100), ("tint", 50, 100)):
+                               ("font", 11, 28), ("frost", 0, 100), ("tint", TINT_MIN, 100)):
             if key in p:
                 try:
                     store.cfg[key] = max(low, min(high, round(float(p[key]), 1)))
@@ -902,24 +886,19 @@ update_lock = threading.Lock()
 
 
 def obs_alive():
-    if not obs_pid:
-        return False
-    k = ctypes.WinDLL("kernel32")
-    k.OpenProcess.restype, k.WaitForSingleObject.argtypes = ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_uint32]
-    k.CloseHandle.argtypes = [ctypes.c_void_p]
-    h = k.OpenProcess(0x100000, False, obs_pid)
-    if not h:
-        return False
-    running = k.WaitForSingleObject(h, 0) == 0x102
-    k.CloseHandle(h)
-    return running
+    return obs.alive(obs_pid)
+
+
+def tray_on():
+    """Ohne Symbol neben der Uhr kaeme man an ein geschlossenes Fenster nicht mehr heran."""
+    return store.cfg.get("tray", True) and symbol.available()
 
 
 def on_closing():
     """X am Fenster: beenden, neben die Uhr legen oder erst fragen. False haelt pywebview vom Beenden ab."""
     if quitting or fenster.ending:
         return True
-    mode = store.cfg.get("on_close") if store.cfg.get("tray", True) else "quit"  # ohne Symbol kaeme man nicht zurueck
+    mode = store.cfg.get("on_close") if tray_on() else "quit"  # ohne Symbol kaeme man nicht zurueck
     if mode == "quit" and not obs_alive():
         return True
     threading.Thread(target=leave if mode in ("tray", "quit") else ask_leave, args=(mode,), daemon=True).start()
@@ -940,7 +919,7 @@ def ask_leave(_):
 def leave(mode):
     """Fenster weg. Beim Beenden laeuft MultiChat nur weiter, wenn OBS gerade das Dock benutzt."""
     global visible, in_tray
-    if not store.cfg.get("tray", True):
+    if not tray_on():
         mode = "quit"
     if mode == "quit" and not obs_alive():
         stop_soon()
@@ -993,7 +972,7 @@ def post_window(p):
         threading.Timer(0.2, leave, (p["mode"],)).start()  # erst antworten, dann verschwinden
         return {"ok": True}
     frame.action(p.get("action"))
-    return {"native": frame.native, "full": bool(frame.before)}
+    return {"native": frame.native, "full": bool(frame.before), "look": frame.look()}
 
 
 def post_glass(p):
@@ -1292,7 +1271,8 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
-    allow_reuse_address = False  # sonst koennte Windows zwei Instanzen zulassen
+    # Unter Windows duerften sonst zwei Programme denselben Port nehmen, unter Linux bliebe er nach dem Beenden kurz gesperrt
+    allow_reuse_address = sys.platform != "win32"
 
 
 def show_running():

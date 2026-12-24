@@ -113,3 +113,18 @@ def remove():
             (TARGET / d).rmdir()  # nur leere Ordner
         except OSError:
             pass
+
+
+def alive(pid):
+    """Laeuft der OBS-Prozess noch?"""
+    if not pid:
+        return False
+    k = ctypes.WinDLL("kernel32")
+    k.OpenProcess.restype, k.WaitForSingleObject.argtypes = ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_uint32]
+    k.CloseHandle.argtypes = [ctypes.c_void_p]
+    h = k.OpenProcess(0x100000, False, pid)
+    if not h:
+        return False
+    running = k.WaitForSingleObject(h, 0) == 0x102
+    k.CloseHandle(h)
+    return running

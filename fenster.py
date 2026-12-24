@@ -257,6 +257,13 @@ class Frame:
             self.blur.close()
             self.blur = None
 
+    def can_frost(self):
+        return True
+
+    def look(self):
+        """Anordnung der Fensterknoepfe, unter Windows immer gleich."""
+        return None
+
     def pause(self, on):
         """Verstecktes Fenster braucht kein Glas nachzuzeichnen."""
         if self.native and self.blur and self.timer:
