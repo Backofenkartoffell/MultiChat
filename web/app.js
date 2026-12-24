@@ -2120,19 +2120,37 @@ addEventListener("online", () => watchOnline(0));
 
 /* ---------- Arbeitsspeicher begrenzen ---------- */
 // Nur mit eingetragener Grenze. Eine harte Grenze kennt der eingebaute Browser nicht, darum wird stufenweise gespart.
-let calm = 0, told = false;
+let calm = 0, over = 0, trimmed = 0, hidden = 0; // hidden: Grenze, fuer die der Hinweis weggeklickt wurde
 async function watchMemory() {
-  if (!prefs.ram || DOCK) { calm = 0; told = false; return; }
+  if (!prefs.ram || DOCK) { calm = over = 0; warnMemory(); return; }
   let mb;
   try { mb = (await api("/api/memory")).mb; } catch { return; }
   if (mb > prefs.ram) {
-    calm = 0;
+    calm = 0; over++;
     if (saver < 2) { saver++; follow(); swapEmotes(); }
-    else if (!told) { told = true; toast($("video").value ? tr("Mit Video braucht MultiChat mehr als {0} MB. Ohne Video wird es weniger.", prefs.ram) : tr("MultiChat braucht gerade mehr als {0} MB, obwohl es schon spart.", prefs.ram), true); }
-    api("/api/trim", {}).catch(() => {});
-  } else if (saver && mb < prefs.ram * 0.6) { if (++calm >= 30) { calm = 0; saver--; swapEmotes(); } } // zehn Minuten lang viel Luft
-  else calm = 0;
+    // Zu oft aufraeumen wuerde selbst ruckeln, weil der Browser danach alles neu laden muss
+    if (Date.now() - trimmed > 120000) { trimmed = Date.now(); api("/api/trim", {}).catch(() => {}); }
+  } else {
+    over = 0;
+    if (saver && mb < prefs.ram * 0.6) { if (++calm >= 30) { calm = 0; saver--; swapEmotes(); } } // zehn Minuten lang viel Luft
+    else calm = 0;
+  }
+  warnMemory(mb);
 }
+// Alles gespart und trotzdem noch darueber: Dann ist die Grenze zu niedrig. Lieber frueh sagen, bevor es ruckelt.
+function warnMemory(mb = 0) {
+  const show = over > 2 && hidden !== prefs.ram, box = $("ram-warn");
+  if (show) {
+    const better = Math.ceil(mb * 1.3 / 100) * 100;
+    $("ram-text").textContent = tr("Deine Speichergrenze von {0} MB ist zu niedrig, MultiChat braucht gerade {1} MB. Der Chat könnte dadurch ruckeln.", prefs.ram, mb) + ($("video").value ? " " + tr("Ohne Video braucht es deutlich weniger.") : "");
+    $("ram-more").textContent = tr("Auf {0} MB erhöhen", better);
+    $("ram-more").onclick = () => setLimit(better);
+  }
+  if (box.hidden === show) box.hidden = !show;
+}
+function setLimit(mb) { over = calm = saver = 0; savePrefs({ ram: mb }); swapEmotes(); warnMemory(); }
+$("ram-free").onclick = () => setLimit(0);
+$("ram-hide").onclick = () => { hidden = prefs.ram; warnMemory(); };
 setInterval(watchMemory, 20000);
 
 /* ---------- Einstellungen ---------- */
@@ -2165,7 +2183,7 @@ function applyState(next) {
   if (hadEmotes !== Object.values(EXTRA).map((k) => prefs[k]).join()) loadEmotes();
   if (muted !== JSON.stringify(prefs.muted) || !old.setup.kick_redirect) showMuted();
   if (prefs.insults) loadInsults();
-  if (!prefs.ram && saver) saver = 0;
+  if (old.prefs?.ram !== next.prefs.ram) { over = calm = saver = hidden = 0; warnMemory(); } // neue Grenze, neuer Versuch
   swapEmotes();
   if (marks !== marksOf()) { messages.forEach(markHit); card?.showMute?.(); }
   header(); showLogins(); showNews();

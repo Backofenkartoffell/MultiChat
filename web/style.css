@@ -504,6 +504,9 @@ a { color: var(--link); }
 #poll-bars span { flex: 1; overflow-wrap: anywhere; }
 #poll-bars em { font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .poll-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 8px; }
+#ram-warn { flex: none; padding: 10px 12px; background: color-mix(in srgb, var(--warn) 14%, var(--panel)); border-left: 4px solid var(--warn); border-bottom: 1px solid var(--line); }
+#ram-warn p { margin: 0; }
+.an-bars #ram-warn { animation: drop-in calc(.22s * var(--pace, 1)) ease-out; }
 .poll-foot button { padding: 3px 10px; font-size: 13px; }
 #backup-found { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 7px; }
 #backup-found p { margin: 0 0 12px; }
@@ -674,7 +677,7 @@ body:not(.an-dialogs) #tour-spot, body:not(.an-bars) #titlebar { transition: non
 
 /* Eigene Docks in OBS: nur das Mod-Protokoll oder nur Events */
 .view-mod :is(header, #foldline, .chat, #resizer, #toggle-side, #modes, #card, .logtabs) { display: none !important; }
-.view-events :is(header, #foldline, aside, #resizer, #toggle-side, .searchbar, #composer, #player, #vsplit, #poll) { display: none !important; }
+.view-events :is(header, #foldline, aside, #resizer, #toggle-side, .searchbar, #composer, #player, #vsplit, #poll, #ram-warn) { display: none !important; }
 :is(.view-mod, .view-events) main { display: flex; }
 .view-mod aside, .view-events .chat { flex: 1; }
 .view-mod main .modlog { display: flex !important; flex: 1; }

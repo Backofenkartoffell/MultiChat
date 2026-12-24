@@ -46,6 +46,10 @@
     <div id="vsplit" role="separator" aria-label="Größe des Videos" tabindex="0" title="Ziehen ändert die Größe, Doppelklick passt sie dem Video an" hidden></div>
     <div class="chatcol">
     <div class="searchbar"><input id="search" type="search" placeholder="Name oder Nachricht suchen" aria-label="Chat durchsuchen"></div>
+    <section id="ram-warn" role="alert" hidden>
+      <p id="ram-text"></p>
+      <div class="poll-foot"><button type="button" id="ram-more" class="primary"></button><button type="button" id="ram-free">Ohne Grenze</button><button type="button" id="ram-hide">Ausblenden</button></div>
+    </section>
     <section id="poll" aria-label="Umfrage" hidden>
       <div class="poll-head"><b id="poll-name"></b><span id="poll-info"></span></div>
       <ol id="poll-bars"></ol>
