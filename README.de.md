@@ -21,16 +21,16 @@ Ein Klick auf eine Zeile zeigt die Funktion.
 <details name="vorschau" open>
 <summary><b>Chat und Moderation</b></summary>
 
-Twitch- und Kick-Chat laufen in einem Fenster. Löschen, Timeout und Bann gehen direkt an der Nachricht.
+Alle Chats laufen in einem Fenster. Löschen, Timeout und Bann gehen direkt an der Nachricht.
 
-![Twitch- und Kick-Chat in einem Fenster, ein Spammer bekommt einen Timeout](docs/de/chat.gif)
+![Chats von vier Plattformen in einem Fenster, ein Spammer bekommt einen Timeout](docs/de/chat.gif)
 
 </details>
 
 <details name="vorschau">
 <summary><b>Streamer wechseln</b></summary>
 
-Ein Profil je Streamer. Die Mod-Werkzeuge lassen sich mit einem Klick aus- und einblenden.
+Ein Profil je Streamer, Punkte zeigen, wer wo live ist. Die Mod-Werkzeuge lassen sich mit einem Klick aus- und einblenden.
 
 ![Oben wird von einem Streamer zum nächsten gewechselt, dann werden die Mod-Werkzeuge aus- und wieder eingeblendet](docs/de/streamer.gif)
 

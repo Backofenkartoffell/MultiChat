@@ -21,16 +21,16 @@ Click a line to see the feature.
 <details name="preview" open>
 <summary><b>Chat and moderation</b></summary>
 
-Twitch and Kick chat run in one window. Delete, timeout and ban work right on the message.
+All chats run in one window. Delete, timeout and ban work right on the message.
 
-![Twitch and Kick chat in one window, a spammer gets a timeout](docs/chat.gif)
+![Chats from four platforms in one window, a spammer gets a timeout](docs/chat.gif)
 
 </details>
 
 <details name="preview">
 <summary><b>Switch streamers</b></summary>
 
-One profile per streamer. One click hides or shows the mod tools.
+One profile per streamer, dots show who is live where. One click hides or shows the mod tools.
 
 ![Switching from one streamer to the next at the top, then the mod tools are hidden and shown again](docs/streamer.gif)
 
