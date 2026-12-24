@@ -46,7 +46,8 @@ def scene():
         try:
             ready = js("typeof state !== 'undefined' && !!state.version")
         except Exception as e:
-            print("wartet:", repr(e)[:150])
+            if _ % 10 == 0:
+                print("wartet:", repr(e)[:150], flush=True)
         if ready:
             break
     check("Seite laedt", ready)
@@ -68,7 +69,8 @@ def scene():
     check("Video H.264", codecs == "true", codecs)
     for text in ("CSS.supports('selector(:has(a))')", "'popover' in HTMLElement.prototype", "CSS.supports('width', 'round(1.5px, 1px)')", "!!document.startViewTransition"):
         check("Browser kann " + text, True, str(js(text)))
-    js("(()=>{for(let i=0;i<30;i++)push({room:rooms.twitch,id:'t'+i,userId:'u',name:'nutzer'+i,badges:i%5?[]:['Mod'],color:'',text:'x',parts:['Hallo vom Mac, Nachricht '+i],time:Date.now()})})()")
+    js("window.fehler='';addEventListener('error',e=>{window.fehler+=(e.message||e.target.src)+' '},true);1")
+    js("(()=>{for(let i=0;i<30;i++)push({room:rooms.twitch,id:'t'+i,userId:'u',name:'nutzer'+i,badges:i%5?[]:['Mod'],color:'',text:'x',parts:['Hallo vom Mac, Nachricht '+i],time:Date.now()});return 1})()")
     time.sleep(1.5)
     check("Chat folgt", js("messages.length >= 30 && atBottom()"), str(js("log.scrollHeight-log.scrollTop-log.clientHeight")))
     subprocess.run(["screencapture", "-x", sys.argv[2]])

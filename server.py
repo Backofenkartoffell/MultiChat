@@ -13,6 +13,7 @@ import os
 import re
 import secrets
 import socket
+import socketserver
 import sys
 import threading
 import time
@@ -1517,6 +1518,11 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
     # Unter Windows duerften sonst zwei Programme denselben Port nehmen, unter Linux bliebe er nach dem Beenden kurz gesperrt
     allow_reuse_address = sys.platform != "win32"
+
+    def server_bind(self):
+        # Das Original fragt noch nach dem Namen des Rechners im Netz. Auf dem Mac dauert das eine halbe Minute.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = "localhost", self.server_address[1]
 
 
 def show_running():

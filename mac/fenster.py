@@ -1,23 +1,59 @@
 """Programmfenster unter macOS. MultiChat benutzt dort die normale Titelleiste mit den drei Punkten, darum ist hier wenig zu tun."""
 import os
 import subprocess
+import threading
+
+import webview
+import webview.window
+from PyObjCTools import AppHelper
+from webview.errors import JavascriptException
+from webview.platforms.cocoa import BrowserView
 
 ending = False  # beim Abmelden beendet das System die App selbst
+
+
+def _evaluate(window, script, callback=None):
+    """Ergebnis eines JavaScript-Ausdrucks. pywebview verpackt ihn in eval(), das verbieten die Sicherheitsregeln der Seite."""
+    done, out = threading.Event(), {}
+
+    def ready(value, error):
+        if error is not None:
+            info = error.userInfo() or {}
+            out["error"] = JavascriptException(str(info.get("WKJavaScriptExceptionMessage") or error.localizedDescription()))
+        elif isinstance(value, bool) or value is None:
+            out["value"] = value
+        elif isinstance(value, (int, float)):
+            out["value"] = int(value) if float(value).is_integer() else float(value)
+        elif isinstance(value, str):
+            out["value"] = str(value)
+        done.set()
+
+    def run():
+        view = BrowserView.instances.get(window.uid)
+        if view:
+            view.webview.evaluateJavaScript_completionHandler_(script, ready)
+        else:
+            done.set()
+    AppHelper.callAfter(run)
+    if not done.wait(10):
+        return None
+    if "error" in out:
+        raise out["error"]
+    return out.get("value")
+
+
+webview.window.Window.evaluate_js = _evaluate
 
 
 def _web_processes():
     """WebKit laeuft in eigenen Prozessen, die nicht von MultiChat abstammen. Das Fenster kennt ihre Nummern."""
     out = set()
-    try:
-        from webview.platforms.cocoa import BrowserView
-        for view in list(BrowserView.instances.values()):
-            for name in ("_webProcessIdentifier", "_gpuProcessIdentifier", "_networkProcessIdentifier"):
-                try:
-                    out.add(int(getattr(view.webview, name)()))
-                except Exception:  # die Namen koennen sich mit macOS aendern
-                    pass
-    except Exception as e:
-        print("Prozesse:", repr(e))
+    for view in list(BrowserView.instances.values()):
+        for name in ("_webProcessIdentifier", "_gpuProcessIdentifier", "_networkProcessIdentifier"):
+            try:
+                out.add(int(getattr(view.webview, name)()))
+            except Exception:  # die Namen koennen sich mit macOS aendern
+                pass
     return out - {0}
 
 
