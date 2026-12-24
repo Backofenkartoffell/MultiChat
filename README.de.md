@@ -4,15 +4,17 @@
 
 # MultiChat
 
-Zeigt die Chats eines Streamers von Twitch, Kick, YouTube und TikTok in einem Fenster. Twitch, Kick und YouTube kannst du auch moderieren. Zwischen mehreren Streamern wechselst du mit einem Klick.
+**Twitch, Kick, YouTube und TikTok in einem Chatfenster.** Mitlesen, mitschreiben und moderieren, ohne zwischen Tabs zu springen. Für Windows und Linux.
+
+### [⬇ Für Windows herunterladen](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) · [⬇ Für Linux](#linux) · [Dock für OBS](https://github.com/Backofenkartoffell/MultiChat-OBS)
+
+**So geht's los:** Installieren, Kanal eintragen, fertig. **Zum Mitlesen brauchst du keine Anmeldung.**
 
 | | Mitlesen | Schreiben | Moderieren | Video |
-|---|---|---|---|---|
-| Twitch, Kick | ja | ja | ja | ja |
-| YouTube | ja | ja, Einrichtung aufwendig | löschen, Timeout, Bann | ja |
-| TikTok | ja, inoffiziell | nein | nein | nein |
-
-**Der Chat läuft ohne Anmeldung.** Kanal eintragen reicht zum Mitlesen. Nachrichten senden und moderieren geht erst, wenn du dich bei der jeweiligen Plattform anmeldest.
+|---|:---:|:---:|:---:|:---:|
+| **Twitch, Kick** | ✅ | ✅ | ✅ | ✅ |
+| **YouTube** | ✅ | ✅ Einrichtung aufwendig | ✅ | ✅ |
+| **TikTok** | ✅ inoffiziell | – | – | – |
 
 ## Vorschau
 
@@ -87,20 +89,11 @@ Konten, Zugangsdaten und gelöschte Texte verschwinden, damit im Stream nichts z
 
 ### Windows
 
-1. [MultiChat-Setup.exe herunterladen](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) und starten.
-2. MultiChat landet im Startmenü und auf dem Desktop und öffnet sich in einem eigenen Fenster. Beim ersten Start zeigt eine kurze, überspringbare Tour das Wichtigste. Nur die Anmeldung bei Twitch, Kick und YouTube läuft einmalig über deinen Browser.
-
-Die EXE ist nicht signiert. Zeigt Windows „Der Computer wurde durch Windows geschützt“, geht es über „Weitere Informationen“ und „Trotzdem ausführen“ weiter.
-
-**Updates:** Gibt es eine neue Version, erscheint oben der Knopf „Update auf …“. Ein Klick lädt sie, prüft die Prüfsumme und startet MultiChat neu. Einstellungen und Anmeldung bleiben erhalten.
-
-**Entfernen:** Windows-Einstellungen, Apps, MultiChat, Deinstallieren.
+[MultiChat-Setup.exe](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) herunterladen und starten. Die Datei ist nicht signiert. Warnt Windows davor, geht es über „Weitere Informationen“ und „Trotzdem ausführen“ weiter.
 
 ### Linux
 
-![MultiChat unter Linux mit runden Ecken und Fensterknöpfen nach Vorgabe des Desktops](docs/de/linux.png)
-
-Bei den [Downloads](https://github.com/Backofenkartoffell/MultiChat/releases/latest) die passende Datei nehmen:
+Die passende Datei gibt es bei den [Downloads](https://github.com/Backofenkartoffell/MultiChat/releases/latest).
 
 | System | Datei | Installieren |
 |---|---|---|
@@ -109,31 +102,57 @@ Bei den [Downloads](https://github.com/Backofenkartoffell/MultiChat/releases/lat
 | openSUSE Tumbleweed | `multichat-….noarch.rpm` | `sudo zypper install --allow-unsigned-rpm ./multichat-*.rpm` |
 | Arch, Manjaro und andere | `MultiChat-…-linux.tar.gz` | entpacken, `./install.sh` starten. Fehlt etwas, nennt es den passenden Befehl. |
 
-- **Updates** gehen wie unter Windows über den Knopf in der App. Bei .deb und .rpm fragt das System nach deinem Passwort, bei .tar.gz nicht.
-- **Aussehen:** Seite und Reihenfolge der Fensterknöpfe gibt dein Desktop vor. Milchglas gibt es, wo der Desktop es anbietet (Pantheon, KDE), Durchsichtigkeit fast überall.
+<details>
+<summary><b>Mehr zu Linux</b></summary>
+
+![MultiChat unter Linux mit runden Ecken und Fensterknöpfen nach Vorgabe des Desktops](docs/de/linux.png)
+
+- **Fensterknöpfe:** Seite und Reihenfolge gibt dein Desktop vor.
+- **Glas-Design:** Durchsichtig geht fast überall, Milchglas nur, wo der Desktop es anbietet (Pantheon, KDE).
 - **Symbol neben der Uhr:** KDE, Cinnamon und XFCE zeigen es, GNOME nur mit der Erweiterung „AppIndicator“. Ohne Symbol beendet das X die App.
-- **Das OBS-Dock gibt es bisher nur für Windows.** Bei Nachfrage kann es auch für Linux gebaut werden, [schreib einfach](https://github.com/Backofenkartoffell/MultiChat/issues).
-- Alte Rechner: Der Chat braucht kaum Leistung. Video, bewegte Emotes und vor allem TikTok kosten deutlich mehr.
+- **Alte Rechner:** Der Chat braucht kaum Leistung. Video, bewegte Emotes und vor allem TikTok kosten deutlich mehr.
+- **OBS-Dock:** gibt es bisher nur für Windows. Bei Nachfrage kann es auch für Linux gebaut werden, [schreib einfach](https://github.com/Backofenkartoffell/MultiChat/issues).
+
+</details>
 
 ### macOS
 
-Eine Mac-Version gibt es noch nicht. Wenn Nachfrage besteht, kann sie gebaut werden: [Sag hier Bescheid](https://github.com/Backofenkartoffell/MultiChat/issues), am besten gleich dazu, ob du sie auf deinem Mac mittesten würdest.
+Gibt es noch nicht. Bei Nachfrage kann eine Mac-Version gebaut werden: [Sag hier Bescheid](https://github.com/Backofenkartoffell/MultiChat/issues), am besten gleich, ob du sie auf deinem Mac mittesten würdest.
+
+### Updates
+
+Gibt es eine neue Version, erscheint oben der Knopf „Update auf …“. Ein Klick genügt, Einstellungen und Anmeldungen bleiben erhalten. Bei .deb und .rpm fragt das System nach deinem Passwort.
 
 ## Einrichten
 
-**Nur mitlesen:** In den Einstellungen unter „Streamer“ ein Profil anlegen und die Kanäle eintragen. Plattformen, die der Streamer nicht nutzt, lässt du leer. Fertig, eine Anmeldung brauchst du nicht. Das geht bei jedem Kanal, nicht nur bei deinem eigenen.
+| Du möchtest | Das brauchst du |
+|---|---|
+| **mitlesen** | nur den Kanalnamen, einzutragen in den Einstellungen unter „Streamer“ |
+| **mitschreiben** | eine einmalige Anmeldung bei der Plattform |
+| **moderieren** | die Anmeldung, und der Streamer muss dich zum Mod gemacht haben. Im eigenen Kanal nicht nötig. |
 
-**Mitschreiben:** Dafür meldest du dich einmalig bei der Plattform an. Mod musst du nicht sein.
-
-- **Twitch:** Auf https://dev.twitch.tv/console/apps/create eine App anlegen (Redirect-URL `http://localhost`, Kategorie Chat Bot, Client-Typ Öffentlich). Client-ID eintragen und auf „Bei Twitch anmelden“ klicken.
-- **Kick:** Auf https://kick.com/settings/developer eine App anlegen (Redirect-URL `http://localhost:8765/kick/callback`). Rechte: Nutzer lesen, Kanal lesen, Chat schreiben, Bannen, Nachrichten moderieren. Client-ID und Secret eintragen und auf „Bei Kick anmelden“ klicken.
-
-Twitch und Kick verlangen Zwei-Faktor-Anmeldung in deinem Konto.
-
-**Moderieren:** Nur zum Löschen, für Timeouts und Banns muss der Streamer dich zum Mod gemacht haben, bei Twitch und Kick mit `/mod deinname` im Chat, bei YouTube in YouTube Studio. Im eigenen Kanal brauchst du das nicht.
+Für die Anmeldung legst du dir bei der Plattform einmalig eine kostenlose „App“ an:
 
 <details>
-<summary><b>YouTube zum Schreiben und Moderieren einrichten (aufwendig, freiwillig)</b></summary>
+<summary><b>Twitch</b></summary>
+
+Auf https://dev.twitch.tv/console/apps/create eine App anlegen (Redirect-URL `http://localhost`, Kategorie Chat Bot, Client-Typ Öffentlich). Client-ID eintragen und auf „Bei Twitch anmelden“ klicken.
+
+Twitch verlangt dafür Zwei-Faktor-Anmeldung in deinem Konto.
+
+</details>
+
+<details>
+<summary><b>Kick</b></summary>
+
+Auf https://kick.com/settings/developer eine App anlegen (Redirect-URL `http://localhost:8765/kick/callback`). Rechte: Nutzer lesen, Kanal lesen, Chat schreiben, Bannen, Nachrichten moderieren. Client-ID und Secret eintragen und auf „Bei Kick anmelden“ klicken.
+
+Kick verlangt dafür Zwei-Faktor-Anmeldung in deinem Konto.
+
+</details>
+
+<details>
+<summary><b>YouTube</b> (aufwendig, nur zum Schreiben und Moderieren)</summary>
 
 Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlangt. Zum Mitlesen ist sie nicht nötig. Du brauchst einmalig ein kostenloses Google-Projekt:
 
@@ -150,50 +169,77 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 
 </details>
 
-## Bedienen
+## Das kann MultiChat
 
-- **Maus über eine Nachricht:** Antworten, Löschen, 10 Minuten Timeout, Bannen (zweiter Klick bestätigt).
-- **Klick auf einen Namen:** letzte Nachrichten, andere Timeouts, Grund, Verwarnen (nur Twitch), Entsperren.
-- **Streamer wechseln:** Oben links wählst du, wessen Chat du siehst. Farbige Punkte zeigen, auf welchen Plattformen jemand gerade live ist (bei TikTok nur für den gewählten Streamer). Weitere Profile legst du in den Einstellungen unter „Streamer“ an. Beim Wechsel beginnt der Chat neu.
-- **Status oben:** Zeigt je Plattform, ob der Streamer live ist und wie viele zusehen. Ist er offline, aber der Chat verbunden, steht dort „chat only“. Für Twitch musst du dazu angemeldet sein. Kanal und Konto stehen im Hinweis, wenn du mit der Maus darauf zeigst.
-- **Suchen:** Das Feld ganz oben im Chat filtert nach Name oder Nachricht.
-- **Emotes:** Emotes von BetterTTV erscheinen im Chat als Bild. Der Smiley neben „Senden“ öffnet die Auswahl, sortiert nach Favoriten, Twitch, Kick, BetterTTV und Emojis. Der Stern an einem Emote oder ein Rechtsklick macht es zum Favoriten, die zuletzt verwendeten stehen auf jeder Seite oben. Eine Nachricht mit einem Kick-Emote geht nur an Kick, eine mit einem Twitch-Emote nur an Twitch. BetterTTV ist abschaltbar in den Einstellungen unter „Anzeige“.
-- **Mod an / Mod aus:** Der Knopf neben den Einstellungen blendet alle Mod-Werkzeuge ein oder aus, zum Beispiel wenn du nur zuschauen willst.
-- **Mod-Protokoll rechts:** Aktionen aller Mods. „Aufheben“ nimmt einen Bann oder Timeout zurück.
-- **Video:** Oben einschalten und wählen, ob der Chat unten, rechts oder links davon steht. Die Linie zwischen Video und Chat lässt sich ziehen, Doppelklick setzt sie zurück. Ohne Internet oder ohne laufenden Stream steht das dort, und das Video lädt von selbst, sobald es wieder geht.
-- **Design:** In den Einstellungen gibt es die Farbschemas Dunkel, Hell, OLED-Schwarz und Glas, eine freie Akzentfarbe, farbige Chatnamen an oder aus und abwechselnd hinterlegte Nachrichten. Beim Farbschema Glas ist das Fenster durchsichtig, mit Reglern für Milchglas und Tönung.
-- **Sprache:** Englisch oder Deutsch, umschaltbar in den Einstellungen unter „Display“ beziehungsweise „Anzeige“. Neue Installationen starten auf Englisch.
-- **OBS (Windows):** In den Einstellungen unter „OBS“ installierst du MultiChat als Dock in OBS Studio 32 oder neuer, mit denselben Anmeldungen, Streamern und Designs wie in der App. Welchen Streamer es zeigt und ob Mod an ist, merkt sich das Dock selbst. Mehr dazu bei [MultiChat für OBS](https://github.com/Backofenkartoffell/MultiChat-OBS).
-- **Hervorheben:** In den Einstellungen unter „Anzeige“ trägst du Nutzer oder Wörter ein, deren Nachrichten im Chat markiert werden.
-- **Schriftgröße:** In den Einstellungen unter „Anzeige“ stellst du ein, wie groß der Chat ist. Emotes und Logos wachsen mit.
-- **Obere Leiste:** Der kleine Griff in der Mitte klappt sie weg und wieder auf. Der Mod-Knopf bleibt dabei erreichbar.
-- **Vollbild:** Mit dem Knopf neben „Minimieren“ oder F11. Esc beendet es.
-- **Symbol neben der Uhr:** Beim ersten Schließen fragt MultiChat, ob es im Hintergrund weiterlaufen oder ganz beendet werden soll. Ein Klick auf das Symbol öffnet das Fenster, ein Rechtsklick zeigt Öffnen, Update und Schließen. Beides änderst du in den Einstellungen unter „Anzeige“.
-- **Seitenleiste:** Am Rand zum Chat ziehen ändert die Größe, Doppelklick setzt sie zurück. Der Knopf ganz rechts oben blendet sie aus. Ein Klick auf einen Namen zeigt sie wieder, solange das Profil offen ist.
-- **Streaming-Modus:** Der Knopf oben in den Einstellungen blendet Kontonamen, Client-IDs, Secret, hervorgehobene Nutzer und Wörter und den Text gelöschter Nachrichten aus. Anmelden ist dann gesperrt, weil die Anmeldeseiten Kontodaten zeigen. Kanalnamen, Chat und Mod-Aktionen bleiben sichtbar.
-- **Der Chat hält an,** solange die Maus darüber ist, damit du die richtige Nachricht triffst. Abschaltbar in den Einstellungen.
+**Chat**
+- Mehrere Streamer als Profile, oben links mit einem Klick gewechselt. Farbige Punkte zeigen, wer wo live ist.
+- Live-Status und Zuschauerzahl je Plattform
+- Emotes von Twitch, Kick und BetterTTV mit Favoriten
+- Suche nach Name oder Nachricht, Nutzer und Wörter farbig hervorheben
 
-## Gut zu wissen
+**Moderation**
+- Maus über eine Nachricht: Antworten, Löschen, Timeout, Bannen
+- Klick auf einen Namen: letzte Nachrichten, Verwarnen (nur Twitch), Entsperren und mehr
+- Protokoll mit den Aktionen aller Mods, „Aufheben“ nimmt einen Bann zurück
+- „Mod aus“ blendet alle Werkzeuge aus, wenn du nur zuschauen willst
 
-- Slow-Mode, Nur-Follower und so weiter lassen sich nur für Twitch umschalten. Kick bietet das für Programme nicht an.
-- Den Kick-Chat liest MultiChat über denselben inoffiziellen Zugang wie die Kick-Webseite. Ändert Kick daran etwas, kann das Mitlesen ausfallen.
-- MultiChat läuft nur auf deinem PC. Kanäle, Einstellungen und Anmeldungen liegen komplett verschlüsselt in `daten.json` im Programmordner, gebunden an dein Windows-Konto. Unter Linux liegen sie im Schlüsselbund deines Desktops. Gibt es keinen, sagt MultiChat das in den Einstellungen. Gib diese Datei trotzdem nicht weiter.
-- YouTube liest MultiChat über dieselbe Abfrage wie die YouTube-Webseite, geschrieben und moderiert wird über die offizielle Schnittstelle. Aufheben lassen sich dort nur Banns, die über MultiChat kamen.
-- TikTok bietet für den Live-Chat keine Schnittstelle an. MultiChat öffnet dafür die Live-Seite stumm und unsichtbar im Hintergrund, ohne Anmeldung, und liest nur mit. Das ist inoffiziell, braucht etwas Leistung und kann ausfallen.
-- Die App spricht nur mit den Plattformen, die du einträgst (bei Kick samt dessen Chat-Dienst Pusher), BetterTTV für die Emotes und für Updates mit GitHub.
-- Kanal-Emotes gibt es bei BetterTTV nur für Twitch-Kanäle. MultiChat zeigt sie auch im Kick-Chat desselben Streamers.
+**Ansicht**
+- Video neben oder über dem Chat, Größe frei ziehbar
+- Farbschemas Dunkel, Hell, OLED-Schwarz und Glas, eigene Akzentfarbe, Schriftgröße
+- Vollbild mit F11, obere Leiste und Seitenleiste einklappbar
+- Deutsch und Englisch
 
-## Selbst bauen
+**Für Streamer**
+- **Streaming-Modus** blendet Konten, Zugangsdaten und gelöschte Nachrichten aus, falls das Fenster im Stream zu sehen ist
+- **OBS-Dock** (Windows, OBS 32 oder neuer): MultiChat direkt in OBS, zu installieren in den Einstellungen unter „OBS“ oder [einzeln](https://github.com/Backofenkartoffell/MultiChat-OBS)
 
-Braucht Python 3 auf Windows. `start.bat` startet direkt aus dem Quellcode, `bauen.ps1` baut die Setup-Datei:
+<details>
+<summary><b>Tipps zur Bedienung</b></summary>
+
+- **Chat hält an:** Solange die Maus über dem Chat ist, steht er still, damit du die richtige Nachricht triffst. Abschaltbar unter „Anzeige“.
+- **Emotes:** Der Smiley neben „Senden“ öffnet die Auswahl. Stern oder Rechtsklick macht ein Emote zum Favoriten. Eine Nachricht mit einem Kick-Emote geht nur an Kick, eine mit einem Twitch-Emote nur an Twitch.
+- **Größen ziehen:** Die Linien zwischen Chat, Video und Seitenleiste lassen sich ziehen, ein Doppelklick setzt sie zurück.
+- **„chat only“:** Der Streamer ist offline, der Chat aber verbunden. Ob jemand auf Twitch live ist, sieht MultiChat nur, wenn du dort angemeldet bist.
+- **Symbol neben der Uhr:** Beim ersten Schließen fragt MultiChat, ob es im Hintergrund weiterlaufen soll. Ändern kannst du das unter „Anzeige“.
+- **OBS-Dock:** Anmeldungen, Streamer und Design sind dieselben wie in der App. Welchen Streamer es zeigt und ob Mod an ist, merkt es sich selbst.
+
+</details>
+
+## Datenschutz
+
+- MultiChat läuft nur auf deinem Rechner. Es gibt keinen Server und keine Statistik.
+- Anmeldungen und Einstellungen liegen verschlüsselt bei dir: unter Windows an dein Benutzerkonto gebunden, unter Linux im Schlüsselbund. Gibt es unter Linux keinen, sagt MultiChat das in den Einstellungen.
+- Verbindungen gehen nur zu den Plattformen, die du einträgst (bei Kick samt dessen Chat-Dienst Pusher), zu BetterTTV für Emotes und zu GitHub für Updates.
+
+<details>
+<summary><b>Bekannte Grenzen</b></summary>
+
+- **Kick:** Den Chat liest MultiChat über denselben inoffiziellen Zugang wie die Kick-Webseite. Ändert Kick daran etwas, kann das Mitlesen ausfallen.
+- **Chatmodi** wie Slow-Mode oder Nur-Follower lassen sich nur für Twitch umschalten, Kick bietet das nicht an.
+- **YouTube:** Aufheben lassen sich nur Banns, die über MultiChat kamen.
+- **TikTok** bietet keine Schnittstelle an. MultiChat öffnet die Live-Seite unsichtbar im Hintergrund, ohne Anmeldung. Das braucht Leistung und kann ausfallen.
+- **BetterTTV** hat Kanal-Emotes nur für Twitch. MultiChat zeigt sie auch im Kick-Chat desselben Streamers.
+
+</details>
+
+<details>
+<summary><b>Selbst bauen</b></summary>
+
+**Windows:** Braucht Python 3. `start.bat` startet direkt aus dem Quellcode, `bauen.ps1` baut die Setup-Datei. Für das OBS-Plugin muss das Repo [MultiChat-OBS](https://github.com/Backofenkartoffell/MultiChat-OBS) gebaut daneben liegen.
 
 ```powershell
 python -m pip install pyinstaller pywebview
 powershell -ExecutionPolicy Bypass -File bauen.ps1
 ```
 
-Unter Linux startet `python3 linux/pakete.py` den Bau von .deb und .tar.gz (geht auch unter Windows), `linux/multichat.spec` beschreibt das .rpm. `linux/bauen.sh` baut ein Flatpak für den eigenen Gebrauch.
+**Linux:** `python3 linux/pakete.py` baut .deb und .tar.gz, `linux/multichat.spec` das .rpm, `linux/bauen.sh` ein Flatpak für den eigenen Gebrauch.
 
-Für ein Update: `VERSION` in `version.py` erhöhen, bauen und die Dateien als Release mit passendem Tag (z. B. `v1.0.1`) hochladen.
+**Neue Version:** `VERSION` in `version.py` erhöhen, bauen und die Dateien als Release mit passendem Tag hochladen, zum Beispiel `v1.0.1`. Die englischen Texte stehen in `web/en.json`.
 
-MultiChat ist ein privates Projekt und gehört nicht zu Twitch, Kick, YouTube, TikTok oder BetterTTV.
+</details>
+
+---
+
+Fragen, Fehler oder Wünsche? [Schreib hier](https://github.com/Backofenkartoffell/MultiChat/issues).
+
+<sub>MultiChat ist ein privates Projekt und gehört nicht zu Twitch, Kick, YouTube, TikTok oder BetterTTV.</sub>
