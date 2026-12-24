@@ -222,7 +222,7 @@ async function copyText(text) {
 $("tour-again").after(" ", el("button", { type: "button", onclick: openTest }, tr("Testmodus")));
 // Beim Start von selbst, aber erst nach der Tour
 const waitForStart = setInterval(() => {
-  if (!state.version || state.tour || $("tour").open || $("splash")) return;
+  if (!state.version || state.tour || $("tour").open || $("splash")?.offsetWidth) return; // ohne Animationen bleibt das Startbild unsichtbar im Dokument
   clearInterval(waitForStart);
   if ($("setup").open) $("setup").close();
   openTest();

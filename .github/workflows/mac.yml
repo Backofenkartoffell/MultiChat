@@ -37,6 +37,7 @@ jobs:
           python3 -c "import json;d=json.load(open('status.json'));print(d['version'],d['system'],'Schluesselbund',d['safe'])"
           curl -sf -X POST -H 'X-MultiChat: 1' -d '{"tour": false, "lang": "de"}' http://localhost:8765/api/config >/dev/null
           sleep 25; screencapture -x ${{ matrix.name }}-app.png
+          curl -sf http://localhost:8765/test.js | head -c 60; echo; curl -sf http://localhost:8765/api/report
           curl -sf -X POST -H 'X-MultiChat: 1' -d '{}' http://localhost:8765/api/quit; sleep 5
           if pgrep -x MultiChat; then echo "beendet sich nicht"; exit 1; fi
       - if: always()
