@@ -9,6 +9,7 @@ import sys
 import threading
 import time
 
+faulthandler.enable()  # zeigt bei einem Absturz die Stelle
 faulthandler.dump_traceback_later(90, exit=True)
 sys.dont_write_bytecode = True
 sys.path.insert(0, sys.argv[1])

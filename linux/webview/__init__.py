@@ -244,7 +244,8 @@ class Window:
             def ready(_box, answer):
                 if answer == Gtk.ResponseType.ACCEPT:
                     out["path"] = box.get_filename()
-                box.destroy()
+                # Erst danach wegraeumen: GTK arbeitet hier noch mit dem Fenster, aeltere Fassungen stuerzen sonst ab
+                GLib.idle_add(lambda: box.destroy() and False)
                 done.set()
             box.connect("response", ready)
             box.show()
