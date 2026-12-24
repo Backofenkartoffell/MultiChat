@@ -10,6 +10,7 @@ from ctypes import wintypes
 import glas
 
 WM_WINDOWPOSCHANGED, WM_DESTROY = 0x47, 0x02
+WM_QUERYENDSESSION, WM_ENDSESSION = 0x11, 0x16
 WM_NCCALCSIZE, WM_CLOSE, WM_NCLBUTTONDOWN, HTTOP = 0x83, 0x10, 0xA1, 12
 FRAME_CHANGED = 0x0020 | 0x0002 | 0x0001 | 0x0004 | 0x0010  # Position, Groesse, Reihenfolge und Fokus bleiben
 
@@ -30,6 +31,11 @@ user32.SendMessageW.argtypes = user32.PostMessageW.argtypes = [
 for f in (user32.IsWindow, user32.IsZoomed, user32.GetDpiForWindow):
     f.argtypes = [wintypes.HWND]
 user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+user32.GetWindowPlacement.argtypes = user32.SetWindowPlacement.argtypes = [wintypes.HWND, ctypes.c_void_p]
+user32.MonitorFromWindow.argtypes, user32.MonitorFromWindow.restype = [wintypes.HWND, wintypes.DWORD], wintypes.HMONITOR
+user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.c_void_p]
+user32.GetWindowLongPtrW.argtypes, user32.GetWindowLongPtrW.restype = [wintypes.HWND, ctypes.c_int], ctypes.c_ssize_t
+user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
 gdi32.CreateRectRgn.restype = wintypes.HRGN
 gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
 dwm.DwmSetWindowAttribute.argtypes = dwm.DwmGetWindowAttribute.argtypes = [
@@ -44,6 +50,15 @@ class CompositionData(ctypes.Structure):
     _fields_ = [("attribute", ctypes.c_int), ("data", ctypes.c_void_p), ("size", ctypes.c_size_t)]
 
 
+class Placement(ctypes.Structure):
+    _fields_ = [("length", wintypes.UINT), ("flags", wintypes.UINT), ("show", wintypes.UINT),
+                ("min", wintypes.POINT), ("max", wintypes.POINT), ("normal", wintypes.RECT)]
+
+
+class MonitorInfo(ctypes.Structure):
+    _fields_ = [("size", wintypes.DWORD), ("monitor", wintypes.RECT), ("work", wintypes.RECT), ("flags", wintypes.DWORD)]
+
+
 class BlurBehind(ctypes.Structure):
     _fields_ = [("flags", wintypes.DWORD), ("enable", wintypes.BOOL), ("region", wintypes.HRGN),
                 ("maximized", wintypes.BOOL)]
@@ -55,14 +70,23 @@ dwm.DwmEnableBlurBehindWindow.argtypes = [wintypes.HWND, ctypes.POINTER(BlurBehi
 
 moved = None    # wird aufgerufen, wenn das Fenster bewegt oder vergroessert wurde
 closing = None  # ... und bevor es verschwindet
+full = False    # Vollbild: kein Rahmen, der abzuziehen waere
+ending = False  # Windows faehrt herunter oder meldet ab, dann nie nachfragen
 
 
 @SUBCLASS
 def _proc(hwnd, msg, wparam, lparam, _id, _ref):
+    global ending
+    if msg == WM_QUERYENDSESSION:
+        ending = True
+    if msg == WM_ENDSESSION:
+        ending = bool(wparam)
     if msg == WM_DESTROY and closing:
         closing()
     if msg == WM_WINDOWPOSCHANGED and moved:
         moved()
+    if msg == WM_NCCALCSIZE and wparam and full:
+        return 0
     if msg == WM_NCCALCSIZE and wparam:
         rect = ctypes.cast(lparam, ctypes.POINTER(wintypes.RECT))[0]
         top = rect.top
@@ -81,6 +105,7 @@ class Frame:
     def __init__(self):
         self.form = self.view = self.hwnd = None
         self.blur = self.timer = None
+        self.before = None  # Lage und Rahmen vor dem Vollbild
         self.main = None  # pywebview-Fenster mit eigener Titelleiste, alle anderen laufen still im Hintergrund
         self.frost = 0
         self.normal = None  # Farben und Hintergrundart vor dem Glas
@@ -140,12 +165,37 @@ class Frame:
             return
         if name == "min":
             user32.ShowWindow(self.hwnd, 6)
+        elif name == "full":
+            self._ui(self._full)
         elif name == "max":
             user32.ShowWindow(self.hwnd, 9 if user32.IsZoomed(self.hwnd) else 3)
         elif name == "close":
             user32.PostMessageW(self.hwnd, WM_CLOSE, 0, 0)
         elif name == "resize-top":
             self._ui(self._resize_top, wait=False)
+
+    def _full(self):
+        """Vollbild an oder aus. Der Rahmen kommt weg, damit das Fenster auch die Taskleiste verdeckt."""
+        global full
+        h = self.hwnd
+        if self.before:
+            place, style = self.before
+            self.before, full = None, False
+            user32.SetWindowLongPtrW(h, -16, style)
+            user32.SetWindowPlacement(h, ctypes.byref(place))
+            user32.SetWindowPos(h, None, 0, 0, 0, 0, FRAME_CHANGED)
+            return
+        place = Placement(ctypes.sizeof(Placement))
+        user32.GetWindowPlacement(h, ctypes.byref(place))
+        if user32.IsZoomed(h):
+            user32.ShowWindow(h, 9)
+        style = user32.GetWindowLongPtrW(h, -16)
+        info = MonitorInfo(ctypes.sizeof(MonitorInfo))
+        user32.GetMonitorInfoW(user32.MonitorFromWindow(h, 2), ctypes.byref(info))
+        self.before, full = (place, style), True
+        user32.SetWindowLongPtrW(h, -16, style & ~0x00CF0000)  # ohne Titel, Rahmen und Systemknoepfe
+        m = info.monitor
+        user32.SetWindowPos(h, None, m.left, m.top, m.right - m.left, m.bottom - m.top, 0x0020 | 0x0004)
 
     def _resize_top(self):
         if not user32.GetAsyncKeyState(1) & 0x8000 or user32.IsZoomed(self.hwnd):
@@ -206,6 +256,11 @@ class Frame:
         if self.blur:
             self.blur.close()
             self.blur = None
+
+    def pause(self, on):
+        """Verstecktes Fenster braucht kein Glas nachzuzeichnen."""
+        if self.native and self.blur and self.timer:
+            self._ui(self.timer.Stop if on else self.timer.Start)
 
     def _simple(self):
         return self._accent(4 if self.frost else 0)

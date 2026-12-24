@@ -40,45 +40,80 @@ JS = r"""(() => {
     // Nur der Chat wird gebraucht: Ton aus, Video anhalten.
     setInterval(() => document.querySelectorAll("video, audio").forEach((v) => { v.muted = true; v.pause(); }), 1000);
   }
+  // Zuschauerzahl: die sichtbaren Zahlen gehoeren zu fremden Vorschlaegen, die eigene steht nur in den Seitendaten
+  if (!window.__count) {
+    const read = (html) => { const m = /"liveRoomStats":\{[^}]*"userCount":(\d+)/.exec(html); if (m) window.__views = +m[1]; };
+    window.__count = setInterval(() => fetch(location.pathname).then((r) => r.text()).then(read).catch(() => {}), 90000);
+    read(document.querySelector("#SIGI_STATE")?.textContent || "");
+  }
   const check = [...document.querySelectorAll('[class*="captcha" i], [id*="captcha" i]')].some((n) => n.offsetWidth > 100 && n.offsetHeight > 100);
-  return JSON.stringify({ live: live(), check, items: window.__mc.splice(0) });
+  return JSON.stringify({ live: live(), check, views: window.__views ?? null, items: window.__mc.splice(0) });
 })()"""
+
+
+IDLE = 180  # so lange darf niemand nachfragen, bevor ein Leser aufhoert (verdeckte Fenster fragen selten)
+
+
+class Readers:
+    """Je Kanal ein Leser. App und OBS-Dock duerfen verschiedene Kanaele oder denselben lesen."""
+
+    def __init__(self):
+        self.lock = threading.RLock()
+        self.open_ones = {}
+
+    def open(self, name, viewer=""):
+        with self.lock:
+            r = self.open_ones.get(name)
+            if not r or r.stop.is_set():
+                r = self.open_ones[name] = Reader()
+                r.viewers[viewer] = time.monotonic()
+                threading.Thread(target=r._run, args=(name, r.stop), daemon=True).start()
+            r.viewers[viewer] = time.monotonic()
+
+    def close(self, name, viewer=""):
+        with self.lock:
+            r = self.open_ones.get(name)
+            if r:
+                r.viewers.pop(viewer, None)
+                if r.idle():
+                    r.stop.set()
+                    del self.open_ones[name]
+
+    def close_all(self):
+        with self.lock:
+            for r in self.open_ones.values():
+                r.stop.set()
+            self.open_ones.clear()
+
+    def poll(self, name, since, viewer=""):
+        with self.lock:
+            r = self.open_ones.get(name)
+            if not r or r.stop.is_set():
+                return {"state": "closed", "seq": 0, "events": []}
+            r.viewers[viewer] = time.monotonic()
+        with r.lock:
+            return {"state": r.state, "seq": r.seq, "views": r.views if r.state == "live" else None, "events": [e for e in r.events if e["seq"] > since]}
 
 
 class Reader:
     def __init__(self):
         self.lock = threading.RLock()
-        self.name = None
         self.stop = threading.Event()
-        self.reset()
-
-    def reset(self):
+        self.viewers = {}
         self.state, self.seq, self.events = "connecting", 0, deque(maxlen=400)
+        self.views = None
 
-    def open(self, name):
-        with self.lock:
-            if self.name == name:
-                return
-            self.close()
-            self.name, self.stop = name, threading.Event()
-            self.reset()
-            threading.Thread(target=self._run, args=(name, self.stop), daemon=True).start()
-
-    def close(self):
-        with self.lock:
-            self.stop.set()
-            self.name = None
-
-    def poll(self, name, since):
-        with self.lock:
-            if name != self.name:
-                return {"state": "closed", "seq": 0, "events": []}
-            return {"state": self.state, "seq": self.seq, "events": [e for e in self.events if e["seq"] > since]}
+    def idle(self):
+        now = time.monotonic()
+        return all(now - t > IDLE for t in list(self.viewers.values()))
 
     def _run(self, name, stop):
         while not stop.is_set():
             self._watch(name, stop)
-            stop.wait(900 if self.state == "blocked" else 150)
+            end = time.monotonic() + (900 if self.state == "blocked" else 150)
+            while time.monotonic() < end and not stop.wait(5):
+                if self.idle():
+                    stop.set()
 
     def _set(self, stop, state):
         with self.lock:
@@ -95,6 +130,9 @@ class Reader:
                                            width=1000, height=760, x=-12000, y=0, focus=False)
             missing, started = 0, time.time()
             while not stop.wait(1):
+                if self.idle():
+                    stop.set()
+                    break
                 try:
                     raw = window.evaluate_js(JS)
                 except webview.errors.JavascriptException as e:  # mitten im Seitenwechsel
@@ -111,6 +149,7 @@ class Reader:
                 missing = 0 if d["live"] else missing + 1
                 if d["live"]:
                     self._set(stop, "live")
+                    self.views = d.get("views")
                     with self.lock:
                         for e in d["items"]:
                             if stop.is_set():

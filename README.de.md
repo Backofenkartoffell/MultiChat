@@ -64,6 +64,15 @@ Farbschemas, Akzentfarben und durchsichtiges Glas mit stufenlosem Milchglas.
 </details>
 
 <details name="vorschau">
+<summary><b>Dock in OBS</b></summary>
+
+MultiChat direkt in OBS Studio, mit eigenem Streamer und eigener Mod-Ansicht. Die obere Leiste lässt sich wegklappen.
+
+![Das schmale Dock: Chat mit hervorgehobenem Nutzer, die obere Leiste wird weg- und wieder aufgeklappt](docs/de/obs-dock.gif)
+
+</details>
+
+<details name="vorschau">
 <summary><b>Streaming-Modus</b></summary>
 
 Konten, Zugangsdaten und gelöschte Texte verschwinden, damit im Stream nichts zu sehen ist.
@@ -77,7 +86,7 @@ Konten, Zugangsdaten und gelöschte Texte verschwinden, damit im Stream nichts z
 ## Installieren
 
 1. [MultiChat-Setup.exe herunterladen](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) und starten.
-2. MultiChat landet im Startmenü und auf dem Desktop und öffnet sich in einem eigenen Fenster. Nur die Anmeldung bei Twitch, Kick und YouTube läuft einmalig über deinen Browser.
+2. MultiChat landet im Startmenü und auf dem Desktop und öffnet sich in einem eigenen Fenster. Beim ersten Start zeigt eine kurze, überspringbare Tour das Wichtigste. Nur die Anmeldung bei Twitch, Kick und YouTube läuft einmalig über deinen Browser.
 
 Die EXE ist nicht signiert. Zeigt Windows „Der Computer wurde durch Windows geschützt“, geht es über „Weitere Informationen“ und „Trotzdem ausführen“ weiter.
 
@@ -117,15 +126,22 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 - **Maus über eine Nachricht:** Antworten, Löschen, 10 Minuten Timeout, Bannen (zweiter Klick bestätigt).
 - **Klick auf einen Namen:** letzte Nachrichten, andere Timeouts, Grund, Verwarnen (nur Twitch), Entsperren.
 - **Streamer wechseln:** Oben links wählst du, wessen Chat du siehst. Farbige Punkte zeigen, auf welchen Plattformen jemand gerade live ist (bei TikTok nur für den gewählten Streamer). Weitere Profile legst du in den Einstellungen unter „Streamer“ an. Beim Wechsel beginnt der Chat neu.
+- **Status oben:** Zeigt je Plattform, ob der Streamer live ist und wie viele zusehen. Ist er offline, aber der Chat verbunden, steht dort „chat only“. Für Twitch musst du dazu angemeldet sein. Kanal und Konto stehen im Hinweis, wenn du mit der Maus darauf zeigst.
+- **Suchen:** Das Feld ganz oben im Chat filtert nach Name oder Nachricht.
 - **Emotes:** Emotes von BetterTTV erscheinen im Chat als Bild. Der Smiley neben „Senden“ öffnet die Auswahl, sortiert nach Favoriten, Twitch, Kick, BetterTTV und Emojis. Der Stern an einem Emote oder ein Rechtsklick macht es zum Favoriten, die zuletzt verwendeten stehen auf jeder Seite oben. Eine Nachricht mit einem Kick-Emote geht nur an Kick, eine mit einem Twitch-Emote nur an Twitch. BetterTTV ist abschaltbar in den Einstellungen unter „Anzeige“.
 - **Mod an / Mod aus:** Der Knopf neben den Einstellungen blendet alle Mod-Werkzeuge ein oder aus, zum Beispiel wenn du nur zuschauen willst.
 - **Mod-Protokoll rechts:** Aktionen aller Mods. „Aufheben“ nimmt einen Bann oder Timeout zurück.
-- **Video:** Oben einschalten und wählen, ob der Chat unten, rechts oder links davon steht. Die Linie zwischen Video und Chat lässt sich ziehen, Doppelklick setzt sie zurück.
+- **Video:** Oben einschalten und wählen, ob der Chat unten, rechts oder links davon steht. Die Linie zwischen Video und Chat lässt sich ziehen, Doppelklick setzt sie zurück. Ohne Internet oder ohne laufenden Stream steht das dort, und das Video lädt von selbst, sobald es wieder geht.
 - **Design:** In den Einstellungen gibt es die Farbschemas Dunkel, Hell, OLED-Schwarz und Glas, eine freie Akzentfarbe, farbige Chatnamen an oder aus und abwechselnd hinterlegte Nachrichten. Beim Farbschema Glas ist das Fenster durchsichtig, mit Reglern für Milchglas und Tönung.
 - **Sprache:** Englisch oder Deutsch, umschaltbar in den Einstellungen unter „Display“ beziehungsweise „Anzeige“. Neue Installationen starten auf Englisch.
+- **OBS:** In den Einstellungen unter „OBS“ installierst du MultiChat als Dock in OBS Studio 32 oder neuer, mit denselben Anmeldungen, Streamern und Designs wie in der App. Welchen Streamer es zeigt und ob Mod an ist, merkt sich das Dock selbst. Mehr dazu bei [MultiChat für OBS](https://github.com/Backofenkartoffell/MultiChat-OBS).
+- **Hervorheben:** In den Einstellungen unter „Anzeige“ trägst du Nutzer oder Wörter ein, deren Nachrichten im Chat markiert werden.
 - **Schriftgröße:** In den Einstellungen unter „Anzeige“ stellst du ein, wie groß der Chat ist. Emotes und Logos wachsen mit.
-- **Seitenleiste:** Am linken Rand ziehen ändert die Breite, Doppelklick setzt sie zurück. Der Knopf ganz rechts oben blendet sie aus. Ein Klick auf einen Namen zeigt sie wieder, solange das Profil offen ist.
-- **Streaming-Modus:** Der Knopf oben in den Einstellungen blendet Kontonamen, Client-IDs, Secret, hervorgehobene Wörter und den Text gelöschter Nachrichten aus. Anmelden ist dann gesperrt, weil die Anmeldeseiten Kontodaten zeigen. Kanalnamen, Chat und Mod-Aktionen bleiben sichtbar.
+- **Obere Leiste:** Der kleine Griff in der Mitte klappt sie weg und wieder auf. Der Mod-Knopf bleibt dabei erreichbar.
+- **Vollbild:** Mit dem Knopf neben „Minimieren“ oder F11. Esc beendet es.
+- **Symbol neben der Uhr:** Beim ersten Schließen fragt MultiChat, ob es im Hintergrund weiterlaufen oder ganz beendet werden soll. Ein Klick auf das Symbol öffnet das Fenster, ein Rechtsklick zeigt Öffnen, Update und Schließen. Beides änderst du in den Einstellungen unter „Anzeige“.
+- **Seitenleiste:** Am Rand zum Chat ziehen ändert die Größe, Doppelklick setzt sie zurück. Der Knopf ganz rechts oben blendet sie aus. Ein Klick auf einen Namen zeigt sie wieder, solange das Profil offen ist.
+- **Streaming-Modus:** Der Knopf oben in den Einstellungen blendet Kontonamen, Client-IDs, Secret, hervorgehobene Nutzer und Wörter und den Text gelöschter Nachrichten aus. Anmelden ist dann gesperrt, weil die Anmeldeseiten Kontodaten zeigen. Kanalnamen, Chat und Mod-Aktionen bleiben sichtbar.
 - **Der Chat hält an,** solange die Maus darüber ist, damit du die richtige Nachricht triffst. Abschaltbar in den Einstellungen.
 
 ## Gut zu wissen

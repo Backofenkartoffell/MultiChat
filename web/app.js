@@ -1,5 +1,6 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
+const DOCK = location.search === "?obs"; // laeuft als Dock in OBS
 
 /* Sprache: Im Code stehen die Texte auf Deutsch, I18N (aus /lang.js) enthaelt die englischen. */
 function tr(text, ...values) {
@@ -81,7 +82,7 @@ async function api(path, body) {
   return d;
 }
 
-const prefs = { words: "", hover: true, stream: false, mod: true, bttv: true, side_hidden: false, side_width: 320, chat_pos: "bottom", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
+const prefs = { words: "", people: "", hover: true, stream: false, mod: true, bttv: true, head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, chat_pos: "bottom", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
 let state = { channels: {}, streamers: [], users: {}, setup: {} };
 const PLATFORMS = ["twitch", "kick", "youtube", "tiktok"];
 const WRITE = ["twitch", "kick", "youtube"]; // TikTok laesst Programme nur mitlesen
@@ -115,14 +116,18 @@ function drop() {
   byId.delete(m.platform + m.id);
 }
 log.addEventListener("wheel", (e) => { if (e.deltaY < 0) paused = true; });
+// Aendert sich die Groesse, verschiebt der Browser den Chat selbst. Das ist kein Hochscrollen von Hand.
+let logSize = "";
+const sizeOf = () => log.clientWidth + "x" + log.clientHeight;
 log.addEventListener("scroll", () => {
+  if (sizeOf() !== logSize) return;
   if (atBottom()) { paused = false; unseen = 0; } else if (!hovering) paused = true;
   showResume();
 });
 log.addEventListener("mouseenter", () => { hovering = true; });
 log.addEventListener("mouseleave", () => { hovering = false; follow(); });
 $("resume").onclick = () => { paused = false; hovering = false; follow(); };
-new ResizeObserver(follow).observe(log);
+new ResizeObserver(() => { logSize = sizeOf(); follow(); }).observe(log);
 
 const matches = (m) => {
   const q = $("search").value.trim().toLowerCase(), f = $("filter").value;
@@ -132,9 +137,12 @@ function refilter() { for (const m of messages) m.node.hidden = !matches(m); pau
 $("search").oninput = refilter;
 $("filter").onchange = () => { refilter(); showIcons(); };
 
-function isHit(text) {
-  const t = text.toLowerCase();
-  return prefs.words.toLowerCase().split(",").some((w) => w.trim() && t.includes(w.trim()));
+const listOf = (v) => v.toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
+function markHit(m) {
+  if (m.system) return;
+  const text = m.text.toLowerCase(), name = m.name.toLowerCase();
+  m.node.classList.toggle("hit", listOf(prefs.words).some((w) => text.includes(w)));
+  m.node.classList.toggle("person", listOf(prefs.people).some((p) => p.replace(/^@/, "") === name));
 }
 
 let alt = false;
@@ -153,7 +161,7 @@ function push(m) {
     const name = el("button", { class: "name", title: tr("Profil öffnen"), onclick: () => openCard(m) }, m.name);
     name.style.color = readable(m.color, m.name);
     node.append(name, el("span", { class: "body" }, ...withEmotes(m.parts)));
-    if (isHit(m.text)) node.classList.add("hit");
+    markHit(m);
     if (WRITE.includes(m.platform)) node.append(el("div", { class: "tools" },
       el("button", { onclick: () => setReply(m), title: tr("Antworten") }, tr("Antworten")),
       el("span", { class: "modonly" },
@@ -202,7 +210,7 @@ function readable(hex, name) {
 let native = false, glassWant = "", glassBusy = false;
 // Beim Ziehen am Regler laeuft immer nur eine Anfrage, danach zaehlt der neueste Wert.
 async function setGlass(on, frost) {
-  on = on && native;
+  if (!native) { document.body.classList.remove("clear"); return; } // das Glas gehoert zum App-Fenster
   const want = JSON.stringify(on ? { on, frost } : { on });
   if (!on) document.body.classList.remove("clear");
   if (want === glassWant) return;
@@ -217,8 +225,53 @@ async function setGlass(on, frost) {
   }
   glassBusy = false;
 }
+/* Dialoge sperren alles hinter sich, nur nicht die Titelleiste. showModal() wuerde auch sie sperren,
+   dann liesse sich das Fenster nicht mehr verschieben. */
+const dialogs = [];
+function layerDialogs() {
+  const top = dialogs.at(-1);
+  for (const n of document.body.children) if (!["titlebar", "toasts", "shade"].includes(n.id)) n.inert = !!top && n !== top;
+  dialogs.forEach((d, i) => { d.style.zIndex = 11 + i * 2; });
+  $("shade").hidden = !top;
+  $("shade").style.zIndex = 10 + (dialogs.length - 1) * 2;
+  $("shade").dataset.for = top ? top.id : "";
+}
+function openDialog(d) {
+  d.from = document.activeElement;
+  dialogs.push(d);
+  d.show();
+  layerDialogs();
+}
+for (const d of document.querySelectorAll("dialog")) {
+  d.setAttribute("aria-modal", "true");
+  d.addEventListener("close", () => {
+    dialogs.splice(dialogs.indexOf(d), 1);
+    layerDialogs();
+    if (d.from?.isConnected) d.from.focus();
+  });
+}
+document.addEventListener("keydown", (e) => {
+  const top = dialogs.at(-1);
+  if (e.key !== "Escape" || !top || e.defaultPrevented) return;
+  e.preventDefault();
+  if (top.dispatchEvent(new Event("cancel", { cancelable: true }))) top.close();
+});
 const winAction = (action) => api("/api/window", { action }).catch((e) => toast(e.message, true));
 for (const b of document.querySelectorAll("[data-win]")) b.onclick = () => winAction(b.dataset.win);
+function showFull(on) {
+  const b = $("full");
+  document.body.classList.toggle("full", !!on);
+  b.setAttribute("aria-pressed", !!on);
+  b.title = on ? tr("Vollbild beenden (Esc)") : tr("Vollbild (F11)");
+  b.setAttribute("aria-label", b.title);
+}
+async function toggleFull() { $("full").blur(); const r = await winAction("full"); if (r) showFull(r.full); }
+$("full").onclick = toggleFull;
+document.addEventListener("keydown", (e) => {
+  if (!native || e.repeat) return;
+  const busy = document.querySelector("dialog[open]") || !$("picker").hidden || !$("streamer-menu").hidden;
+  if (e.key === "F11" || (e.key === "Escape" && !busy && document.body.classList.contains("full"))) { e.preventDefault(); toggleFull(); }
+}, true);
 $("tb-resize").onpointerdown = (e) => { if (!e.button) winAction("resize-top"); };
 function showMaximized() {
   const max = outerWidth >= screen.availWidth && outerHeight >= screen.availHeight, b = document.querySelector("[data-win=max]");
@@ -356,13 +409,13 @@ const EMOTE_URL = {
   kick: (e) => `https://files.kick.com/emotes/${encodeURIComponent(e.id)}/fullsize`,
 };
 // Favoriten und zuletzt verwendete, gespeichert beim Server
-let mine = null, mineTimer;
+let mine = null, mineTimer = 0;
 const emoteKey = (e) => e.t + ":" + (e.id || e.code);
 const isFav = (e) => mine.fav.some((x) => emoteKey(x) === emoteKey(e));
 function saveMine() {
   state.emotes = mine;
   clearTimeout(mineTimer);
-  mineTimer = setTimeout(() => api("/api/config", { emotes: mine }).catch((e) => toast(e.message, true)), 500);
+  mineTimer = setTimeout(() => api("/api/config", { emotes: mine }).catch((e) => toast(e.message, true)).finally(() => { mineTimer = 0; }), 500);
 }
 function toggleFav(e) {
   if (!isFav(e) && mine.fav.length >= 200) { toast(tr("Mehr als 200 Favoriten gehen nicht."), true); return; }
@@ -480,53 +533,111 @@ function showSide() {
   // Ohne Mod-Modus stuende in der Leiste nur Mod-Werkzeug, dann gibt es sie nur fuer Profile.
   const hidden = (prefs.side_hidden || !prefs.mod) && !card, b = $("toggle-side"), mod = $("modmode");
   document.body.classList.toggle("nomod", !prefs.mod);
+  document.body.classList.toggle("nohead", prefs.head_hidden);
+  $("fold").setAttribute("aria-expanded", !prefs.head_hidden);
+  $("fold").title = prefs.head_hidden ? tr("Obere Leiste einblenden") : tr("Obere Leiste ausblenden");
+  $("fold").setAttribute("aria-label", $("fold").title);
+  placeSearch();
   b.hidden = !prefs.mod;
   mod.setAttribute("aria-pressed", prefs.mod);
   mod.title = prefs.mod ? tr("Mod-Modus ist an. Klick blendet alle Mod-Werkzeuge aus") : tr("Mod-Modus ist aus. Klick blendet die Mod-Werkzeuge ein");
   mod.setAttribute("aria-label", tr("Mod-Modus"));
   $("modtext").textContent = prefs.mod ? tr("Mod an") : tr("Mod aus");
+  // Bleibt neben dem Griff, wenn die obere Leiste eingeklappt ist
+  $("fold-mod").querySelector("b").textContent = $("modtext").textContent;
+  $("fold-mod").setAttribute("aria-pressed", prefs.mod);
+  $("fold-mod").title = mod.title;
   document.querySelector("main").classList.toggle("noside", hidden);
-  if (!dragging) setSide(prefs.side_width);
+  if (!dragging) { setSide(prefs.side_width); setSideHeight(prefs.side_height); }
+  $("resizer").setAttribute("aria-orientation", stacked.matches ? "horizontal" : "vertical");
   b.setAttribute("aria-expanded", !hidden);
   b.title = hidden ? tr("Seitenleiste einblenden") : tr("Seitenleiste ausblenden");
   b.setAttribute("aria-label", b.title);
+}
+// In schmalen Fenstern liegt die Leiste unter dem Chat, dann zaehlt ihre Hoehe in Prozent.
+const stacked = matchMedia("(max-width: 760px)");
+stacked.addEventListener("change", () => showSide());
+function setSideHeight(percent) {
+  const v = Math.round(Math.max(12, Math.min(percent, 80)) * 10) / 10;
+  document.documentElement.style.setProperty("--sideh", v + "%");
+  return v;
 }
 function setSide(px) {
   const w = Math.round(Math.max(220, Math.min(px, innerWidth * 0.65)));
   document.documentElement.style.setProperty("--side", w + "px");
   return w;
 }
-async function savePrefs(change) {
-  Object.assign(prefs, change); state.prefs = { ...state.prefs, ...change };
-  showSide(); showLayout();
-  try { await api("/api/config", change); } catch (e) { toast(e.message, true); }
+// Das Dock merkt sich Aufteilung, Streamer und Mod-Ansicht selbst. Alles andere teilt es mit der App.
+const dockPrefs = { streamer: null, mod: null, head_hidden: false, side_hidden: true, side_width: 320, side_height: 35, chat_pos: "bottom", video_h: 42, video_w: 65 };
+if (DOCK) { document.body.classList.add("dock"); try { Object.assign(dockPrefs, JSON.parse(localStorage.dock || "{}")); } catch { /* Vorgaben bleiben */ } }
+function saveDock() {
+  try { localStorage.dock = JSON.stringify(dockPrefs); } catch { /* gilt dann bis zum Neustart */ }
 }
-$("modmode").onclick = () => savePrefs({ mod: !prefs.mod });
+// Setzt im Dock den eigenen Streamer ein. Beim ersten Mal uebernimmt es den Stand der App.
+function dockView(s) {
+  if (!DOCK) return s;
+  const was = JSON.stringify(dockPrefs);
+  dockPrefs.mod ??= s.prefs.mod;
+  if (!s.streamers.some((x) => x.id === dockPrefs.streamer)) dockPrefs.streamer = s.active;
+  if (JSON.stringify(dockPrefs) !== was) saveDock();
+  const mine = s.streamers.find((x) => x.id === dockPrefs.streamer) || {};
+  return { ...s, active: mine.id ?? null, channels: Object.fromEntries(PLATFORMS.map((p) => [p, mine[p] || ""])) };
+}
+function sendConfig(change) {
+  if (DOCK) {
+    change = { ...change };
+    for (const k of Object.keys(dockPrefs)) if (k in change) { dockPrefs[k] = change[k]; delete change[k]; }
+    saveDock();
+    if (!Object.keys(change).length) return { ...state };
+  }
+  return api("/api/config", change);
+}
+async function savePrefs(change) {
+  Object.assign(prefs, change);
+  if (!DOCK) state.prefs = { ...state.prefs, ...change };
+  showSide(); showLayout();
+  try { await sendConfig(change); } catch (e) { toast(e.message, true); }
+}
+const searchbar = document.querySelector(".searchbar");
+function placeSearch() {
+  const s = searchbar.getBoundingClientRect(), a = $("fold").getBoundingClientRect(), m = $("fold-mod").getBoundingClientRect();
+  searchbar.classList.toggle("under", s.top < a.bottom && s.left < Math.max(a.right, m.right) + 8 && s.right > a.left - 8);
+}
+new ResizeObserver(placeSearch).observe(document.querySelector(".chatcol"));
+new ResizeObserver(placeSearch).observe($("foldline"));
+$("fold").onclick = () => { openMenu(false); savePrefs({ head_hidden: !prefs.head_hidden }); };
+$("modmode").onclick = $("fold-mod").onclick = () => savePrefs({ mod: !prefs.mod });
 $("toggle-side").onclick = () => {
   const visible = !document.querySelector("main").classList.contains("noside");
   if (visible && card) closeCard();
   savePrefs({ side_hidden: visible });
 };
 {
-  const r = $("resizer");
-  let width = 320, offset = 0;
+  const r = $("resizer"), area = document.querySelector("main");
+  let key = "side_width", value = 320, offset = 0;
   r.onpointerdown = (e) => {
     if (e.button) return;
     e.preventDefault();
     r.setPointerCapture(e.pointerId);
     dragging = true; r.classList.add("drag"); document.body.classList.add("resizing");
-    width = $("side").offsetWidth; offset = e.clientX + width;
+    key = stacked.matches ? "side_height" : "side_width";
+    value = prefs[key];
+    offset = stacked.matches ? e.clientY + $("side").offsetHeight : e.clientX + $("side").offsetWidth;
   };
-  r.onpointermove = (e) => { if (dragging) width = setSide(offset - e.clientX); };
+  r.onpointermove = (e) => {
+    if (dragging) value = key === "side_height" ? setSideHeight((offset - e.clientY) / area.offsetHeight * 100) : setSide(offset - e.clientX);
+  };
   r.onlostpointercapture = () => {
     if (!dragging) return;
     dragging = false; r.classList.remove("drag"); document.body.classList.remove("resizing");
-    if (width !== prefs.side_width) savePrefs({ side_width: width });
+    if (value !== prefs[key]) savePrefs({ [key]: value });
   };
-  r.ondblclick = () => savePrefs({ side_width: 320 });
+  r.ondblclick = () => savePrefs(stacked.matches ? { side_height: 35 } : { side_width: 320 });
   r.onkeydown = (e) => {
-    const step = { ArrowLeft: 20, ArrowRight: -20 }[e.key];
-    if (step) { e.preventDefault(); savePrefs({ side_width: setSide($("side").offsetWidth + step) }); }
+    const step = (stacked.matches ? { ArrowUp: 3, ArrowDown: -3 } : { ArrowLeft: 20, ArrowRight: -20 })[e.key];
+    if (!step) return;
+    e.preventDefault();
+    savePrefs(stacked.matches ? { side_height: setSideHeight(prefs.side_height + step) } : { side_width: setSide($("side").offsetWidth + step) });
   };
 }
 
@@ -590,6 +701,8 @@ function showModes() {
 function connect(room, url, onopen, ondata) {
   const platform = room.platform;
   let ws, timer, stopped = false, wait = 1000, last = Date.now();
+  const again = () => { clearTimeout(timer); ws.onclose = null; ws.close(); wait = 1000; open(); };
+  room.wake = () => { if (!stopped && Date.now() - last > 5000) again(); }; // Internet ist wieder da
   const open = () => {
     setRoom(room, { live: false, text: tr("verbindet") });
     ws = new WebSocket(url);
@@ -604,23 +717,34 @@ function connect(room, url, onopen, ondata) {
   };
   const beat = setInterval(() => {
     if (ws.readyState !== 1) return;
-    if (Date.now() - last > 90000) ws.close(); // stille Verbindung ist tot
+    if (Date.now() - last > 90000) again(); // stille Verbindung ist tot
     else ws.send(platform === "twitch" ? "PING :x" : '{"event":"pusher:ping","data":{}}');
   }, 30000);
   open();
   return () => { stopped = true; clearTimeout(timer); clearInterval(beat); ws.close(); };
 }
 function setRoom(room, change) { if (room.closed) return; Object.assign(room, change); header(); }
+// 9534, 10.2k, 1.3M
+const short = (n) => n < 1e4 ? String(n) : n < 1e6 ? Math.floor(n / 100) / 10 + "k" : Math.floor(n / 1e5) / 10 + "M";
 function header() {
   const used = PLATFORMS.filter((p) => rooms[p]);
-  document.querySelector("header").classList.toggle("many", used.length > 2);
+  // Strich, Symbol, Status und Zuschauer. Alles Weitere steht im Tooltip.
+  const active = state.streamers.find((x) => x.id === state.active), lives = active ? livesOf(active) : [];
   $("conns").replaceChildren(...used.map((p) => {
-    const r = rooms[p], u = state.users[p];
+    const r = rooms[p], u = state.users[p], down = gone(p), live = !down && r.live && lives.includes(p), views = live ? r.views ?? liveNow[state.active]?.[p] ?? -1 : -1;
+    // Immer drei Zeilen, damit alle Plattformen gleich hoch sind
+    const third = views >= 0 ? short(views) : down || live || !noStream(p) && !(r.text === tr("offline") && !r.live) ? "–" : r.live ? "chat only" : "no chat";
     const role = !u ? tr("nur lesen") : prefs.stream ? tr("angemeldet") : r.mod === false ? tr("{0}, hier kein Mod", u) : tr("als {0}", u);
-    const what = `${r.live ? tr("live verbunden") : r.text}, ${role}`;
-    return el("div", { class: `conn ${p}${r.live ? "" : " off"}`, title: `${LABEL[p]}: ${r.name}\n${what}` }, el("b", {}, logo(p), `${LABEL[p]}: ${r.name}`), el("small", {}, what));
+    // Ob jemand auf Twitch streamt, verraet Twitch nur angemeldeten Nutzern
+    // Bei YouTube und TikTok gibt es ohne Stream auch keinen Chat
+    const what = down ? tr("keine Verbindung") : !r.live ? r.text : live ? tr("Live") : noStream(p) ? tr("offline") : tr("verbunden");
+    const n = el("div", { class: `conn ${p}${r.live && !down ? "" : " off"}${live ? " onair" : ""}`,
+      title: [`${LABEL[p]}: ${r.name}`, down ? tr("keine Verbindung") : !r.live ? r.text : live ? tr("Chat verbunden, streamt gerade") : tr("Chat verbunden"), views >= 0 && tr("{0} Zuschauer", views), role].filter(Boolean).join("\n") },
+      logo(p), el("span", {}, what), el("small", {}, third));
+    n.setAttribute("role", "img"); n.setAttribute("aria-label", n.title);
+    return n;
   }));
-  showDots();
+  showDots(); followStream();
 }
 /* Auswahllisten: nur, was der gewaehlte Streamer hat */
 function fill(id, options) {
@@ -675,8 +799,8 @@ function syncRooms(old, next) {
   showModes(); showTarget();
 }
 /* Streamer wechseln: eigene Liste, weil eine Windows-Auswahlliste keine farbigen Punkte zeigen kann */
-let liveNow = {}; // Streamer-ID -> Plattformen, auf denen er gerade live ist
-const livesOf = (x) => PLATFORMS.filter((p) => x[p] && (liveNow[x.id]?.includes(p) || (x.id === state.active && (p === "tiktok" || p === "youtube") && rooms[p]?.live)));
+let liveNow = {}; // Streamer-ID -> Plattformen, auf denen er gerade live ist, mit Zuschauerzahl (-1: unbekannt, null: nicht live, fehlt: weiss man nicht)
+const livesOf = (x) => PLATFORMS.filter((p) => x[p] && (liveNow[x.id]?.[p] != null || (x.id === state.active && (p === "tiktok" || p === "youtube") && rooms[p]?.live)));
 const dots = (x) => el("span", { class: "dots" }, ...livesOf(x).map((p) => el("i", { class: "live " + p, title: tr("Live auf {0}", LABEL[p]) })));
 function showDots() {
   const now = state.streamers.find((x) => x.id === state.active), b = $("streamer");
@@ -702,7 +826,7 @@ function openMenu(on) {
 }
 async function switchTo(id) {
   if (id === state.active) return;
-  try { applyState(await api("/api/config", { streamer: id })); } catch (e) { toast(e.message, true); }
+  try { applyState(await sendConfig({ streamer: id })); } catch (e) { toast(e.message, true); }
 }
 $("streamer").onclick = () => openMenu($("streamer-menu").hidden);
 $("streamer-menu").onkeydown = (e) => {
@@ -714,7 +838,7 @@ $("streamer-menu").onkeydown = (e) => {
 document.addEventListener("pointerdown", (e) => { if (!$("streamer-menu").hidden && !e.target.closest("#streamer-menu, #streamer")) openMenu(false); });
 addEventListener("resize", () => openMenu(false));
 async function loadLive() {
-  try { liveNow = await api("/api/live"); showDots(); } catch { /* naechster Versuch folgt */ }
+  try { liveNow = await api("/api/live"); header(); } catch { /* naechster Versuch folgt */ }
 }
 setInterval(loadLive, 60000);
 
@@ -894,7 +1018,7 @@ async function startYoutube(room) {
       if (!key) {
         const d = await api("/api/youtube/open?channel=" + encodeURIComponent(room.name));
         if (room.closed) return;
-        if (d.offline) { setRoom(room, { id: null, live: false, text: tr("nicht live") }); await wait(60000); continue; }
+        if (d.offline) { setRoom(room, { id: null, live: false, text: tr("offline") }); await wait(60000); continue; }
         const fresh = room.id !== d.video;
         key = d.key;
         setRoom(room, { id: d.video, live: true });
@@ -905,7 +1029,7 @@ async function startYoutube(room) {
       if (room.closed) return;
       const d = await api("/api/youtube/poll", { key });
       if (room.closed) return;
-      if (d.offline) { key = ""; setRoom(room, { live: false, text: tr("nicht live") }); await wait(20000); continue; }
+      if (d.offline) { key = ""; setRoom(room, { live: false, text: tr("offline") }); await wait(20000); continue; }
       key = d.key;
       d.events.forEach((e) => onYoutube(e, room));
     } catch (e) {
@@ -917,16 +1041,17 @@ async function startYoutube(room) {
   }
 }
 async function startTiktok(room) {
-  room.stop = () => { api("/api/tiktok/close", { name: room.name }).catch(() => {}); };
-  const TEXT = { connecting: tr("verbindet"), closed: tr("verbindet"), offline: tr("nicht live"), blocked: tr("TikTok verlangt gerade eine Sicherheitsprüfung") };
+  const viewer = DOCK ? "dock" : "app";
+  room.stop = () => { api("/api/tiktok/close", { name: room.name, viewer }).catch(() => {}); };
+  const TEXT = { connecting: tr("verbindet"), closed: tr("verbindet"), offline: tr("offline"), blocked: tr("TikTok verlangt gerade eine Sicherheitsprüfung") };
   let since = 0;
   setRoom(room, { id: room.name });
   while (!room.closed) {
     try {
-      const d = await api(`/api/tiktok/poll?name=${encodeURIComponent(room.name)}&since=${since}`);
+      const d = await api(`/api/tiktok/poll?name=${encodeURIComponent(room.name)}&since=${since}&viewer=${viewer}`);
       if (room.closed) return;
-      if (d.state === "closed") { since = 0; await api("/api/tiktok/open", { name: room.name }); }
-      setRoom(room, { live: d.state === "live", text: TEXT[d.state] || "" });
+      if (d.state === "closed") { since = 0; await api("/api/tiktok/open", { name: room.name, viewer }); }
+      setRoom(room, { live: d.state === "live", text: TEXT[d.state] || "", views: d.views ?? undefined });
       for (const e of d.events) {
         since = e.seq;
         push({ room, id: "", userId: e.name, name: e.name, color: "", badges: [], time: e.time, text: e.parts.map((p) => p.alt ?? p).join(""),
@@ -938,7 +1063,7 @@ async function startTiktok(room) {
 }
 
 /* ---------- Video ---------- */
-$("video").onchange = showVideo;
+$("video").onchange = () => showVideo();
 $("chatpos").onchange = () => savePrefs({ chat_pos: $("chatpos").value });
 const chatBox = document.querySelector(".chat"), vsplit = $("vsplit");
 let vdrag = null;
@@ -984,20 +1109,74 @@ vsplit.onkeydown = (e) => {
   e.preventDefault();
   savePrefs({ [sizeKey()]: setVideo(sizeKey(), prefs[sizeKey()] + (e.key === grow ? 3 : -3)) });
 };
-function showVideo() {
-  const p = $("video").value, ch = p === "youtube" ? rooms.youtube?.id : rooms[p]?.name;
-  $("player").hidden = $("vsplit").hidden = $("chatpos").hidden = !ch;
+let videoRun = 0, videoMode = ""; // "load", "play", "seen" (Stream lief schon), "none" (kein Stream), "gone" (keine Verbindung)
+const noStream = (p) => p === "youtube" ? !rooms.youtube?.id : liveNow[state.active]?.[p] === null;
+async function showVideo(force) {
+  const run = ++videoRun, p = $("video").value, on = !!rooms[p];
+  $("player").hidden = $("vsplit").hidden = $("chatpos").hidden = !on;
   $("player").replaceChildren();
+  videoMode = on ? "load" : "";
   showIcons();
-  if (p && !ch) toast(p === "youtube" ? tr("Auf YouTube läuft gerade kein Stream.") : tr("Kein {0}-Kanal eingetragen.", LABEL[p]), true);
-  if (!ch) return;
+  if (!on) return;
+  // Laedt der Player ohne Internet, bleibt er fuer immer auf einer Fehlerseite stehen. Darum erst nachsehen.
+  let ok = true;
+  try { ok = (await api("/api/online?p=" + p))[p]; } catch { /* dann eben versuchen */ }
+  if (run !== videoRun) return;
+  if (!ok) { misses[p] = 2; watchOnline(4000); showNoVideo(p, "gone"); header(); return; }
+  const ch = p === "youtube" ? rooms.youtube.id : rooms[p].name;
+  if (!ch || (noStream(p) && !force)) { showNoVideo(p, "none"); return; }
   const f = el("iframe", { allow: "autoplay; fullscreen", title: "Stream", src: p === "twitch"
     ? `https://player.twitch.tv/?channel=${encodeURIComponent(ch)}&parent=localhost&muted=true`
     : p === "kick" ? `https://player.kick.com/${encodeURIComponent(ch)}?muted=true`
     : `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ch)}?autoplay=1&mute=1` });
   if (p === "youtube") f.referrerPolicy = "strict-origin-when-cross-origin"; // ohne Herkunft verweigert YouTube das Einbetten
   $("player").append(f);
+  videoMode = "play";
+  followStream();
 }
+// Beginnt oder endet der Stream, wechselt der Videobereich mit
+function followStream() {
+  const p = $("video").value, off = noStream(p);
+  if (videoMode === "none" && !off) showVideo();
+  else if (videoMode === "play" && !off && (p === "youtube" || liveNow[state.active]?.[p] != null)) videoMode = "seen";
+  else if (videoMode === "seen" && off) showNoVideo(p, "none");
+}
+function showNoVideo(p, mode) {
+  videoRun++; videoMode = mode;
+  const gone = mode === "gone", box = el("div", { class: "offline" });
+  box.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true">' + (gone
+    ? '<path d="M6 19a27 27 0 0 1 10-6.3M42 19a27 27 0 0 0-19-8M13 27a17 17 0 0 1 8-4.5M35 27a17 17 0 0 0-5-3.6M20 34.5a7 7 0 0 1 8 0M7 6l34 36"/><circle cx="24" cy="39" r="1.5"/>'
+    : '<rect x="5" y="13" width="26" height="22" rx="4"/><path d="M31 21l12-6v18l-12-6M7 6l34 36"/>') + "</svg>";
+  box.append(el("h2", {}, gone ? tr("Keine Verbindung") : tr("Gerade kein Stream")),
+    el("p", {}, gone ? tr("{0} ist gerade nicht erreichbar. Sobald es wieder geht, lädt das Video von selbst.", LABEL[p])
+      : tr("Auf {0} läuft gerade nichts. Sobald ein Stream startet, lädt das Video von selbst.", LABEL[p])),
+    el("button", { type: "button", class: "primary", onclick: (e) => { e.target.disabled = true; showVideo(true); } }, tr("Neu laden")));
+  $("player").replaceChildren(box);
+}
+
+/* ---------- Internet da? ---------- */
+const misses = {}; // Plattform -> wie oft hintereinander nicht erreichbar, ab 2 gilt sie als weg
+const gone = (p) => misses[p] >= 2;
+let onlineTimer = 0;
+function watchOnline(ms) { clearTimeout(onlineTimer); onlineTimer = setTimeout(checkOnline, ms); }
+async function checkOnline() {
+  const used = PLATFORMS.filter((p) => rooms[p]);
+  try {
+    const now = used.length ? await api("/api/online?p=" + used.join()) : {};
+    for (const p of used) {
+      const was = gone(p);
+      misses[p] = now[p] ? 0 : (misses[p] || 0) + 1;
+      if (was === gone(p)) continue;
+      header();
+      if (was) { rooms[p]?.wake?.(); loadLive(); }
+      if ($("video").value === p && videoMode) was ? showVideo() : showNoVideo(p, "gone");
+    }
+  } catch { /* MultiChat startet gerade neu */ }
+  watchOnline(used.some((p) => misses[p]) ? 4000 : 20000);
+}
+watchOnline(20000);
+addEventListener("offline", () => watchOnline(0));
+addEventListener("online", () => watchOnline(0));
 
 /* ---------- Einstellungen ---------- */
 const form = $("setup-form"), f = form.elements;
@@ -1008,9 +1187,9 @@ function channelName(value, platform) {
 }
 
 function applyState(next) {
-  const old = state, wasStream = prefs.stream, hadEmotes = prefs.bttv;
-  state = next;
-  Object.assign(prefs, next.prefs);
+  const old = state, wasStream = prefs.stream, hadEmotes = prefs.bttv, marks = prefs.words + "\n" + prefs.people;
+  state = next = dockView(next);
+  Object.assign(prefs, next.prefs, DOCK ? dockPrefs : {});
   document.body.classList.toggle("stream", prefs.stream);
   $("stream").setAttribute("aria-pressed", prefs.stream);
   $("stream").textContent = prefs.stream ? tr("Streaming-Modus: an") : tr("Streaming-Modus: aus");
@@ -1018,11 +1197,12 @@ function applyState(next) {
   else if (wasStream !== prefs.stream) { showPrivate(); previewDesign(); }
   showSide(); showLayout();
   if (old.users.twitch !== next.users.twitch) if (rooms.twitch) checkMod(rooms.twitch);
-  mine ??= next.emotes;
+  if (!mineTimer) mine = next.emotes;
   syncRooms(old, next); showDots();
   if (JSON.stringify(old.streamers) !== JSON.stringify(next.streamers) || old.users.twitch !== next.users.twitch) loadLive();
   if (hadEmotes !== prefs.bttv) loadEmotes();
-  header(); showLogins();
+  if (marks !== prefs.words + "\n" + prefs.people) messages.forEach(markHit);
+  header(); showLogins(); showNews();
 }
 function showLogins() {
   for (const p of WRITE) {
@@ -1059,21 +1239,36 @@ function showTab(name) {
   for (const b of document.querySelectorAll("[data-tab]")) b.setAttribute("aria-current", b.dataset.tab === name);
   for (const s of document.querySelectorAll("[data-panel]")) s.hidden = s.dataset.panel !== name;
   document.querySelector(".set-body").scrollTop = 0;
+  if (name === "obs") obsCall("/api/obs");
 }
 for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => showTab(b.dataset.tab);
-const PRIVATE = ["words", "twitch_client_id", "kick_client_id", "kick_client_secret", "youtube_client_id", "youtube_client_secret"];
+/* OBS-Plugin */
+function showObs(d) {
+  const text = !d.obs ? tr("OBS wurde auf diesem PC nicht gefunden.")
+    : !d.fits ? tr("Gefunden: OBS {0}. Das Plugin braucht Version 32 oder neuer.", d.obs)
+    : !d.installed ? tr("Gefunden: OBS {0}. Das Plugin ist noch nicht installiert.", d.obs)
+    : d.loaded ? tr("Das Plugin ist installiert und läuft gerade in OBS.") : tr("Das Plugin ist installiert. Starte OBS (neu), dann ist das Dock da.");
+  $("obs-status").textContent = text;
+  $("obs-install").hidden = !d.fits || (d.installed && d.current);
+  $("obs-install").textContent = d.installed ? tr("Plugin erneuern") : tr("In OBS installieren");
+  $("obs-remove").hidden = !d.installed;
+}
+const obsCall = async (path, body) => { try { showObs(await api(path, body)); } catch (e) { alertIn(e.message); } };
+$("obs-install").onclick = () => obsCall("/api/obs/install", {});
+$("obs-remove").onclick = () => obsCall("/api/obs/remove", {});
+const PRIVATE = ["words", "people", "twitch_client_id", "kick_client_id", "kick_client_secret", "youtube_client_id", "youtube_client_secret"];
 function showPrivate() {
   for (const k of WRITE) { f[k + "_client_id"].value = state.setup[k + "_client_id"] || ""; }
   for (const k of ["kick", "youtube"]) {
     f[k + "_client_secret"].value = "";
     f[k + "_client_secret"].placeholder = state.setup[k + "_has_secret"] ? tr("gespeichert") : "";
   }
-  f.words.value = prefs.words;
+  f.words.value = prefs.words; f.people.value = prefs.people;
   // Im Streaming-Modus kommen private Werte gar nicht erst ins Formular.
   for (const k of PRIVATE) {
     f[k].disabled = prefs.stream;
     if (prefs.stream) { f[k].value = ""; f[k].placeholder = tr("ausgeblendet"); }
-    else if (!k.endsWith("_secret")) f[k].placeholder = k === "words" ? tr("z. B. dein Name") : "";
+    else if (!k.endsWith("_secret")) f[k].placeholder = { words: tr("z. B. dein Name"), people: tr("z. B. ein Mod oder Freund") }[k] || "";
   }
   $("stream-note").hidden = !prefs.stream;
 }
@@ -1102,7 +1297,7 @@ $("add-streamer").onclick = addStreamer;
 function openSetup(tab = "channels") {
   draft = structuredClone(state.streamers); showDraft();
   showPrivate();
-  f.lang.value = LANG; f.hover.checked = prefs.hover; f.bttv.checked = prefs.bttv; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos;
+  f.lang.value = LANG; f.hover.checked = prefs.hover; f.bttv.checked = prefs.bttv; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos; f.on_close.value = prefs.on_close; f.tray.checked = prefs.tray; f.on_close.disabled = !prefs.tray;
   f.theme.value = prefs.theme; f.accent.value = prefs.accent; f.name_colors.checked = prefs.name_colors; f.zebra.checked = prefs.zebra;
   f.font.value = prefs.font; f.frost.value = prefs.frost; f.tint.value = prefs.tint;
   previewDesign();
@@ -1114,11 +1309,11 @@ function openSetup(tab = "channels") {
   for (const p of WRITE) document.querySelector(`[data-panel=${p}] details`).open = !state.users[p];
   askSave(false);
   showTab(tab);
-  if (!$("setup").open) $("setup").showModal();
+  if (!$("setup").open) openDialog($("setup"));
 }
 async function saveSetup() {
-  applyState(await api("/api/config", {
-    lang: f.lang.value, hover: f.hover.checked, bttv: f.bttv.checked, side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, ...design(),
+  applyState(await sendConfig({
+    lang: f.lang.value, hover: f.hover.checked, bttv: f.bttv.checked, side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, on_close: f.on_close.value, tray: f.tray.checked, ...design(),
     streamers: cleanDraft(),
     ...Object.fromEntries(PRIVATE.filter((k) => !f[k].disabled).map((k) => [k, f[k].value])),
   }));
@@ -1141,6 +1336,7 @@ function closeSetup() {
   else $("setup").close();
 }
 $("setup-close").onclick = closeSetup;
+f.tray.onchange = () => { f.on_close.disabled = !f.tray.checked; };
 $("setup").addEventListener("cancel", (e) => { e.preventDefault(); closeSetup(); });
 $("ask-no").onclick = () => $("setup").close();
 form.addEventListener("input", () => askSave(false));
@@ -1175,9 +1371,107 @@ async function loginWeb(p) {
     $("login-" + p).replaceChildren(el("a", { href: `/${p}/login`, target: "_blank", rel: "noopener" }, tr("{0} öffnen und bestätigen", LABEL[p])));
   } catch (e) { alertIn(e.message); }
 }
-const refresh = async () => { try { const s = await api("/api/status"); if (JSON.stringify(s) !== JSON.stringify(state)) applyState(s); } catch { /* naechster Versuch folgt */ } };
+const refresh = async () => { try { const s = await api("/api/status"); if (state.version && s.version !== state.version) location.reload(); if (JSON.stringify(dockView(s)) !== JSON.stringify(state)) applyState(s); } catch { /* naechster Versuch folgt */ } };
 window.addEventListener("focus", refresh);
 setInterval(refresh, 60000);
+// Wartet auf Aenderungen aus dem anderen Fenster (App oder OBS-Dock)
+(async () => {
+  for (let known = "";;) {
+    try {
+      const { revision } = await api("/api/changes?since=" + known);
+      if (known && revision !== known) await refresh();
+      known = revision;
+    } catch { known = "-"; await wait(3000); }
+  }
+})();
+
+/* ---------- Fenster schliessen ---------- */
+// Der Server ruft askLeave auf, wenn beim X noch nichts festgelegt ist, und setAway, wenn das Fenster neben der Uhr liegt
+function askLeave() {
+  if (!$("leave").open) openDialog($("leave"));
+  $("leave-tray").focus();
+  return true;
+}
+function setAway(away) { if (away) { videoRun++; videoMode = ""; $("player").replaceChildren(); } else if ($("video").value) showVideo(); }
+for (const mode of ["tray", "quit"]) $("leave-" + mode).onclick = async () => {
+  $("leave").close();
+  try { await api("/api/window", { action: "leave", mode }); } catch (e) { toast(e.message, true); }
+};
+$("leave-cancel").onclick = () => $("leave").close();
+
+/* ---------- Hinweis nach einem Update und Einfuehrung ---------- */
+// Der Server weiss, was noch aussteht. Wer es in der App bestaetigt, hat es auch im OBS-Dock erledigt.
+function showNews() {
+  const box = $("updated");
+  if (state.updated && !box.open) {
+    $("updated-text").textContent = state.updated_from ? tr("MultiChat wurde von {0} auf {1} aktualisiert.", state.updated_from, state.version) : tr("MultiChat ist jetzt auf Version {0}.", state.version);
+    openDialog(box);
+  } else if (!state.updated && box.open) box.close();
+  if (state.tour && !$("tour").open) startTour();
+  else if (!state.tour && $("tour").open && !tour.again) closeTour();
+}
+$("updated-ok").onclick = () => $("updated").close();
+$("updated").onclose = () => { if (state.updated) { state.updated = false; sendConfig({ seen: true }).then(applyState).catch((e) => toast(e.message, true)); } };
+
+const TOUR = [
+  [null, tr("Willkommen bei MultiChat"), tr("Alle Chats deines Streams in einem Fenster. Diese kurze Tour zeigt dir das Wichtigste.")],
+  ["streamer", tr("Streamer wechseln"), tr("In den Einstellungen legst du Streamer mit ihren Kanälen an, oben links wechselst du zwischen ihnen. Farbige Punkte zeigen, wo gerade gestreamt wird.")],
+  ["filter", tr("Chats auswählen"), tr("Oben kannst du alle Chats zusammen oder nur eine Plattform zeigen. Daneben lässt sich der Stream als Video einblenden.")],
+  ["modmode", tr("Mod-Modus"), tr("Schaltet die Werkzeuge zum Moderieren ein und aus. Ist er an, kannst du Nachrichten löschen und Nutzer sperren, wenn du dort Mod bist.")],
+  ["composer", tr("Schreiben"), tr("Links wählst du, an welchen Chat deine Nachricht geht. Der Smiley öffnet die Emotes.")],
+  ["fold", tr("Mehr Platz"), tr("Dieser Griff klappt die obere Leiste weg und wieder auf.")],
+  ["open-setup", tr("Einstellungen"), tr("Lesen klappt ohne Anmeldung. Zum Schreiben und Moderieren verbindest du hier deine Konten. Auch Design, Sprache und Schriftgröße findest du hier.")],
+];
+const tour = { step: 0, steps: [], again: false };
+function startTour(again = false) {
+  document.body.classList.remove("nohead");
+  Object.assign(tour, { step: 0, again, steps: TOUR });
+  $("tour-lang").value = LANG;
+  openDialog($("tour"));
+  showTour();
+}
+function showTour() {
+  const [id, title, text] = tour.steps[tour.step], last = tour.step === tour.steps.length - 1;
+  $("tour-title").textContent = title;
+  $("tour-text").textContent = text;
+  $("tour-lang").hidden = tour.step > 0;
+  $("tour-count").textContent = `${tour.step + 1} / ${tour.steps.length}`;
+  $("tour-back").hidden = !tour.step;
+  $("tour-skip").hidden = last;
+  $("tour-next").textContent = last ? tr("Fertig") : tr("Weiter");
+  placeTour(id);
+  $("tour-next").focus();
+}
+function placeTour(id = tour.steps[tour.step][0]) {
+  if (id && !$(id).offsetWidth) id = null; // ohne Streamer fehlen manche Knoepfe noch, dann steht die Karte in der Mitte
+  const spot = $("tour-spot"), card = $("tour-card"), gap = 14;
+  const r = id ? $(id).getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
+  const pad = id ? 5 : 0;
+  spot.classList.toggle("none", !id);
+  Object.assign(spot.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + 2 * pad + "px", height: r.height + 2 * pad + "px" });
+  const w = card.offsetWidth, h = card.offsetHeight, below = r.top + r.height + gap;
+  const x = r.left + r.width / 2 - w / 2, y = !id ? (innerHeight - h) / 2 : below + h < innerHeight ? below : r.top - gap - h;
+  card.style.left = Math.max(10, Math.min(x, innerWidth - w - 10)) + "px";
+  card.style.top = Math.max(10, Math.min(y, innerHeight - h - 10)) + "px";
+}
+function closeTour() { $("tour").close(); showSide(); }
+function endTour() {
+  const first = !tour.again;
+  closeTour();
+  if (!first) return;
+  state.tour = false;
+  sendConfig({ tour: false }).then(applyState).catch((e) => toast(e.message, true));
+  if (!state.streamers.length) { openSetup(); addStreamer(); }
+}
+$("tour-next").onclick = () => { if (tour.step === tour.steps.length - 1) endTour(); else { tour.step++; showTour(); } };
+$("tour-back").onclick = () => { tour.step--; showTour(); };
+$("tour-skip").onclick = endTour;
+$("tour").oncancel = (e) => { e.preventDefault(); endTour(); };
+$("tour-lang").onchange = async () => {
+  try { await sendConfig({ lang: $("tour-lang").value }); location.reload(); } catch (e) { toast(e.message, true); }
+};
+$("tour-again").onclick = () => { $("setup-close").click(); if (!$("setup").open) startTour(true); };
+addEventListener("resize", () => { if ($("tour").open) placeTour(); });
 
 /* ---------- Updates ---------- */
 async function checkUpdate(manual) {
@@ -1208,11 +1502,12 @@ setInterval(() => checkUpdate(), 6 * 3600 * 1000);
 
 (async () => {
   try {
-    native = (await api("/api/window", { action: "init" })).native;
+    const win = DOCK ? {} : await api("/api/window", { action: "init" });
+    native = !!win.native; showFull(win.full);
     $("titlebar").hidden = !native;
     showMaximized();
     applyState(await api("/api/status"));
-    if (!state.streamers.length) { openSetup(); addStreamer(); }
+    if (!state.streamers.length && !state.tour) { openSetup(); addStreamer(); }
   } catch (e) { toast(e.message, true); }
   checkUpdate();
 })();

@@ -11,6 +11,7 @@ import json
 import os
 import re
 import secrets
+import socket
 import sys
 import threading
 import time
@@ -23,7 +24,9 @@ from pathlib import Path
 
 import fenster
 import installer
+import obs
 import sprache
+import symbol
 import tiktok
 import youtube
 from sprache import tr
@@ -111,12 +114,21 @@ class Store:
             tmp = self.path.with_suffix(".tmp")
             tmp.write_text(json.dumps({"daten": base64.b64encode(enc).decode()}), "utf-8")
             os.replace(tmp, self.path)
+        with changed:
+            global revision
+            revision += 1
+            changed.notify_all()
 
 
+# App und OBS-Dock zeigen dieselben Daten. Aendert sich etwas, erfahren es alle offenen Seiten sofort.
+changed, revision = threading.Condition(), 1
 store = Store(DATA)
 # Neue Nutzer starten auf Englisch. Wer MultiChat schon vor der Sprachauswahl hatte, behaelt Deutsch.
+# "seen": Version, deren Update-Hinweis schon bestaetigt ist. "tour": Einfuehrung steht noch aus.
+if not store.cfg:
+    store.cfg.update(seen=installer.VERSION, tour=True, lang="en")
 if store.cfg.get("lang") not in sprache.LANGS:
-    store.cfg["lang"] = "de" if store.cfg else "en"
+    store.cfg["lang"] = "de"
 sprache.lang = store.cfg["lang"]
 
 
@@ -590,7 +602,7 @@ def minutes(p, maximum):
 
 twitch, kick, yt = Twitch(), Kick(), Youtube()
 platforms = {"twitch": twitch, "kick": kick, "youtube": yt}
-tiktok_reader = tiktok.Reader()
+tiktok_reader = tiktok.Readers()
 
 
 def youtube_read(fn, *args):
@@ -604,28 +616,61 @@ def youtube_read(fn, *args):
         raise ApiError(502, tr("YouTube antwortet gerade nicht ({0})", type(e).__name__))
 
 
+HOSTS = {"twitch": "player.twitch.tv", "kick": "player.kick.com", "youtube": "www.youtube-nocookie.com", "tiktok": "www.tiktok.com"}
+
+
+def reachable(names):
+    """Welche Plattformen sind gerade erreichbar? Baut nur kurz eine Verbindung auf."""
+    out = {n: False for n in names if n in HOSTS}
+
+    def test(n):
+        try:
+            socket.create_connection((HOSTS[n], 443), timeout=4).close()
+            out[n] = True
+        except OSError:
+            pass
+    tests = [threading.Thread(target=test, args=(n,), daemon=True) for n in out]
+    for t in tests:
+        t.start()
+    for t in tests:
+        t.join(5)
+    return dict(out)
+
+
 class Live:
-    """Wer von den eingetragenen Streamern gerade live ist. TikTok gibt das ohne geoeffnete Seite nicht her."""
+    """Wer von den eingetragenen Streamern gerade live ist und wie viele zusehen.
+    TikTok gibt das ohne geoeffnete Seite nicht her."""
 
     def __init__(self):
-        self.lock, self.known, self.checked = threading.Lock(), {}, {}
+        self.lock, self.known, self.checked, self.videos = threading.Lock(), {}, {}, {}
+
+    def youtube(self, channel):
+        """Zuschauer oder None. Das laufende Video merken, die kleine Abfrage reicht dann."""
+        for fresh in (False, True):
+            video = youtube_read(youtube.find_live, channel) if fresh else self.videos.get(channel)
+            self.videos[channel] = video
+            count = youtube_read(youtube.viewers, video) if video else None
+            if count is not None:
+                return count
+        return -1 if video else None  # live, aber YouTube nennt keine Zahl
 
     def ask(self, name, channels):
+        """Kanal -> Zuschauer, None wenn nicht live."""
         if name == "twitch":
             if not twitch.auth:
                 return {}
             q = "&".join("user_login=" + urllib.parse.quote(c) for c in channels[:100])
-            on = {x["user_login"].lower() for x in twitch.call("GET", "/streams?" + q).get("data", [])}
-            return {c: c in on for c in channels}
+            on = {x["user_login"].lower(): x.get("viewer_count", -1) for x in twitch.call("GET", "/streams?" + q).get("data", [])}
+            return {c: on.get(c) for c in channels}
         out = {}
         for c in channels:
             try:
                 if name == "kick":
                     st, d = http("GET", f"https://kick.com/api/v2/channels/{c}")
                     if st == 200:
-                        out[c] = bool(d.get("livestream"))
+                        out[c] = d["livestream"].get("viewer_count", -1) if d.get("livestream") else None
                 else:
-                    out[c] = bool(youtube_read(youtube.find_live, c))
+                    out[c] = self.youtube(c)
             except ApiError:
                 pass  # letzter bekannter Stand bleibt
         return out
@@ -633,17 +678,18 @@ class Live:
     def status(self):
         found = streamers()
         with self.lock:
-            for name, pause in (("twitch", 45), ("kick", 60), ("youtube", 150)):
+            for name in ("twitch", "kick", "youtube"):
                 channels = list(dict.fromkeys(x[name] for x in found if x[name]))
                 key = (name, tuple(channels), bool(name != "twitch" or twitch.auth))
-                if not channels or (self.checked.get(name, (0, None))[1] == key and time.time() - self.checked[name][0] < pause):
+                if not channels or (self.checked.get(name, (0, None))[1] == key and time.time() - self.checked[name][0] < 45):
                     continue
                 try:
                     self.known.update({(name, c): on for c, on in self.ask(name, channels).items()})
                 except ApiError:
                     pass
                 self.checked[name] = (time.time(), key)
-            return {x["id"]: [n for n in ("twitch", "kick", "youtube") if x[n] and self.known.get((n, x[n]))] for x in found}
+            return {x["id"]: {n: self.known[n, x[n]] for n in ("twitch", "kick", "youtube")
+                              if x[n] and (n, x[n]) in self.known} for x in found}  # None: sicher nicht live
 
 
 live = Live()
@@ -754,11 +800,13 @@ def status():
         pass
     c, active = store.cfg, active_streamer() or {}
     return {
-        "version": installer.VERSION,
-        "prefs": {"lang": sprache.lang, "words": c.get("words", ""), "hover": c.get("hover", True),
+        "version": installer.VERSION, "tour": c.get("tour", False),
+        "updated": c.get("seen") != installer.VERSION, "updated_from": c.get("seen", ""),
+        "prefs": {"lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "hover": c.get("hover", True),
                   "stream": c.get("stream", False), "mod": c.get("mod", True), "bttv": c.get("bttv", True),
-                  "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320),
-                  "chat_pos": c.get("chat_pos", "bottom"),
+                  "head_hidden": c.get("head_hidden", False), "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320),
+                  "side_height": c.get("side_height", 35),
+                  "chat_pos": c.get("chat_pos", "bottom"), "on_close": c.get("on_close", "ask"), "tray": c.get("tray", True),
                   "video_h": c.get("video_h", 42), "video_w": c.get("video_w", 65),
                   "theme": c.get("theme", "dark"), "accent": c.get("accent", "#a970ff"),
                   "name_colors": c.get("name_colors", True), "zebra": c.get("zebra", False),
@@ -778,6 +826,7 @@ def status():
 
 
 def post_config(p):
+    had_tray = store.cfg.get("tray", True)
     with store.lock:
         if "emotes" in p:
             store.cfg["emotes"] = clean_emotes(p["emotes"])
@@ -790,18 +839,23 @@ def post_config(p):
         for key in ("twitch_client_id", "kick_client_id", "youtube_client_id"):
             if key in p:
                 store.cfg[key] = str(p[key]).strip()
-        if "words" in p:
-            store.cfg["words"] = str(p["words"])[:1000]
-        for key in ("hover", "stream", "mod", "bttv", "side_hidden", "name_colors", "zebra"):
+        for key in ("words", "people"):
+            if key in p:
+                store.cfg[key] = str(p[key])[:1000]
+        for key in ("hover", "stream", "mod", "bttv", "tray", "head_hidden", "side_hidden", "name_colors", "zebra"):
             if key in p:
                 store.cfg[key] = bool(p[key])
-        for key, low, high in (("side_width", 220, 1600), ("video_h", 15, 85), ("video_w", 15, 85),
+        for key, low, high in (("side_width", 220, 1600), ("side_height", 12, 80), ("video_h", 15, 85), ("video_w", 15, 85),
                                ("font", 11, 28), ("frost", 0, 100), ("tint", 50, 100)):
             if key in p:
                 try:
                     store.cfg[key] = max(low, min(high, round(float(p[key]), 1)))
                 except (TypeError, ValueError, OverflowError):
                     raise ApiError(400, tr("Ungültige Größe"))
+        if p.get("seen"):
+            store.cfg["seen"] = installer.VERSION
+        if p.get("tour") is False:
+            store.cfg["tour"] = False
         if p.get("lang") in sprache.LANGS:
             store.cfg["lang"] = sprache.lang = p["lang"]
         if p.get("theme") in THEMES:
@@ -810,10 +864,14 @@ def post_config(p):
             store.cfg["accent"] = p["accent"]
         if p.get("chat_pos") in ("bottom", "right", "left"):
             store.cfg["chat_pos"] = p["chat_pos"]
+        if p.get("on_close") in ("ask", "tray", "quit"):
+            store.cfg["on_close"] = p["on_close"]
         for key in ("kick_client_secret", "youtube_client_secret"):
             if p.get(key):
                 store.secret[key] = str(p[key]).strip()
         store.save()
+    if store.cfg.get("tray", True) != had_tray and window:
+        threading.Thread(target=switch_tray, daemon=True).start()
     return status()
 
 
@@ -836,18 +894,106 @@ def post_logout(p):
 
 
 server = window = None
+visible = in_tray = quitting = False  # in_tray: Fenster zu, laeuft neben der Uhr weiter
+# Fenster zu sehen? Ohne Fenster laeuft MultiChat nur fuer OBS.
+obs_pid, obs_loaded = 0, ""     # laufendes OBS mit Plugin und dessen Version
 frame = fenster.Frame()
 update_lock = threading.Lock()
 
 
+def obs_alive():
+    if not obs_pid:
+        return False
+    k = ctypes.WinDLL("kernel32")
+    k.OpenProcess.restype, k.WaitForSingleObject.argtypes = ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_uint32]
+    k.CloseHandle.argtypes = [ctypes.c_void_p]
+    h = k.OpenProcess(0x100000, False, obs_pid)
+    if not h:
+        return False
+    running = k.WaitForSingleObject(h, 0) == 0x102
+    k.CloseHandle(h)
+    return running
+
+
+def on_closing():
+    """X am Fenster: beenden, neben die Uhr legen oder erst fragen. False haelt pywebview vom Beenden ab."""
+    if quitting or fenster.ending:
+        return True
+    mode = store.cfg.get("on_close") if store.cfg.get("tray", True) else "quit"  # ohne Symbol kaeme man nicht zurueck
+    if mode == "quit" and not obs_alive():
+        return True
+    threading.Thread(target=leave if mode in ("tray", "quit") else ask_leave, args=(mode,), daemon=True).start()
+    return False
+
+
+def ask_leave(_):
+    try:
+        window.restore()  # aus der Taskleiste geschlossen, waehrend das Fenster klein ist
+        asked = window.evaluate_js("typeof askLeave === 'function' && askLeave()")
+    except Exception as e:
+        print("Frage beim Schliessen:", repr(e))
+        asked = False
+    if not asked:  # Seite laeuft nicht: das X muss trotzdem gehen
+        leave("quit")
+
+
+def leave(mode):
+    """Fenster weg. Beim Beenden laeuft MultiChat nur weiter, wenn OBS gerade das Dock benutzt."""
+    global visible, in_tray
+    if not store.cfg.get("tray", True):
+        mode = "quit"
+    if mode == "quit" and not obs_alive():
+        stop_soon()
+        return
+    if mode == "tray":
+        try:
+            tray.show(window.native)
+        except Exception as e:  # ohne Symbol kaeme man nicht mehr an das Fenster
+            print("Symbol neben der Uhr:", repr(e))
+            window.minimize()
+            return
+        in_tray, visible = True, False
+        window.evaluate_js("typeof setAway === 'function' && setAway(true)")  # Ton aus, Chat laeuft weiter
+        window.hide()
+        frame.pause(True)
+    else:
+        in_tray = visible = False
+        window.hide()
+        tray.hide(window.native)
+        window.load_html("")
+
+
+def watch_obs():
+    while not quitting:
+        time.sleep(4)
+        if not visible and not in_tray and not obs_alive():
+            stop_soon()
+            return
+
+
 def stop_soon():
+    global quitting
+    quitting = True
     # Kurz warten, damit die Antwort noch ankommt. Ohne Fenster beendet sich main() von selbst.
-    threading.Timer(0.5, window.destroy).start()
+    def end():
+        try:
+            tray.hide(window.native)
+        except Exception as e:
+            print("Symbol neben der Uhr:", repr(e))
+        window.destroy()
+    threading.Timer(0.5, end).start()
 
 
 def post_window(p):
+    if p.get("action") == "leave":
+        if p.get("mode") not in ("tray", "quit"):
+            raise ApiError(400, tr("Ungültige Anfrage"))
+        store.cfg["on_close"] = p["mode"]
+        store.save()
+        threading.Timer(0.2, leave, (p["mode"],)).start()  # erst antworten, dann verschwinden
+        return {"ok": True}
     frame.action(p.get("action"))
-    return {"native": frame.native}
+    return {"native": frame.native, "full": bool(frame.before)}
 
 
 def post_glass(p):
@@ -856,10 +1002,51 @@ def post_glass(p):
 
 
 def post_show(p):
+    global visible, in_tray
     if window:
-        window.restore()
+        was_tray = in_tray
+        if not visible:
+            visible, in_tray = True, False
+            if not was_tray:
+                window.load_url(BASE)
         window.show()
+        window.restore()
+        if was_tray:
+            frame.pause(False)
+            window.evaluate_js("setAway(false)")
+        show_tray()
     return {"ok": bool(window)}
+
+
+def post_obs_hello(p):
+    global obs_pid, obs_loaded
+    try:
+        obs_pid, obs_loaded = int(p["pid"]), str(p.get("version", ""))[:20]
+    except (KeyError, TypeError, ValueError):
+        raise ApiError(400, tr("Ungültige Anfrage"))
+    return {"ok": True}
+
+
+def obs_status():
+    v = obs.version()
+    return {"obs": v, "fits": bool(v) and obs.fits(v), "installed": obs.installed(), "current": obs.current(),
+            "loaded": obs_loaded if obs_alive() else ""}
+
+
+def post_obs_install(p):
+    try:
+        obs.install()
+    except OSError as e:
+        raise ApiError(400, str(e))
+    return obs_status()
+
+
+def post_obs_remove(p):
+    try:
+        obs.remove()
+    except OSError as e:
+        raise ApiError(400, str(e))
+    return obs_status()
 
 
 def post_quit(p):
@@ -867,9 +1054,15 @@ def post_quit(p):
     return {"ok": True}
 
 
+new_version = ""  # zuletzt auf GitHub gefundene Version, fuer das Menue am Symbol
+
+
 def check_update():
+    global new_version
     try:
-        return installer.find_update()
+        found = installer.find_update()
+        new_version = found["version"] if found else ""
+        return found
     except (OSError, ValueError) as e:
         raise ApiError(502, tr("Update-Suche fehlgeschlagen: {0}", e))
 
@@ -882,13 +1075,55 @@ def post_update(p):
         if not found:
             raise ApiError(400, tr("MultiChat ist schon aktuell"))
         try:
-            installer.start_update(found)
+            installer.start_update(found, visible or in_tray)
         except OSError as e:
             raise ApiError(502, tr("Update fehlgeschlagen: {0}", e))
     finally:
         update_lock.release()
     stop_soon()
     return {"version": found["version"]}
+
+
+def tray_look():
+    return {"theme": store.cfg.get("theme", "dark"), "accent": store.cfg.get("accent", "#a970ff"), "version": installer.VERSION,
+            "open": tr("Öffnen"), "quit": tr("Schließen"), "wait": tr("Einen Moment …"),
+            "update": tr("Update auf {0}", new_version) if new_version else tr("Nach Updates suchen")}
+
+
+def tray_update(say):
+    """Erster Klick sucht, der naechste installiert."""
+    try:
+        if new_version:
+            say(tr("Update wird geladen"), True)
+            post_update({})
+        elif check_update():
+            say(tr("Update auf {0}", new_version))
+        else:
+            say(tr("MultiChat ist aktuell"))
+    except ApiError as e:
+        say(str(e))
+
+
+tray = symbol.Tray(tray_look, lambda: post_show({}), tray_update, lambda: leave("quit"))
+
+
+def show_tray():
+    """Das Symbol ist da, solange es die App gibt, nur nicht im reinen OBS-Betrieb."""
+    try:
+        if visible and store.cfg.get("tray", True):
+            tray.show(window.native)
+    except Exception as e:
+        print("Symbol neben der Uhr:", repr(e))
+
+
+def switch_tray():
+    """Symbol in den Einstellungen an- oder abgeschaltet."""
+    if store.cfg.get("tray", True):
+        show_tray()
+        return
+    if in_tray:  # vom OBS-Dock aus abgeschaltet: Fenster zurueckholen, sonst ist es unerreichbar
+        post_show({})
+    tray.hide(window.native)
 
 
 def post_youtube_poll(p):
@@ -903,17 +1138,19 @@ def post_tiktok_open(p):
     name = str(p.get("name") or "")
     if not re.fullmatch(r"[a-z0-9_.]{1,40}", name):
         raise ApiError(400, tr("Ungültiger Kanalname"))
-    tiktok_reader.open(name)
+    tiktok_reader.open(name, str(p.get("viewer") or "")[:10])
     return {"ok": True}
 
 
 def post_tiktok_close(p):
-    if p.get("name") == tiktok_reader.name:
-        tiktok_reader.close()
+    tiktok_reader.close(str(p.get("name") or ""), str(p.get("viewer") or "")[:10])
     return {"ok": True}
 
 
 POST = {
+    "/api/obs/hello": post_obs_hello,
+    "/api/obs/install": post_obs_install,
+    "/api/obs/remove": post_obs_remove,
     "/api/youtube/poll": post_youtube_poll,
     "/api/tiktok/open": post_tiktok_open,
     "/api/tiktok/close": post_tiktok_close,
@@ -998,6 +1235,16 @@ class Handler(BaseHTTPRequestHandler):
             if not re.fullmatch(r"[a-z0-9_-]{1,40}", q.get("slug", "")):
                 raise ApiError(400, tr("Ungültiger Kanalname"))
             self.reply(200, kick.emotes(q["slug"]))
+        elif u.path == "/api/changes":
+            since = q.get("since", "")
+            with changed:
+                changed.wait_for(lambda: str(revision) != since, timeout=25)
+                now = str(revision)
+            self.reply(200, {"revision": now})
+        elif u.path == "/api/obs":
+            self.reply(200, obs_status())
+        elif u.path == "/api/online":
+            self.reply(200, reachable(q.get("p", "").split(",")))
         elif u.path == "/api/live":
             self.reply(200, live.status())
         elif u.path == "/api/youtube/open":
@@ -1008,7 +1255,7 @@ class Handler(BaseHTTPRequestHandler):
             found = youtube_read(youtube.open_chat, video) if video else None
             self.reply(200, {"video": video, "key": found[0], "events": found[1]} if found else {"offline": True})
         elif u.path == "/api/tiktok/poll":
-            self.reply(200, tiktok_reader.poll(q.get("name"), int(q["since"]) if q.get("since", "").isdigit() else 0))
+            self.reply(200, tiktok_reader.poll(q.get("name"), int(q["since"]) if q.get("since", "").isdigit() else 0, q.get("viewer", "")[:10]))
         elif u.path == "/api/twitch/ismod":
             self.reply(200, {"mod": bool(twitch.auth) and twitch.is_mod(q.get("channel", ""))})
         elif u.path in ("/kick/login", "/youtube/login"):
@@ -1057,23 +1304,42 @@ def show_running():
         return False
 
 
+def renew_plugin():
+    """Bringt ein installiertes OBS-Plugin auf den Stand dieser MultiChat-Version."""
+    try:
+        if installer.frozen() and obs.installed() and not obs.current():
+            obs.install()
+    except OSError as e:
+        print("OBS-Plugin:", e)
+
+
 def main():
-    global server, window
+    global server, window, visible, obs_pid
     if installer.handle(sys.argv[1:], PORT):
         return
+    # --obs <Prozess>: vom OBS-Plugin gestartet, ohne Fenster, bis OBS zugeht
+    for_obs = sys.argv[1:2] == ["--obs"]
+    if for_obs:
+        obs_pid = int(sys.argv[2]) if sys.argv[2:3] and sys.argv[2].isdigit() else 0
     try:
         server = Server(("127.0.0.1", PORT), Handler)
     except OSError:
-        if not show_running():
+        if not for_obs and not show_running():
             installer.message(tr("MultiChat kann nicht starten: Port {0} wird schon von einem anderen Programm oder einer alten MultiChat-Version benutzt.", PORT), error=True)
         return
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         import webview
-        window = webview.create_window("MultiChat", BASE, width=1280, height=820, min_size=(480, 480),
+        visible = not for_obs
+        page = {"html": "", "hidden": True} if for_obs else {"url": BASE}
+        window = webview.create_window("MultiChat", **page, width=1280, height=820, min_size=(480, 480),
                                        background_color=THEMES[store.cfg.get("theme", "dark")], text_select=True)
-        window.events.closed += tiktok_reader.close  # sonst haelt das TikTok-Fenster die App offen
+        window.events.closing += on_closing
+        window.events.shown += show_tray
+        window.events.closed += tiktok_reader.close_all  # sonst haelt das TikTok-Fenster die App offen
         frame.main = window
+        threading.Thread(target=watch_obs, daemon=True).start()
+        threading.Thread(target=renew_plugin, daemon=True).start()
         frame.hook()
         # Damit das TikTok-Fenster ausserhalb des Bildschirms weiterlaeuft
         os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--disable-features=CalculateNativeWinOcclusion"

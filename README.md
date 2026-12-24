@@ -64,6 +64,15 @@ Color schemes, accent colors and transparent glass with adjustable frosting.
 </details>
 
 <details name="preview">
+<summary><b>Dock in OBS</b></summary>
+
+MultiChat right inside OBS Studio, with its own streamer and its own mod view. The top bar folds away.
+
+![The narrow dock: chat with a highlighted user, the top bar folds away and comes back](docs/obs-dock.gif)
+
+</details>
+
+<details name="preview">
 <summary><b>Streaming mode</b></summary>
 
 Accounts, credentials and deleted messages disappear, so nothing shows up on stream.
@@ -77,7 +86,7 @@ Accounts, credentials and deleted messages disappear, so nothing shows up on str
 ## Install
 
 1. [Download MultiChat-Setup.exe](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) and run it.
-2. MultiChat is added to the Start menu and the desktop and opens in its own window. Only signing in to Twitch, Kick and YouTube uses your browser, once.
+2. MultiChat is added to the Start menu and the desktop and opens in its own window. On the first start, a short tour you can skip shows the essentials. Only signing in to Twitch, Kick and YouTube uses your browser, once.
 
 The EXE is not signed. If Windows shows “Windows protected your PC”, continue with “More info” and “Run anyway”.
 
@@ -117,15 +126,22 @@ The setup is cumbersome because Google requires your own project for it. You don
 - **Hover over a message:** reply, delete, 10 minute timeout, ban (a second click confirms).
 - **Click a name:** recent messages, other timeouts, reason, warn (Twitch only), unban.
 - **Switch streamers:** Choose whose chat you see at the top left. Colored dots show on which platforms someone is live right now (on TikTok only for the selected streamer). Add more profiles in the settings under “Streamers”. The chat starts over when you switch.
+- **Status at the top:** Shows for each platform whether the streamer is live and how many are watching. If they are offline but the chat is connected, it says “chat only”. For Twitch you need to be signed in. Hover over it to see channel and account.
+- **Search:** The field at the very top of the chat filters by name or message.
 - **Emotes:** BetterTTV emotes appear in the chat as images. The smiley next to “Send” opens the picker, sorted into favorites, Twitch, Kick, BetterTTV and emojis. The star on an emote or a right-click makes it a favorite, and recently used ones are at the top of each page. A message with a Kick emote only goes to Kick, one with a Twitch emote only to Twitch. BetterTTV can be turned off in the settings under “Display”.
 - **Mod on / Mod off:** The button next to the settings shows or hides all mod tools, for example when you just want to watch.
 - **Mod log on the right:** actions by all mods. “Undo” reverses a ban or timeout.
-- **Video:** Turn it on at the top and choose whether the chat sits below, right or left of it. Drag the line between video and chat, double-click to reset it.
+- **Video:** Turn it on at the top and choose whether the chat sits below, right or left of it. Drag the line between video and chat, double-click to reset it. Without internet or without a running stream it says so there, and the video loads on its own as soon as it works again.
 - **Design:** The settings offer the color schemes dark, light, OLED black and glass, a custom accent color, colored chat names on or off, and alternating message backgrounds. With the glass scheme the window is transparent, with sliders for frosting and tint.
 - **Language:** English or German, in the settings under “Display”. New installations start in English.
+- **OBS:** In the settings under “OBS” you install MultiChat as a dock in OBS Studio 32 or newer, with the same sign-ins, streamers and design as the app. The dock remembers on its own which streamer it shows and whether mod mode is on. More at [MultiChat for OBS](https://github.com/Backofenkartoffell/MultiChat-OBS).
+- **Highlight:** In the settings under “Display”, enter users or words whose messages are marked in the chat.
 - **Font size:** In the settings under “Display” you choose how big the chat is. Emotes and logos scale with it.
-- **Sidebar:** Drag its left edge to change the width, double-click to reset it. The button at the far top right hides it. Clicking a name shows it again while the profile is open.
-- **Streaming mode:** The button at the top of the settings hides account names, client IDs, the secret, highlighted words and the text of deleted messages. Signing in is locked meanwhile, because the sign-in pages show account data. Channel names, chat and mod actions stay visible.
+- **Top bar:** The small handle in the middle hides it and brings it back. The mod button stays within reach.
+- **Full screen:** Use the button next to “Minimize” or F11. Esc ends it.
+- **Icon next to the clock:** The first time you close the window, MultiChat asks whether to keep running in the background or quit. Click the icon to open the window, right-click it for open, update and close. You can change both in the settings under “Display”.
+- **Sidebar:** Drag its edge towards the chat to resize it, double-click to reset it. The button at the far top right hides it. Clicking a name shows it again while the profile is open.
+- **Streaming mode:** The button at the top of the settings hides account names, client IDs, the secret, highlighted users and words and the text of deleted messages. Signing in is locked meanwhile, because the sign-in pages show account data. Channel names, chat and mod actions stay visible.
 - **The chat pauses** while the mouse is over it, so you hit the right message. You can turn this off in the settings.
 
 ## Good to know

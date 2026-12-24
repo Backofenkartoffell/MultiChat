@@ -16,13 +16,18 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import obs
 from sprache import tr
 
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 REPO = "Backofenkartoffell/MultiChat"
 ASSET = "MultiChat-Setup.exe"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\MultiChat"
 MAX_SIZE = 200_000_000
+
+
+def frozen():
+    return bool(getattr(sys, "frozen", False))
 
 
 def default_dir():
@@ -72,7 +77,7 @@ def find_update():
     return None
 
 
-def start_update(update):
+def start_update(update, show=True):
     """Laedt die neue Version, prueft sie und startet deren Setup. Danach muss sich die App beenden."""
     if not getattr(sys, "frozen", False):
         raise OSError(tr("Updates gehen nur in der EXE. Im Quellcode bitte 'git pull' benutzen."))
@@ -88,7 +93,8 @@ def start_update(update):
     if h.hexdigest() != update["sha256"]:
         shutil.rmtree(path.parent, ignore_errors=True)
         raise OSError(tr("Update-Datei ist beschädigt und wurde verworfen"))
-    _spawn([str(path), "--install", "--update", "--ziel", str(Path(sys.executable).parent)])
+    _spawn([str(path), "--install", "--update", "--ziel", str(Path(sys.executable).parent),
+            *([] if show else ["--still"])])
 
 
 # ---------- Installation ----------
@@ -127,7 +133,7 @@ def _quit_running(port):
         pass
 
 
-def install(target, update, port):
+def install(target, update, port, shortcuts=True, show=True):
     target = Path(target) if target else default_dir()
     exe, src = target / "MultiChat.exe", Path(sys.executable)
     target.mkdir(parents=True, exist_ok=True)
@@ -139,6 +145,7 @@ def install(target, update, port):
             os.replace(tmp, exe)
             break
         except PermissionError:
+            _quit_running(port)  # das OBS-Plugin koennte sie inzwischen neu gestartet haben
             if attempt == 59:
                 tmp.unlink(missing_ok=True)
                 raise OSError(tr("MultiChat läuft noch. Bitte das Fenster schließen und Setup nochmal starten."))
@@ -153,9 +160,30 @@ def install(target, update, port):
                 winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
             for name in ("NoModify", "NoRepair"):
                 winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, 1)
-        if not update:  # bei Updates geloeschte Verknuepfungen nicht wieder anlegen
+        if shortcuts and not update:  # bei Updates geloeschte Verknuepfungen nicht wieder anlegen
             _powershell(SHORTCUTS, exe)
-    _spawn([str(exe)])
+    if show:  # sonst startet das OBS-Plugin MultiChat selbst wieder
+        _spawn([str(exe)])
+
+
+def installed_version():
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY) as k:
+            found = winreg.QueryValueEx(k, "DisplayVersion")[0]
+        return _version(found) if (default_dir() / "MultiChat.exe").is_file() else None
+    except OSError:
+        return None
+
+
+def install_for_obs(port):
+    """MultiChat-OBS-Setup.exe: das Plugin und, falls noetig, MultiChat selbst ohne Verknuepfungen."""
+    obs.check()
+    have = installed_version()
+    if not have or have < _version(VERSION):
+        install(None, False, port, shortcuts=False, show=False)
+    obs.install()
+    message(tr("Fertig. Starte OBS neu, dann erscheint MultiChat dort als eigenes Fenster.\n\nSpäter findest du es im Menü „Docks“."))
 
 
 def uninstall(port):
@@ -168,6 +196,7 @@ def uninstall(port):
     import winreg
     _quit_running(port)
     _powershell(REMOVE_SHORTCUTS, exe)
+    obs.remove()
     try:
         winreg.DeleteKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY)
     except FileNotFoundError:
@@ -185,15 +214,17 @@ def handle(argv, port):
     """Fuehrt Setup-Aufgaben aus. True, wenn die App danach nicht starten soll."""
     if not getattr(sys, "frozen", False):
         return False
-    is_setup = Path(sys.executable).stem.lower().startswith("multichat-setup")
-    if not is_setup and not {"--install", "--uninstall"} & set(argv):
+    is_setup = Path(sys.executable).stem.lower().startswith(("multichat-setup", "multichat-obs-setup"))
+    if not is_setup and not {"--install", "--uninstall", "--nur-obs"} & set(argv):
         return False
     try:
         if "--uninstall" in argv:
             uninstall(port)
+        elif Path(sys.executable).stem.lower().startswith("multichat-obs-setup") or "--nur-obs" in argv:
+            install_for_obs(port)
         else:
             target = argv[argv.index("--ziel") + 1] if "--ziel" in argv else None
-            install(target, "--update" in argv, port)
+            install(target, "--update" in argv, port, show="--still" not in argv)
     except (OSError, IndexError, subprocess.SubprocessError) as e:
         message(tr("Das hat nicht geklappt: {0}", e), error=True)
     return True

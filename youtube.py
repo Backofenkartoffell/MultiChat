@@ -43,6 +43,17 @@ def find_live(channel):
     return m.group(1)
 
 
+def viewers(video):
+    """Zuschauerzahl des laufenden Streams, None wenn er vorbei ist oder YouTube keine nennt."""
+    data = _get(f"{WEB}/youtubei/v1/updated_metadata?prettyPrint=false", {
+        "context": {"client": {"clientName": "WEB", "clientVersion": "2.20261222.00.00", "hl": "en"}}, "videoId": video})
+    for a in json.loads(data).get("actions", []):
+        v = ((a.get("updateViewershipAction") or {}).get("viewCount") or {}).get("videoViewCountRenderer") or {}
+        if v.get("isLive") and str(v.get("originalViewCount", "")).isdigit():
+            return int(v["originalViewCount"])
+    return None
+
+
 def open_chat(video):
     """(naechster Abruf-Schluessel, schon vorhandene Ereignisse)"""
     page = _get(f"{WEB}/live_chat?is_popout=1&v={video}")

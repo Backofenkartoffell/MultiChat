@@ -12,6 +12,7 @@
   <svg class="tb-logo" viewBox="0 0 1081 1081" aria-hidden="true"><rect width="1081" height="1081" rx="166"/><g fill="#fff"><rect x="162" y="242" width="571" height="142" rx="71"/><rect x="162" y="469" width="757" height="142" rx="71"/><rect x="162" y="697" width="671" height="142" rx="71"/></g><g fill="#53fc18"><path d="M342 242H233a71 71 0 0 0 0 142h109z"/><path fill="#a970ff" d="M342 469H233a71 71 0 0 0 0 142h109z"/><path fill="#fe0032" d="M342 697H233a71 71 0 0 0 0 142h109z"/></g></svg>
   <span>MultiChat</span>
   <div class="tb-buttons">
+    <button id="full" aria-pressed="false"><svg viewBox="0 0 10 10"><path class="one" d="M0 3V0h3M7 0h3v3M10 7v3H7M3 10H0V7"/><path class="two" d="M3 0v3H0M10 3H7V0M7 10V7h3M0 7h3v3"/></svg></button>
     <button data-win="min" aria-label="Minimieren" title="Minimieren"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>
     <button data-win="max" aria-label="Maximieren" title="Maximieren"><svg viewBox="0 0 10 10"><path class="one" d="M.5.5h9v9h-9z"/><path class="two" d="M.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2"/></svg></button>
     <button data-win="close" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></button>
@@ -22,7 +23,6 @@
   <div id="streamer-menu" role="menu" aria-label="Streamer wechseln" hidden></div>
   <div id="conns"></div>
   <div class="filters">
-    <input id="search" type="search" placeholder="Name oder Text suchen" aria-label="Chat durchsuchen">
     <select id="filter" aria-label="Chats filtern"></select>
     <select id="video" aria-label="Stream anzeigen"></select>
     <select id="chatpos" aria-label="Position des Chats" title="Wo der Chat neben dem Video steht" hidden>
@@ -36,12 +36,14 @@
     <button id="toggle-side" class="icon" aria-controls="side"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3.5" width="16" height="13" rx="2"/><path d="M12.5 3.5v13"/></svg></button>
   </div>
 </header>
+<div id="foldline"><button id="fold" aria-expanded="true"><svg viewBox="0 0 20 10" aria-hidden="true"><path d="M5 7l5-4 5 4"/></svg></button><button id="fold-mod" aria-label="Mod-Modus"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.2l6.5 2.3v4.7c0 4-2.7 7-6.5 8.6-3.8-1.6-6.5-4.6-6.5-8.6V4.5z"/><path class="tick" d="M7 9.8l2.2 2.2L13.2 7.8"/></svg><b></b></button></div>
 
 <main>
   <section class="chat">
     <div id="player" hidden></div>
     <div id="vsplit" role="separator" aria-label="Größe des Videos" tabindex="0" title="Ziehen ändert die Größe, Doppelklick setzt sie zurück" hidden></div>
     <div class="chatcol">
+    <div class="searchbar"><input id="search" type="search" placeholder="Name oder Nachricht suchen" aria-label="Chat durchsuchen"></div>
     <div class="logwrap">
       <div id="log" tabindex="0" aria-label="Chat"></div>
       <button id="resume" hidden></button>
@@ -64,7 +66,7 @@
     </div>
   </section>
 
-  <div id="resizer" role="separator" aria-orientation="vertical" aria-label="Breite der Seitenleiste" tabindex="0" title="Ziehen ändert die Breite, Doppelklick setzt sie zurück"></div>
+  <div id="resizer" role="separator" aria-orientation="vertical" aria-label="Größe der Seitenleiste" tabindex="0" title="Ziehen ändert die Größe, Doppelklick setzt sie zurück"></div>
 
   <aside id="side">
     <section id="card" hidden></section>
@@ -86,6 +88,39 @@
 
 <div id="toasts" role="status"></div>
 
+<div id="shade" hidden></div>
+
+<dialog id="updated" aria-labelledby="updated-title">
+  <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><path d="M15 24.5l6.5 6.5L33.5 18"/></svg>
+  <h1 id="updated-title">Update erfolgreich installiert</h1>
+  <p id="updated-text"></p>
+  <button type="button" class="primary" id="updated-ok" autofocus>Alles klar</button>
+</dialog>
+
+<dialog id="leave" aria-labelledby="leave-title">
+  <button type="button" id="leave-cancel" aria-label="Abbrechen" title="Abbrechen">✕</button>
+  <h1 id="leave-title">Was soll beim Schließen passieren?</h1>
+  <p>MultiChat kann unten rechts neben der Uhr weiterlaufen. Der Chat läuft dann weiter, und ein Klick auf das Symbol holt das Fenster zurück.</p>
+  <button type="button" class="primary" id="leave-tray">Im Hintergrund weiterlaufen</button>
+  <button type="button" id="leave-quit">Ganz beenden</button>
+  <small>MultiChat merkt sich deine Wahl. Ändern kannst du sie in den Einstellungen unter „Anzeige“.</small>
+</dialog>
+
+<dialog id="tour" aria-labelledby="tour-title">
+  <div id="tour-spot"></div>
+  <div id="tour-card">
+    <h1 id="tour-title"></h1>
+    <p id="tour-text"></p>
+    <select id="tour-lang" aria-label="Sprache / Language"><option value="en">English</option><option value="de">Deutsch</option></select>
+    <div class="tour-foot">
+      <span id="tour-count"></span>
+      <button type="button" id="tour-skip">Überspringen</button>
+      <button type="button" id="tour-back">Zurück</button>
+      <button type="button" class="primary" id="tour-next">Weiter</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="setup" aria-labelledby="setup-title">
   <form id="setup-form" method="dialog" autocomplete="off">
     <div class="set-head">
@@ -101,6 +136,7 @@
       <button type="button" data-tab="twitch" class="twitch">Twitch <i class="dot"></i></button>
       <button type="button" data-tab="kick" class="kick">Kick <i class="dot"></i></button>
       <button type="button" data-tab="youtube" class="youtube">YouTube <i class="dot"></i></button>
+      <button type="button" data-tab="obs">OBS</button>
       <button type="button" data-tab="updates">Updates</button>
     </nav>
 
@@ -124,9 +160,14 @@
         </label>
         <label class="slider"><span>Schriftgröße im Chat<small>Emotes und Logos wachsen mit. Normal ist 14.</small></span><input type="range" name="font" min="11" max="28"><output></output></label>
         <div id="font-sample" aria-hidden="true"><b>pixelpia</b> So groß ist der Chat 😀</div>
+        <label class="field">Nutzer hervorheben<input name="people" placeholder="z. B. ein Mod oder Freund"><small>Alle Nachrichten dieser Leute werden markiert. Mehrere Namen mit Komma trennen.</small></label>
         <label class="field">Wörter hervorheben<input name="words" placeholder="z. B. dein Name"><small>Mehrere Wörter mit Komma trennen.</small></label>
         <label class="field">Chat neben dem Video
           <select name="chat_pos"><option value="bottom">Unten</option><option value="right">Rechts</option><option value="left">Links</option></select>
+        </label>
+        <label class="check"><input type="checkbox" name="tray"><span>Symbol neben der Uhr zeigen<small>Aus: Das X beendet MultiChat immer ganz.</small></span></label>
+        <label class="field">Beim Schließen des Fensters
+          <select name="on_close"><option value="ask">Nachfragen</option><option value="tray">Neben der Uhr weiterlaufen</option><option value="quit">Ganz beenden</option></select>
         </label>
         <label class="check"><input type="checkbox" name="hover"><span>Chat anhalten, solange die Maus darüber ist<small>So triffst du beim Moderieren die richtige Nachricht.</small></span></label>
         <label class="check"><input type="checkbox" name="bttv"><span>BetterTTV-Emotes zeigen<small>Lädt Emotes von betterttv.com, im Chat und in der Emote-Auswahl.</small></span></label>
@@ -210,11 +251,20 @@
         <p class="hint">Google erlaubt 10.000 Punkte am Tag. Ein Bann oder Timeout kostet 200, eine Nachricht 20. Bei sehr viel Betrieb kann das Limit erreicht werden, mehr musst du bei Google beantragen.</p>
       </section>
 
+      <section data-panel="obs">
+        <h2>OBS</h2>
+        <p class="hint">Zeigt MultiChat direkt in OBS Studio als Dock, mit denselben Streamern, Anmeldungen und Einstellungen. Ist die App zu, läuft sie für OBS unsichtbar im Hintergrund.</p>
+        <p id="obs-status"></p>
+        <p class="row"><button type="button" class="primary" id="obs-install" hidden></button> <button type="button" id="obs-remove" hidden>Plugin entfernen</button></p>
+        <p class="hint">In OBS blendest du es im Menü „Docks“ unter „MultiChat“ ein und aus. Die Zuschauer sehen davon nichts.</p>
+      </section>
+
       <section data-panel="updates">
         <h2>Updates</h2>
         <p class="hint">Neue Versionen kommen von GitHub. Einstellungen und Anmeldungen bleiben dabei erhalten.</p>
         <p id="version"></p>
         <button type="button" id="check-update">Nach Updates suchen</button>
+        <button type="button" id="tour-again">Tour anzeigen</button>
       </section>
     </div>
 
