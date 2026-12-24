@@ -1,7 +1,7 @@
 """Testmodus fuer Testfassungen: prueft MultiChat auf neuen Systemen und macht daraus einen Bericht zum Verschicken.
 
 Liegt mit Absicht ausserhalb von MultiChat. Nur wenn der Bau eine Testfassung macht, kommen diese Datei neben server.py
-und test.js nach web/. server.py laedt sie dann am Ende. Ohne den Ordner testmodus gibt es ihn nicht.
+und test.js nach web/. server.py laedt sie dann am Ende. Ohne den Ordner testfassung gibt es ihn nicht.
 """
 import collections
 import datetime
