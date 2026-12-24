@@ -16,7 +16,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.6.0"
+from sprache import tr
+
+VERSION = "1.7.0"
 REPO = "Backofenkartoffell/MultiChat"
 ASSET = "MultiChat-Setup.exe"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\MultiChat"
@@ -58,7 +60,7 @@ def find_update():
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None
-        raise OSError(f"GitHub antwortet mit Fehler {e.code}")
+        raise OSError(tr("GitHub antwortet mit Fehler {0}", e.code))
     new = _version(d.get("tag_name"))
     if not new or new <= _version(VERSION):
         return None
@@ -73,19 +75,19 @@ def find_update():
 def start_update(update):
     """Laedt die neue Version, prueft sie und startet deren Setup. Danach muss sich die App beenden."""
     if not getattr(sys, "frozen", False):
-        raise OSError("Updates gehen nur in der EXE. Im Quellcode bitte 'git pull' benutzen.")
+        raise OSError(tr("Updates gehen nur in der EXE. Im Quellcode bitte 'git pull' benutzen."))
     path = Path(tempfile.mkdtemp(prefix="multichat-")) / ASSET
     h, size = hashlib.sha256(), 0
     with _get(update["url"], 60) as r, open(path, "wb") as f:
         while chunk := r.read(1 << 16):
             size += len(chunk)
             if size > MAX_SIZE:
-                raise OSError("Update-Datei ist unerwartet groß")
+                raise OSError(tr("Update-Datei ist unerwartet groß"))
             h.update(chunk)
             f.write(chunk)
     if h.hexdigest() != update["sha256"]:
         shutil.rmtree(path.parent, ignore_errors=True)
-        raise OSError("Update-Datei ist beschädigt und wurde verworfen")
+        raise OSError(tr("Update-Datei ist beschädigt und wurde verworfen"))
     _spawn([str(path), "--install", "--update", "--ziel", str(Path(sys.executable).parent)])
 
 
@@ -96,7 +98,7 @@ $ErrorActionPreference = 'Stop'
 $s = New-Object -ComObject WScript.Shell
 foreach ($d in 'Programs', 'Desktop') {
   $l = $s.CreateShortcut((Join-Path ([Environment]::GetFolderPath($d)) 'MultiChat.lnk'))
-  $l.TargetPath = $env:MC_EXE; $l.WorkingDirectory = $env:MC_DIR; $l.Description = 'Twitch- und Kick-Chat moderieren'
+  $l.TargetPath = $env:MC_EXE; $l.WorkingDirectory = $env:MC_DIR; $l.Description = 'Read and moderate Twitch and Kick chat'
   $l.Save()
 }
 """
@@ -139,7 +141,7 @@ def install(target, update, port):
         except PermissionError:
             if attempt == 59:
                 tmp.unlink(missing_ok=True)
-                raise OSError("MultiChat läuft noch. Bitte das Fenster schließen und Setup nochmal starten.")
+                raise OSError(tr("MultiChat läuft noch. Bitte das Fenster schließen und Setup nochmal starten."))
             time.sleep(0.5)
     if target.resolve() == default_dir().resolve():
         import winreg
@@ -159,9 +161,9 @@ def install(target, update, port):
 def uninstall(port):
     exe = Path(sys.executable)
     if exe.parent.resolve() != default_dir().resolve():
-        raise OSError("Diese MultiChat.exe ist nicht installiert. Zum Entfernen einfach löschen.")
+        raise OSError(tr("Diese MultiChat.exe ist nicht installiert. Zum Entfernen einfach löschen."))
     if ctypes.windll.user32.MessageBoxW(
-            None, "MultiChat mit allen Einstellungen und Anmeldungen entfernen?", "MultiChat", 0x40124) != 6:
+            None, tr("MultiChat mit allen Einstellungen und Anmeldungen entfernen?"), "MultiChat", 0x40124) != 6:
         return
     import winreg
     _quit_running(port)
@@ -193,5 +195,5 @@ def handle(argv, port):
             target = argv[argv.index("--ziel") + 1] if "--ziel" in argv else None
             install(target, "--update" in argv, port)
     except (OSError, IndexError, subprocess.SubprocessError) as e:
-        message(f"Das hat nicht geklappt: {e}", error=True)
+        message(tr("Das hat nicht geklappt: {0}", e), error=True)
     return True

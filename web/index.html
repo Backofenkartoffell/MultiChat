@@ -122,6 +122,10 @@
       <section data-panel="view">
         <h2>Anzeige</h2>
         <p class="hint">Wie Chat, Video und Seitenleiste aussehen.</p>
+        <label class="field">Sprache / Language
+          <select name="lang"><option value="en">English</option><option value="de">Deutsch</option></select>
+          <small>Die Oberfläche lädt nach dem Speichern neu, der angezeigte Chat beginnt dabei von vorn.</small>
+        </label>
         <label class="slider"><span>Schriftgröße im Chat<small>Emotes und Logos wachsen mit. Normal ist 14.</small></span><input type="range" name="font" min="11" max="28"><output></output></label>
         <div id="font-sample" aria-hidden="true"><b>pixelpia</b> So groß ist der Chat 😀</div>
         <label class="field">Wörter hervorheben<input name="words" placeholder="z. B. dein Name"><small>Mehrere Wörter mit Komma trennen.</small></label>
@@ -200,6 +204,7 @@
     <div class="set-foot" id="ask-save" role="alertdialog" aria-labelledby="ask-text" hidden><p id="ask-text">Änderungen speichern?</p><button type="button" id="ask-no">Nicht speichern</button><button class="primary" id="ask-yes">Speichern</button></div>
   </form>
 </dialog>
+<script src="/lang.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

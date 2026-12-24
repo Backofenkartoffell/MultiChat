@@ -1,0 +1,124 @@
+[English](README.md) · **Deutsch**
+
+<img src="docs/logo.svg" alt="MultiChat-Logo" width="96">
+
+# MultiChat
+
+Zeigt den Twitch- und Kick-Chat eines Streamers in einem Fenster und lässt dich beide moderieren. Zwischen mehreren Streamern wechselst du mit einem Klick.
+
+## Vorschau
+
+Ein Klick auf eine Zeile zeigt die Funktion.
+
+<details name="vorschau" open>
+<summary><b>Chat und Moderation</b></summary>
+
+Twitch- und Kick-Chat laufen in einem Fenster. Löschen, Timeout und Bann gehen direkt an der Nachricht.
+
+![Twitch- und Kick-Chat in einem Fenster, ein Spammer bekommt einen Timeout](docs/de/chat.gif)
+
+</details>
+
+<details name="vorschau">
+<summary><b>Streamer wechseln</b></summary>
+
+Ein Profil je Streamer. Die Mod-Werkzeuge lassen sich mit einem Klick aus- und einblenden.
+
+![Oben wird von einem Streamer zum nächsten gewechselt, dann werden die Mod-Werkzeuge aus- und wieder eingeblendet](docs/de/streamer.gif)
+
+</details>
+
+<details name="vorschau">
+<summary><b>Emotes</b></summary>
+
+Emotes von Twitch, Kick und BetterTTV, mit Favoriten. Ein Kick-Emote geht nur an Kick.
+
+![In der Emote-Auswahl wird ein Kick-Emote zum Favoriten und in die Nachricht gesetzt, die dann nur an Kick geht](docs/de/emotes.gif)
+
+</details>
+
+<details name="vorschau">
+<summary><b>Video</b></summary>
+
+Den Stream dazu ansehen, die Größe ziehen, den Chat unten, rechts oder links zeigen.
+
+![Die Linie zwischen Video und Chat wird gezogen, der Chat wechselt die Seite](docs/de/video.gif)
+
+</details>
+
+<details name="vorschau">
+<summary><b>Design</b></summary>
+
+Farbschemas, Akzentfarben und durchsichtiges Glas mit stufenlosem Milchglas.
+
+![Wechsel zwischen Dunkel, Hell, OLED-Schwarz und Glas, dann wird das Milchglas stufenlos unschärfer](docs/de/design.gif)
+
+</details>
+
+<details name="vorschau">
+<summary><b>Streaming-Modus</b></summary>
+
+Konten, Zugangsdaten und gelöschte Texte verschwinden, damit im Stream nichts zu sehen ist.
+
+![Der Streaming-Modus blendet private Angaben aus](docs/de/streaming-modus.gif)
+
+</details>
+
+<sub>Alle Namen, Nachrichten, Emotes und der Desktop hinter dem Glas sind erfunden.</sub>
+
+## Installieren
+
+1. [MultiChat-Setup.exe herunterladen](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) und starten.
+2. MultiChat landet im Startmenü und auf dem Desktop und öffnet sich in einem eigenen Fenster. Nur die Anmeldung bei Twitch und Kick läuft einmalig über deinen Browser.
+
+Die EXE ist nicht signiert. Zeigt Windows „Der Computer wurde durch Windows geschützt“, geht es über „Weitere Informationen“ und „Trotzdem ausführen“ weiter.
+
+**Updates:** Gibt es eine neue Version, erscheint oben der Knopf „Update auf …“. Ein Klick lädt sie, prüft die Prüfsumme und startet MultiChat neu. Einstellungen und Anmeldung bleiben erhalten.
+
+**Entfernen:** Windows-Einstellungen, Apps, MultiChat, Deinstallieren.
+
+## Einrichten
+
+1. In den Einstellungen unter „Streamer“ ein Profil für den Streamer anlegen und seinen Twitch- und Kick-Kanal eintragen. Zum Mitlesen reicht das.
+2. Der Streamer muss dich auf beiden Plattformen zum Mod machen: `/mod deinname` im jeweiligen Chat.
+3. **Twitch:** Auf https://dev.twitch.tv/console/apps/create eine App anlegen (Redirect-URL `http://localhost`, Kategorie Chat Bot, Client-Typ Öffentlich). Client-ID eintragen und auf „Bei Twitch anmelden“ klicken.
+4. **Kick:** Auf https://kick.com/settings/developer eine App anlegen (Redirect-URL `http://localhost:8765/kick/callback`). Rechte: Nutzer lesen, Kanal lesen, Chat schreiben, Bannen, Nachrichten moderieren. Client-ID und Secret eintragen und auf „Bei Kick anmelden“ klicken.
+
+Beide Seiten verlangen Zwei-Faktor-Anmeldung in deinem Konto.
+
+## Bedienen
+
+- **Maus über eine Nachricht:** Antworten, Löschen, 10 Minuten Timeout, Bannen (zweiter Klick bestätigt).
+- **Klick auf einen Namen:** letzte Nachrichten, andere Timeouts, Grund, Verwarnen (nur Twitch), Entsperren.
+- **Streamer wechseln:** Oben links wählst du, wessen Chat du siehst. Weitere Profile legst du in den Einstellungen unter „Streamer“ an. Beim Wechsel beginnt der Chat neu.
+- **Emotes:** Emotes von BetterTTV erscheinen im Chat als Bild. Der Smiley neben „Senden“ öffnet die Auswahl, sortiert nach Favoriten, Twitch, Kick, BetterTTV und Emojis. Der Stern an einem Emote oder ein Rechtsklick macht es zum Favoriten, die zuletzt verwendeten stehen auf jeder Seite oben. Eine Nachricht mit einem Kick-Emote geht nur an Kick, eine mit einem Twitch-Emote nur an Twitch. BetterTTV ist abschaltbar in den Einstellungen unter „Anzeige“.
+- **Mod an / Mod aus:** Der Knopf neben den Einstellungen blendet alle Mod-Werkzeuge ein oder aus, zum Beispiel wenn du nur zuschauen willst.
+- **Mod-Protokoll rechts:** Aktionen aller Mods. „Aufheben“ nimmt einen Bann oder Timeout zurück.
+- **Video:** Oben einschalten und wählen, ob der Chat unten, rechts oder links davon steht. Die Linie zwischen Video und Chat lässt sich ziehen, Doppelklick setzt sie zurück.
+- **Design:** In den Einstellungen gibt es die Farbschemas Dunkel, Hell, OLED-Schwarz und Glas, eine freie Akzentfarbe, farbige Chatnamen an oder aus und abwechselnd hinterlegte Nachrichten. Beim Farbschema Glas ist das Fenster durchsichtig, mit Reglern für Milchglas und Tönung.
+- **Sprache:** Englisch oder Deutsch, umschaltbar in den Einstellungen unter „Display“ beziehungsweise „Anzeige“. Neue Installationen starten auf Englisch.
+- **Schriftgröße:** In den Einstellungen unter „Anzeige“ stellst du ein, wie groß der Chat ist. Emotes und Logos wachsen mit.
+- **Seitenleiste:** Am linken Rand ziehen ändert die Breite, Doppelklick setzt sie zurück. Der Knopf ganz rechts oben blendet sie aus. Ein Klick auf einen Namen zeigt sie wieder, solange das Profil offen ist.
+- **Streaming-Modus:** Der Knopf oben in den Einstellungen blendet Kontonamen, Client-IDs, Secret, hervorgehobene Wörter und den Text gelöschter Nachrichten aus. Anmelden ist dann gesperrt, weil die Anmeldeseiten Kontodaten zeigen. Kanalnamen, Chat und Mod-Aktionen bleiben sichtbar.
+- **Der Chat hält an,** solange die Maus darüber ist, damit du die richtige Nachricht triffst. Abschaltbar in den Einstellungen.
+
+## Gut zu wissen
+
+- Slow-Mode, Nur-Follower und so weiter lassen sich nur für Twitch umschalten. Kick bietet das für Programme nicht an.
+- Den Kick-Chat liest MultiChat über denselben inoffiziellen Zugang wie die Kick-Webseite. Ändert Kick daran etwas, kann das Mitlesen ausfallen.
+- MultiChat läuft nur auf deinem PC. Kanäle, Einstellungen und Anmeldungen liegen komplett verschlüsselt in `daten.json` im Programmordner, gebunden an dein Windows-Konto. Gib diese Datei trotzdem nicht weiter.
+- Die App spricht nur mit Twitch, Kick (samt dessen Chat-Dienst Pusher), BetterTTV für die Emotes und für Updates mit GitHub.
+- Kanal-Emotes gibt es bei BetterTTV nur für Twitch-Kanäle. MultiChat zeigt sie auch im Kick-Chat desselben Streamers.
+
+## Selbst bauen
+
+Braucht Python 3 auf Windows. `start.bat` startet direkt aus dem Quellcode, `bauen.ps1` baut die Setup-Datei:
+
+```powershell
+python -m pip install pyinstaller pywebview
+powershell -ExecutionPolicy Bypass -File bauen.ps1
+```
+
+Für ein Update: `VERSION` in `installer.py` erhöhen, bauen und `dist\MultiChat-Setup.exe` als Release mit passendem Tag (z. B. `v1.0.1`) hochladen.
+
+MultiChat ist ein privates Projekt und gehört nicht zu Twitch, Kick oder BetterTTV.

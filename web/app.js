@@ -1,5 +1,20 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
+
+/* Sprache: Im Code stehen die Texte auf Deutsch, I18N (aus /lang.js) enthaelt die englischen. */
+function tr(text, ...values) {
+  const out = I18N[text] ?? text;
+  return values.length ? out.replace(/\{(\d)\}/g, (_, i) => values[i]) : out;
+}
+{
+  const all = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (all.nextNode()) {
+    const n = all.currentNode, key = n.data.trim().replace(/\s+/g, " ");
+    if (key in I18N) n.data = n.data.replace(/\S[^]*\S|\S/, () => I18N[key]);
+  }
+  for (const n of document.querySelectorAll("[title], [aria-label], [placeholder]"))
+    for (const a of ["title", "aria-label", "placeholder"]) if (n.hasAttribute(a)) n.setAttribute(a, tr(n.getAttribute(a)));
+}
 const LABEL = { twitch: "Twitch", kick: "Kick" };
 const MAX = 600, HARD_MAX = 3000;
 
@@ -46,7 +61,7 @@ function showIcons() {
   line("video", v ? "camera" : "nocamera", color(v || "text"));
   line("chatpos", $("chatpos").value, color("text"));
 }
-const clock = (t) => new Date(t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+const clock = (t) => new Date(t).toLocaleTimeString(LANG === "de" ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
 
 function toast(text, bad) {
   const t = el("div", { class: "toast" + (bad ? " bad" : "") }, text);
@@ -61,8 +76,8 @@ async function api(path, body) {
       method: "POST", headers: { "X-MultiChat": "1", "Content-Type": "application/json" }, body: JSON.stringify(body),
     });
     d = await r.json();
-  } catch { throw new Error("MultiChat reagiert nicht. Bitte neu starten."); }
-  if (!r.ok) throw new Error(d.error || "Fehler " + r.status);
+  } catch { throw new Error(tr("MultiChat reagiert nicht. Bitte neu starten.")); }
+  if (!r.ok) throw new Error(d.error || tr("Fehler {0}", r.status));
   return d;
 }
 
@@ -83,7 +98,7 @@ const frozen = () => paused || (hovering && prefs.hover);
 
 function showResume() {
   $("resume").hidden = !frozen() || !unseen;
-  $("resume").textContent = unseen === 1 ? "1 neue Nachricht" : unseen + " neue Nachrichten";
+  $("resume").textContent = unseen === 1 ? tr("1 neue Nachricht") : tr("{0} neue Nachrichten", unseen);
 }
 function follow() {
   if (frozen()) return;
@@ -127,21 +142,21 @@ function push(m) {
   if (m.id && byId.has(m.platform + m.id)) return;
   m.name = m.name || "";
   const node = m.node = el("div", { class: "msg " + m.platform + (m.system ? " system" : "") + ((alt = !alt) ? " alt" : "") });
-  if (m.quote) node.append(el("span", { class: "quote" }, "Antwort an " + m.quote));
+  if (m.quote) node.append(el("span", { class: "quote" }, tr("Antwort an {0}", m.quote)));
   node.append(el("time", {}, clock(m.time)));
   node.append(logo(m.platform));
   if (m.system) node.append(m.text);
   else {
     for (const b of m.badges) node.append(el("span", { class: "badge" + (b === "Mod" || b === "Streamer" ? " mod" : "") }, b));
-    const name = el("button", { class: "name", title: "Profil öffnen", onclick: () => openCard(m) }, m.name);
+    const name = el("button", { class: "name", title: tr("Profil öffnen"), onclick: () => openCard(m) }, m.name);
     name.style.color = readable(m.color, m.name);
     node.append(name, el("span", { class: "body" }, ...withEmotes(m.parts)));
     if (isHit(m.text)) node.classList.add("hit");
     node.append(el("div", { class: "tools" },
-      el("button", { onclick: () => setReply(m), title: "Antworten" }, "Antworten"),
+      el("button", { onclick: () => setReply(m), title: tr("Antworten") }, tr("Antworten")),
       el("span", { class: "modonly" },
-        el("button", { onclick: () => act("delete", m), title: "Diese Nachricht löschen" }, "Löschen"),
-        el("button", { onclick: () => act("timeout", m, { minutes: 10 }), title: "10 Minuten Timeout" }, "10 min"),
+        el("button", { onclick: () => act("delete", m), title: tr("Diese Nachricht löschen") }, tr("Löschen")),
+        el("button", { onclick: () => act("timeout", m, { minutes: 10 }), title: tr("10 Minuten Timeout") }, "10 min"),
         banButton(() => act("ban", m)))));
   }
   node.hidden = !matches(m);
@@ -157,14 +172,14 @@ const system = (room, text) => push({ room, system: true, text, time: Date.now()
 
 // Bannen braucht einen zweiten Klick, damit im schnellen Chat nichts schiefgeht.
 function banButton(run) {
-  const b = el("button", { class: "danger" }, "Bannen");
+  const b = el("button", { class: "danger" }, tr("Bannen"));
   let t;
   b.onclick = () => {
     if (b.classList.contains("armed")) { clearTimeout(t); reset(); run(); return; }
-    b.classList.add("armed"); b.textContent = "Sicher?";
+    b.classList.add("armed"); b.textContent = tr("Sicher?");
     t = setTimeout(reset, 3000);
   };
-  const reset = () => { b.classList.remove("armed"); b.textContent = "Bannen"; };
+  const reset = () => { b.classList.remove("armed"); b.textContent = tr("Bannen"); };
   return b;
 }
 
@@ -206,7 +221,7 @@ $("tb-resize").onpointerdown = (e) => { if (!e.button) winAction("resize-top"); 
 function showMaximized() {
   const max = outerWidth >= screen.availWidth && outerHeight >= screen.availHeight, b = document.querySelector("[data-win=max]");
   document.body.classList.toggle("maximized", max);
-  b.title = max ? "Verkleinern" : "Maximieren";
+  b.title = max ? tr("Verkleinern") : tr("Maximieren");
   b.setAttribute("aria-label", b.title);
 }
 addEventListener("resize", showMaximized);
@@ -239,18 +254,18 @@ function strike(room, test, note) {
 }
 
 /* ---------- Mod-Aktionen ---------- */
-const length = (min) => min >= 1440 ? `${+(min / 1440).toFixed(1)} T` : min >= 60 ? `${+(min / 60).toFixed(1)} Std` : min >= 1 ? `${+min.toFixed(1)} min` : `${Math.round(min * 60)} s`;
+const length = (min) => min >= 1440 ? tr("{0} T", +(min / 1440).toFixed(1)) : min >= 60 ? tr("{0} Std", +(min / 60).toFixed(1)) : min >= 1 ? `${+min.toFixed(1)} min` : `${Math.round(min * 60)} s`;
 async function act(action, m, extra = {}) {
   const r = m.room, p = r.platform;
-  if (!prefs.mod) { toast("Der Mod-Modus ist aus. Oben neben den Einstellungen einschalten.", true); return false; }
-  if (r.closed) { toast("Diese Nachricht gehört zu einem anderen Streamer.", true); return false; }
-  if (!state.users[p]) { toast(`Zum Moderieren erst bei ${LABEL[p]} anmelden (Einstellungen).`, true); return false; }
-  if (!r.id) { toast(`${LABEL[p]}-Kanal ist noch nicht verbunden.`, true); return false; }
+  if (!prefs.mod) { toast(tr("Der Mod-Modus ist aus. Oben neben den Einstellungen einschalten."), true); return false; }
+  if (r.closed) { toast(tr("Diese Nachricht gehört zu einem anderen Streamer."), true); return false; }
+  if (!state.users[p]) { toast(tr("Zum Moderieren erst bei {0} anmelden (Einstellungen).", LABEL[p]), true); return false; }
+  if (!r.id) { toast(tr("{0}-Kanal ist noch nicht verbunden.", LABEL[p]), true); return false; }
   try {
     await api("/api/mod", { platform: p, action, channel: r.id, user: m.userId, message: m.id, ...extra });
     toast({
-      delete: `Nachricht von ${m.name} gelöscht`, ban: `${m.name} gebannt`, unban: `${m.name} entsperrt`,
-      timeout: `${m.name}: ${length(extra.minutes || 0)} Timeout`, warn: `${m.name} verwarnt`,
+      delete: tr("Nachricht von {0} gelöscht", m.name), ban: tr("{0} gebannt", m.name), unban: tr("{0} entsperrt", m.name),
+      timeout: `${m.name}: ${length(extra.minutes || 0)} Timeout`, warn: tr("{0} verwarnt", m.name),
     }[action] + ` (${LABEL[p]})`);
     return true;
   } catch (e) { toast(e.message, true); return false; }
@@ -261,7 +276,7 @@ function modlog(room, text, user, secret) {
   $("modlog").querySelector(".empty")?.remove();
   const row = el("div", { class: "entry " + room.platform }, el("time", {}, clock(Date.now()) + " "), text);
   if (secret) row.append(el("span", { class: "private" }, ": " + secret));
-  if (user) row.append(el("button", { class: "modonly", onclick: async (e) => { const b = e.target; b.disabled = true; if (await act("unban", user)) b.remove(); else b.disabled = false; } }, "Aufheben"));
+  if (user) row.append(el("button", { class: "modonly", onclick: async (e) => { const b = e.target; b.disabled = true; if (await act("unban", user)) b.remove(); else b.disabled = false; } }, tr("Aufheben")));
   $("modlog").prepend(row);
   while ($("modlog").children.length > 200) $("modlog").lastChild.remove();
 }
@@ -270,26 +285,26 @@ function openCard(m) {
   card = { room: m.room, platform: m.platform, userId: m.userId, name: m.name };
   const c = $("card"), who = card;
   c.className = m.platform; c.hidden = false; showSide();
-  const reason = el("input", { placeholder: "Grund (optional)", maxLength: m.platform === "kick" ? 100 : 500 });
-  reason.setAttribute("aria-label", "Grund");
+  const reason = el("input", { placeholder: tr("Grund (optional)"), maxLength: m.platform === "kick" ? 100 : 500 });
+  reason.setAttribute("aria-label", tr("Grund"));
   const to = (label, minutes) => el("button", { onclick: () => act("timeout", who, { minutes, reason: reason.value }) }, label);
   c.replaceChildren(
-    el("div", { class: "head" }, el("b", {}, logo(m.platform), m.name), el("button", { onclick: closeCard }, "Schließen")),
+    el("div", { class: "head" }, el("b", {}, logo(m.platform), m.name), el("button", { onclick: closeCard }, tr("Schließen"))),
     el("p", { class: "hint" }, LABEL[m.platform] + (m.badges?.length ? ", " + m.badges.join(", ") : "")),
     el("div", { class: "modonly" }, reason,
-    el("div", { class: "chips" }, to("1 min", 1), to("10 min", 10), to("1 Std", 60), to("1 Tag", 1440), to("7 Tage", 10080),
+    el("div", { class: "chips" }, to("1 min", 1), to("10 min", 10), to(tr("1 Std"), 60), to(tr("1 Tag"), 1440), to(tr("7 Tage"), 10080),
       m.platform === "twitch" ? el("button", { onclick: () => {
-        if (!reason.value.trim()) { toast("Für eine Verwarnung bitte einen Grund eintragen.", true); reason.focus(); } else act("warn", who, { reason: reason.value });
-      } }, "Verwarnen") : null,
+        if (!reason.value.trim()) { toast(tr("Für eine Verwarnung bitte einen Grund eintragen."), true); reason.focus(); } else act("warn", who, { reason: reason.value });
+      } }, tr("Verwarnen")) : null,
       banButton(() => act("ban", who, { reason: reason.value })),
-      el("button", { onclick: () => act("unban", who) }, "Entsperren"))),
+      el("button", { onclick: () => act("unban", who) }, tr("Entsperren")))),
     el("div", { class: "history" }));
   renderHistory();
 }
 function closeCard() { card = null; $("card").hidden = true; showSide(); }
 function renderHistory() {
   const own = messages.filter((m) => !m.system && m.room === card.room && m.userId === card.userId).slice(-30).reverse();
-  $("card").querySelector(".history").replaceChildren(el("h2", {}, "Letzte Nachrichten"),
+  $("card").querySelector(".history").replaceChildren(el("h2", {}, tr("Letzte Nachrichten")),
     ...own.map((m) => el("p", { class: m.gone ? "gone" : "" }, el("time", {}, clock(m.time) + " "), m.text)));
 }
 
@@ -312,11 +327,11 @@ const own = { twitch: { key: "", channel: [], global: [], text: "" }, kick: { ke
 async function loadOwn(p) {
   const r = rooms[p], o = own[p], key = r && (p === "twitch" ? r.id && state.users.twitch ? r.id : "" : r.name);
   if (!key) {
-    Object.assign(o, { key: "", channel: [], global: [], text: !r ? "" : !state.users[p] ? `Für ${LABEL[p]}-Emotes erst bei ${LABEL[p]} anmelden (Einstellungen).` : "Kanal ist noch nicht verbunden." });
+    Object.assign(o, { key: "", channel: [], global: [], text: !r ? "" : !state.users[p] ? tr("Für {0}-Emotes erst bei {1} anmelden (Einstellungen).", LABEL[p], LABEL[p]) : tr("Kanal ist noch nicht verbunden.") });
     return;
   }
   if (o.key === key) return;
-  Object.assign(o, { key, channel: [], global: [], text: "Wird geladen" });
+  Object.assign(o, { key, channel: [], global: [], text: tr("Wird geladen") });
   try {
     const d = await api(p === "twitch" ? "/api/twitch/emotes?channel=" + key : "/api/kick/emotes?slug=" + encodeURIComponent(key));
     if (o.key === key) Object.assign(o, d, { text: "" });
@@ -348,7 +363,7 @@ function saveMine() {
   mineTimer = setTimeout(() => api("/api/config", { emotes: mine }).catch((e) => toast(e.message, true)), 500);
 }
 function toggleFav(e) {
-  if (!isFav(e) && mine.fav.length >= 200) { toast("Mehr als 200 Favoriten gehen nicht.", true); return; }
+  if (!isFav(e) && mine.fav.length >= 200) { toast(tr("Mehr als 200 Favoriten gehen nicht."), true); return; }
   mine = { ...mine, fav: isFav(e) ? mine.fav.filter((x) => emoteKey(x) !== emoteKey(e)) : [...mine.fav, e] };
   saveMine();
 }
@@ -358,11 +373,11 @@ function used(e) {
 }
 // Kanal-Emotes von BetterTTV gibt es nur beim jeweiligen Streamer.
 const usable = (e) => e.t === "emoji" || (e.t === "bttv" ? prefs.bttv && bttv.byCode.get(e.code)?.id === e.id : !!rooms[e.t]);
-const TABS = { fav: "Favoriten", twitch: "Twitch", kick: "Kick", bttv: "BetterTTV", emoji: "Emojis" };
+const TABS = { fav: tr("Favoriten"), twitch: "Twitch", kick: "Kick", bttv: "BetterTTV", emoji: "Emojis" };
 const HINTS = {
-  twitch: "Nachrichten mit Twitch-Emotes gehen nur an Twitch.",
-  kick: "Nachrichten mit Kick-Emotes gehen nur an Kick.",
-  bttv: "Das Bild sieht nur, wer BetterTTV oder MultiChat nutzt. Für andere steht dort der Name.",
+  twitch: tr("Nachrichten mit Twitch-Emotes gehen nur an Twitch."),
+  kick: tr("Nachrichten mit Kick-Emotes gehen nur an Kick."),
+  bttv: tr("Das Bild sieht nur, wer BetterTTV oder MultiChat nutzt. Für andere steht dort der Name."),
 };
 let emoteTab = "";
 function showEmotes() {
@@ -378,13 +393,13 @@ function showEmotes() {
   }));
   const button = (t, x) => {
     const e = { t, id: x.id || "", code: x.code, lock: x.lock || "" }, ok = usable(e);
-    const title = e.code + (e.lock ? ` (${e.lock})` : "") + (ok ? "" : " (gibt es bei diesem Streamer nicht)");
+    const title = e.code + (e.lock ? ` (${tr(e.lock)})` : "") + (ok ? "" : tr(" (gibt es bei diesem Streamer nicht)"));
     const pic = t === "emoji" ? e.code : t === "bttv" ? emoteImg(e) : el("img", { src: EMOTE_URL[t](e), alt: e.code, loading: "lazy" });
     const b = el("button", { type: "button", class: "emote", title, disabled: !ok, onclick: () => insertEmote(t, e) }, pic);
     b.setAttribute("aria-label", title);
     const star = el("button", { type: "button", class: "star", tabIndex: -1 }, "★");
     const cell = el("div", { class: "cell" + (e.lock ? " locked" : "") }, b, star);
-    const mark = () => { const on = isFav(e); cell.classList.toggle("fav", on); star.title = on ? "Aus Favoriten entfernen" : "Zu Favoriten"; star.setAttribute("aria-label", `${e.code}: ${star.title}`); };
+    const mark = () => { const on = isFav(e); cell.classList.toggle("fav", on); star.title = on ? tr("Aus Favoriten entfernen") : tr("Zu Favoriten"); star.setAttribute("aria-label", `${e.code}: ${star.title}`); };
     const flip = () => { toggleFav(e); if (emoteTab === "fav" && !q) showEmotes(); else for (const c of document.querySelectorAll("#emote-list .cell")) c.mark(); };
     cell.mark = mark; mark();
     star.onclick = flip;
@@ -395,18 +410,18 @@ function showEmotes() {
     const found = q ? list.filter((e) => e.code.toLowerCase().includes(q)) : list;
     return found.length ? [el("h2", {}, title), el("div", { class: "grid" + cls }, ...found.map((e) => button(t, e)))] : [];
   };
-  const recent = (t) => q ? [] : group(t, "Zuletzt verwendet", mine.recent[t].filter(usable).slice(0, 7), " row");
-  const streamer = state.streamers.find((x) => x.id === state.active)?.name || "Kanal";
+  const recent = (t) => q ? [] : group(t, tr("Zuletzt verwendet"), mine.recent[t].filter(usable).slice(0, 7), " row");
+  const streamer = state.streamers.find((x) => x.id === state.active)?.name || tr("Kanal");
   const body = (q ? tabs : [emoteTab]).flatMap((t) => { // Suche geht ueber alle Kategorien
     if (t === "fav") return q ? [] : mine.fav.length ? Object.keys(TABS).flatMap((k) => group(k, TABS[k], mine.fav.filter((e) => e.t === k)))
-      : [el("p", { class: "empty" }, "Noch keine Favoriten. Fahr mit der Maus über ein Emote und klick auf den Stern, oder klick es mit der rechten Maustaste an.")];
-    if (t === "emoji") return q ? [] : [...recent(t), ...group(t, "Alle Emojis", EMOJI.map((code) => ({ code })))];
+      : [el("p", { class: "empty" }, tr("Noch keine Favoriten. Fahr mit der Maus über ein Emote und klick auf den Stern, oder klick es mit der rechten Maustaste an."))];
+    if (t === "emoji") return q ? [] : [...recent(t), ...group(t, tr("Alle Emojis"), EMOJI.map((code) => ({ code })))];
     const src = t === "bttv" ? bttv : own[t], pre = q ? TABS[t] + ": " : "";
-    return [...recent(t), ...group(t, pre + `Von ${streamer}`, src.channel), ...group(t, pre + "Für alle", src.global),
+    return [...recent(t), ...group(t, pre + tr("Von {0}", streamer), src.channel), ...group(t, pre + tr("Für alle"), src.global),
       ...(!q && src.text ? [el("p", { class: "empty" }, src.text)] : [])];
   });
-  $("emote-list").replaceChildren(...(body.length ? body : [el("p", { class: "empty" }, "Kein Emote gefunden.")]));
-  const locked = own[emoteTab]?.channel.some((e) => e.lock) ? " Gelber Punkt: nur mit Abo, Follow oder Bits." : "";
+  $("emote-list").replaceChildren(...(body.length ? body : [el("p", { class: "empty" }, tr("Kein Emote gefunden."))]));
+  const locked = own[emoteTab]?.channel.some((e) => e.lock) ? tr(" Gelber Punkt: nur mit Abo, Follow oder Bits.") : "";
   $("emote-hint").textContent = q ? "" : (HINTS[emoteTab] || "") + locked;
   $("emote-hint").hidden = !$("emote-hint").textContent;
 }
@@ -420,7 +435,7 @@ function showTarget() {
   const t = $("target"), p = emotePlatform(), force = reply?.platform || p;
   t.value = force || wanted;
   t.disabled = !!force;
-  t.title = p ? `Enthält ein ${LABEL[p]}-Emote, geht deshalb nur an ${LABEL[p]}` : "";
+  t.title = p ? tr("Enthält ein {0}-Emote, geht deshalb nur an {1}", LABEL[p], LABEL[p]) : "";
   // Senden in der Farbe der Plattform. Hat der Streamer nur eine, geht auch "An beide" nur dorthin.
   const one = PLATFORMS.filter((x) => rooms[x] && (t.value === "both" || t.value === x));
   $("send").className = "primary " + (one.length === 1 ? one[0] : "");
@@ -430,9 +445,9 @@ $("text").addEventListener("input", showTarget);
 function insertEmote(tab, e) {
   const t = $("text"), a = t.value.slice(0, t.selectionStart), b = t.value.slice(t.selectionEnd), code = e.code;
   const p = PLATFORMS.includes(tab) ? tab : "", bound = reply?.platform || emotePlatform();
-  if (p && bound && bound !== p) { toast(reply ? `Die Antwort geht an ${LABEL[bound]}, dort gibt es keine ${LABEL[p]}-Emotes.` : "Twitch- und Kick-Emotes gehen nicht zusammen in eine Nachricht.", true); return; }
+  if (p && bound && bound !== p) { toast(reply ? tr("Die Antwort geht an {0}, dort gibt es keine {1}-Emotes.", LABEL[bound], LABEL[p]) : tr("Twitch- und Kick-Emotes gehen nicht zusammen in eine Nachricht."), true); return; }
   const add = (a && !/\s$/.test(a) ? " " : "") + code + (/^\s/.test(b) ? "" : " ");
-  if ((a + add + b).length > t.maxLength) { toast("Die Nachricht ist schon zu lang.", true); return; }
+  if ((a + add + b).length > t.maxLength) { toast(tr("Die Nachricht ist schon zu lang."), true); return; }
   if (p) picked.set(code, { p, send: p === "kick" ? `[emote:${e.id}:${code}]` : code });
   else if (!words(t.value).includes(code)) picked.delete(code); // gleicher Name, diesmal von BetterTTV
   t.value = a + add + b;
@@ -464,13 +479,13 @@ function showSide() {
   document.body.classList.toggle("nomod", !prefs.mod);
   b.hidden = !prefs.mod;
   mod.setAttribute("aria-pressed", prefs.mod);
-  mod.title = prefs.mod ? "Mod-Modus ist an. Klick blendet alle Mod-Werkzeuge aus" : "Mod-Modus ist aus. Klick blendet die Mod-Werkzeuge ein";
-  mod.setAttribute("aria-label", "Mod-Modus");
-  $("modtext").textContent = prefs.mod ? "Mod an" : "Mod aus";
+  mod.title = prefs.mod ? tr("Mod-Modus ist an. Klick blendet alle Mod-Werkzeuge aus") : tr("Mod-Modus ist aus. Klick blendet die Mod-Werkzeuge ein");
+  mod.setAttribute("aria-label", tr("Mod-Modus"));
+  $("modtext").textContent = prefs.mod ? tr("Mod an") : tr("Mod aus");
   document.querySelector("main").classList.toggle("noside", hidden);
   if (!dragging) setSide(prefs.side_width);
   b.setAttribute("aria-expanded", !hidden);
-  b.title = hidden ? "Seitenleiste einblenden" : "Seitenleiste ausblenden";
+  b.title = hidden ? tr("Seitenleiste einblenden") : tr("Seitenleiste ausblenden");
   b.setAttribute("aria-label", b.title);
 }
 function setSide(px) {
@@ -517,7 +532,7 @@ function setReply(m) {
   reply = m;
   showTarget();
   $("replying").hidden = false;
-  $("replying").replaceChildren(`Antwort an ${m.name} (${LABEL[m.platform]}) `, el("button", { type: "button", onclick: clearReply }, "Abbrechen"));
+  $("replying").replaceChildren(tr("Antwort an {0} ({1}) ", m.name, LABEL[m.platform]), el("button", { type: "button", onclick: clearReply }, tr("Abbrechen")));
   $("text").focus();
 }
 function clearReply() { reply = null; showTarget(); $("replying").hidden = true; }
@@ -525,14 +540,14 @@ function clearReply() { reply = null; showTarget(); $("replying").hidden = true;
 $("composer").onsubmit = async (e) => {
   e.preventDefault();
   const text = $("text").value.trim(), t = $("target").value, bound = emotePlatform();
-  if (bound && reply && reply.platform !== bound) { toast(`Die Antwort geht an ${LABEL[reply.platform]}, die Nachricht enthält aber ein ${LABEL[bound]}-Emote.`, true); return; }
+  if (bound && reply && reply.platform !== bound) { toast(tr("Die Antwort geht an {0}, die Nachricht enthält aber ein {1}-Emote.", LABEL[reply.platform], LABEL[bound]), true); return; }
   const content = words(text).map((w) => picked.get(w)?.send ?? w).join("");
   if (!text) return;
-  if (text.startsWith("/")) { toast("Befehle wie /ban gehen hier nicht. Klick auf den Namen oder die Nachricht.", true); return; }
+  if (text.startsWith("/")) { toast(tr("Befehle wie /ban gehen hier nicht. Klick auf den Namen oder die Nachricht."), true); return; }
   const to = (t === "both" ? PLATFORMS : [t]).map((p) => rooms[p]).filter(Boolean);
   const out = to.filter((r) => !state.users[r.platform] || !r.id);
-  if (out.length || !to.length) { toast(`Nicht gesendet: ${out.map((r) => LABEL[r.platform]).join(" und ") || "Kein Kanal"} nicht angemeldet oder verbunden.`, true); return; }
-  if (content.length > 500) { toast("Mit den Emotes ist die Nachricht zu lang.", true); return; }
+  if (out.length || !to.length) { toast(tr("Nicht gesendet: {0} nicht angemeldet oder verbunden.", out.map((r) => LABEL[r.platform]).join(tr(" und ")) || tr("Kein Kanal")), true); return; }
+  if (content.length > 500) { toast(tr("Mit den Emotes ist die Nachricht zu lang."), true); return; }
   const replyId = reply?.id;
   openPicker(false);
   $("text").value = "";
@@ -552,7 +567,7 @@ const MODES = {
 };
 for (const b of document.querySelectorAll("[data-mode]")) b.onclick = async () => {
   const r = rooms.twitch, key = b.dataset.mode;
-  if (!state.users.twitch || !r?.id) { toast("Dafür bei Twitch anmelden und einen Kanal eintragen.", true); return; }
+  if (!state.users.twitch || !r?.id) { toast(tr("Dafür bei Twitch anmelden und einen Kanal eintragen."), true); return; }
   try { await api("/api/mod", { platform: "twitch", action: "settings", channel: r.id, settings: MODES[key](!r.modes[key]) }); }
   catch (e) { toast(e.message, true); }
 };
@@ -570,14 +585,14 @@ function connect(room, url, onopen, ondata) {
   const platform = room.platform;
   let ws, timer, stopped = false, wait = 1000, last = Date.now();
   const open = () => {
-    setRoom(room, { live: false, text: "verbindet" });
+    setRoom(room, { live: false, text: tr("verbindet") });
     ws = new WebSocket(url);
     last = Date.now();
     ws.onopen = () => onopen(ws);
     ws.onmessage = (e) => { last = Date.now(); wait = 1000; try { ondata(e.data, ws); } catch (err) { console.error(platform, err); } };
     ws.onclose = () => {
       if (stopped) return;
-      setRoom(room, { live: false, text: "getrennt, verbindet neu" });
+      setRoom(room, { live: false, text: tr("getrennt, verbindet neu") });
       timer = setTimeout(open, wait); wait = Math.min(wait * 2, 30000);
     };
   };
@@ -594,15 +609,15 @@ function header() {
   for (const p of PLATFORMS) {
     const r = rooms[p], u = state.users[p], c = $("conn-" + p);
     c.classList.toggle("off", !r?.live);
-    const role = !u ? "nur lesen" : prefs.stream ? "angemeldet" : r?.mod === false ? `${u}, hier kein Mod` : `als ${u}`;
+    const role = !u ? tr("nur lesen") : prefs.stream ? tr("angemeldet") : r?.mod === false ? tr("{0}, hier kein Mod", u) : tr("als {0}", u);
     c.title = r ? `${LABEL[p]}: ${r.name}` : ""; // falls der Name abgeschnitten ist
     c.replaceChildren(el("b", {}, logo(p), r ? `${LABEL[p]}: ${r.name}` : LABEL[p]),
-      el("small", {}, r ? `${r.live ? "live verbunden" : r.text}, ${role}` : "kein Kanal eingetragen"));
+      el("small", {}, r ? `${r.live ? tr("live verbunden") : r.text}, ${role}` : tr("kein Kanal eingetragen")));
   }
 }
 
 function openRoom(platform, name) {
-  const room = rooms[platform] = { platform, name, id: null, live: false, text: "verbindet", modes: {}, mod: null, stop: null, closed: false };
+  const room = rooms[platform] = { platform, name, id: null, live: false, text: tr("verbindet"), modes: {}, mod: null, stop: null, closed: false };
   (platform === "twitch" ? startTwitch : startKick)(room);
 }
 function closeRoom(platform) {
@@ -630,7 +645,7 @@ function syncRooms(old, next) {
   if (other) setEmotes([], bttv.global);
   if (other || !next.channels.twitch) loadEmotes(); // Kanal-Emotes folgen, sobald Twitch die Kanal-ID nennt
   if (other) { // anderer Streamer: nichts vom vorigen stehen lassen
-    $("modlog").replaceChildren(el("p", { class: "empty" }, "Bans, Timeouts und gelöschte Nachrichten erscheinen hier."));
+    $("modlog").replaceChildren(el("p", { class: "empty" }, tr("Bans, Timeouts und gelöschte Nachrichten erscheinen hier.")));
     $("search").value = ""; $("text").value = ""; picked.clear(); wanted = "both"; showTarget(); openPicker(false);
     paused = false; unseen = 0; refilter();
   }
@@ -640,7 +655,7 @@ function syncRooms(old, next) {
 const MANAGE = "+";
 function showStreamers() {
   const s = $("streamer");
-  s.replaceChildren(...state.streamers.map((x) => el("option", { value: x.id }, x.name)), el("option", { value: MANAGE }, "Streamer hinzufügen …"));
+  s.replaceChildren(...state.streamers.map((x) => el("option", { value: x.id }, x.name)), el("option", { value: MANAGE }, tr("Streamer hinzufügen …")));
   s.value = state.active ?? MANAGE;
   s.hidden = !state.streamers.length;
 }
@@ -702,7 +717,7 @@ function onTwitch(line, ws, room) {
       let text = m.text, emotes = t.emotes;
       const me = /^\x01ACTION (.*)\x01$/.exec(text); if (me) text = me[1];
       const badges = [...new Set((t.badges || "").split(",").map((b) => TWITCH_BADGES[b.split("/")[0]]).filter(Boolean))];
-      if (t["first-msg"] === "1") badges.push("Erste Nachricht");
+      if (t["first-msg"] === "1") badges.push(tr("Erste Nachricht"));
       if (t["source-room-id"] && t["source-room-id"] !== t["room-id"]) badges.push("Shared Chat");
       push({ room, id: t.id, userId: t["user-id"], name: t["display-name"] || m.prefix.split("!")[0],
         color: t.color, badges, text, parts: twitchParts(text, emotes), time: +t["tmi-sent-ts"] || Date.now(),
@@ -713,13 +728,13 @@ function onTwitch(line, ws, room) {
     case "NOTICE": if (/suspend|exist/i.test(m.text)) setRoom(room, { live: false, text: m.text }); break;
     case "CLEARMSG": {
       const x = byId.get("twitch" + t["target-msg-id"]);
-      strike(room, (y) => y === x, "gelöscht");
-      modlog(room, `Nachricht von ${t.login} gelöscht`, null, m.text); break;
+      strike(room, (y) => y === x, tr("gelöscht"));
+      modlog(room, tr("Nachricht von {0} gelöscht", t.login), null, m.text); break;
     }
     case "CLEARCHAT": {
       const id = t["target-user-id"];
-      if (!id) { strike(room, () => true, "geleert"); modlog(room, "Chat geleert"); break; }
-      const d = +t["ban-duration"], what = d ? `Timeout ${length(d / 60)}` : "gebannt";
+      if (!id) { strike(room, () => true, tr("geleert")); modlog(room, tr("Chat geleert")); break; }
+      const d = +t["ban-duration"], what = d ? `Timeout ${length(d / 60)}` : tr("gebannt");
       strike(room, (y) => y.userId === id, what);
       modlog(room, `${m.text}: ${what}`, { room, platform: "twitch", userId: id, name: m.text });
     }
@@ -758,7 +773,7 @@ function onKick(raw, ws, info, room) {
       break;
     case "pusher_internal:subscription_succeeded": setRoom(room, { live: true }); break;
     case "pusher:error": // Schluessel abgelaufen: Zugang neu holen statt denselben zu wiederholen
-      if (d.code >= 4000 && d.code < 4100) { room.stop?.(); room.stop = null; setRoom(room, { live: false, text: "holt neuen Zugang" }); setTimeout(() => startKick(room), 15000); }
+      if (d.code >= 4000 && d.code < 4100) { room.stop?.(); room.stop = null; setRoom(room, { live: false, text: tr("holt neuen Zugang") }); setTimeout(() => startKick(room), 15000); }
       break;
     case "pusher:ping": ws.send('{"event":"pusher:pong","data":{}}'); break;
     case "ChatMessageEvent": {
@@ -771,25 +786,25 @@ function onKick(raw, ws, info, room) {
     case "MessageDeletedEvent": {
       const x = byId.get("kick" + d.message?.id);
       if (x?.gone) break;
-      strike(room, (y) => y === x, "gelöscht");
-      modlog(room, x ? `Nachricht von ${x.name} gelöscht` : "Nachricht gelöscht", null, x?.text); break;
+      strike(room, (y) => y === x, tr("gelöscht"));
+      modlog(room, x ? tr("Nachricht von {0} gelöscht", x.name) : tr("Nachricht gelöscht"), null, x?.text); break;
     }
     case "UserBannedEvent": {
       const min = d.duration || (Date.parse(d.expires_at) - Date.now()) / 60000;
-      const what = d.permanent || !(min > 0) ? "gebannt" : `Timeout ${length(Math.max(1, Math.round(min)))}`;
+      const what = d.permanent || !(min > 0) ? tr("gebannt") : `Timeout ${length(Math.max(1, Math.round(min)))}`;
       strike(room, (y) => y.userId === String(d.user.id), what);
-      modlog(room, `${d.user.username}: ${what}${d.banned_by?.username ? " durch " + d.banned_by.username : ""}`, user(d.user)); break;
+      modlog(room, `${d.user.username}: ${what}${d.banned_by?.username ? tr(" durch ") + d.banned_by.username : ""}`, user(d.user)); break;
     }
-    case "UserUnbannedEvent": modlog(room, `${d.user.username} entsperrt${d.unbanned_by?.username ? " durch " + d.unbanned_by.username : ""}`); break;
-    case "ChatroomClearEvent": strike(room, () => true, "geleert"); modlog(room, "Chat geleert"); break;
-    case "SubscriptionEvent": system(room, `${d.username} hat abonniert${d.months ? ` (${d.months} Monate)` : ""}`); break;
-    case "GiftedSubscriptionsEvent": system(room, `${d.gifter_username} verschenkt ${d.gifted_usernames?.length || ""} Subs`); break;
-    case "StreamHostEvent": system(room, `${d.host_username} hostet mit ${d.number_viewers} Zuschauern`); break;
+    case "UserUnbannedEvent": modlog(room, tr("{0} entsperrt{1}", d.user.username, d.unbanned_by?.username ? tr(" durch ") + d.unbanned_by.username : "")); break;
+    case "ChatroomClearEvent": strike(room, () => true, tr("geleert")); modlog(room, tr("Chat geleert")); break;
+    case "SubscriptionEvent": system(room, tr("{0} hat abonniert{1}", d.username, d.months ? tr(" ({0} Monate)", d.months) : "")); break;
+    case "GiftedSubscriptionsEvent": system(room, tr("{0} verschenkt {1} Subs", d.gifter_username, d.gifted_usernames?.length || "")); break;
+    case "StreamHostEvent": system(room, tr("{0} hostet mit {1} Zuschauern", d.host_username, d.number_viewers)); break;
   }
 }
 async function startKick(room) {
   if (room.closed) return;
-  setRoom(room, { id: null, live: false, text: "verbindet" });
+  setRoom(room, { id: null, live: false, text: tr("verbindet") });
   try {
     const info = await api("/api/kick/channel?slug=" + encodeURIComponent(room.name));
     if (room.closed) return;
@@ -797,7 +812,7 @@ async function startKick(room) {
     room.stop = connect(room, info.socket, () => {}, (data, ws) => onKick(data, ws, info, room));
   } catch (e) {
     setRoom(room, { text: e.message });
-    if (!/nicht gefunden/.test(e.message)) setTimeout(() => startKick(room), 20000);
+    if (!/nicht gefunden|not found/.test(e.message)) setTimeout(() => startKick(room), 20000);
   }
 }
 
@@ -853,7 +868,7 @@ function showVideo() {
   $("player").hidden = $("vsplit").hidden = $("chatpos").hidden = !ch;
   $("player").replaceChildren();
   showIcons();
-  if (p && !ch) toast(`Kein ${LABEL[p]}-Kanal eingetragen.`, true);
+  if (p && !ch) toast(tr("Kein {0}-Kanal eingetragen.", LABEL[p]), true);
   if (!ch) return;
   const f = el("iframe", { allow: "autoplay; fullscreen", title: "Stream", src: p === "twitch"
     ? `https://player.twitch.tv/?channel=${encodeURIComponent(ch)}&parent=localhost&muted=true`
@@ -872,7 +887,7 @@ function applyState(next) {
   Object.assign(prefs, next.prefs);
   document.body.classList.toggle("stream", prefs.stream);
   $("stream").setAttribute("aria-pressed", prefs.stream);
-  $("stream").textContent = "Streaming-Modus: " + (prefs.stream ? "an" : "aus");
+  $("stream").textContent = prefs.stream ? tr("Streaming-Modus: an") : tr("Streaming-Modus: aus");
   if (!$("setup").open) showDesign(prefs);
   else if (wasStream !== prefs.stream) { showPrivate(); previewDesign(); }
   showSide(); showLayout();
@@ -886,17 +901,17 @@ function showLogins() {
   for (const p of ["twitch", "kick"]) {
     const u = state.users[p], dot = document.querySelector(`[data-tab=${p}] .dot`);
     dot.classList.toggle("on", !!u);
-    dot.title = u ? "angemeldet" : "nicht angemeldet";
+    dot.title = u ? tr("angemeldet") : tr("nicht angemeldet");
     $("login-" + p).replaceChildren(...(u
-      ? [el("span", {}, prefs.stream ? "Angemeldet (Konto ausgeblendet)" : `Angemeldet als ${u}`), el("button", { type: "button", onclick: async () => { try { applyState(await api("/api/logout", { platform: p })); } catch (e) { alertIn(e.message); } } }, "Abmelden")]
-      : [el("span", {}, "Nicht angemeldet, nur mitlesen"), el("button", { type: "button", disabled: prefs.stream, onclick: p === "twitch" ? loginTwitch : loginKick }, `Bei ${LABEL[p]} anmelden`)]));
+      ? [el("span", {}, prefs.stream ? tr("Angemeldet (Konto ausgeblendet)") : tr("Angemeldet als {0}", u)), el("button", { type: "button", onclick: async () => { try { applyState(await api("/api/logout", { platform: p })); } catch (e) { alertIn(e.message); } } }, tr("Abmelden"))]
+      : [el("span", {}, tr("Nicht angemeldet, nur mitlesen")), el("button", { type: "button", disabled: prefs.stream, onclick: p === "twitch" ? loginTwitch : loginKick }, tr("Bei {0} anmelden", LABEL[p]))]));
   }
 }
 /* Design: Vorschau sofort, ohne Speichern beim Schliessen zurueck */
 const ACCENTS = { Lila: "#a970ff", Blau: "#4aa3ff", Türkis: "#2dd4bf", Grün: "#53fc18", Gelb: "#ffbf47", Orange: "#ff8f4d", Rot: "#ff5c6c", Pink: "#ff6ec7" };
 for (const [name, color] of Object.entries(ACCENTS)) {
-  const b = el("button", { type: "button", class: "swatch", title: name, onclick: () => { f.accent.value = color; previewDesign(); } });
-  b.dataset.color = color; b.style.background = color; b.setAttribute("aria-label", name);
+  const b = el("button", { type: "button", class: "swatch", title: tr(name), onclick: () => { f.accent.value = color; previewDesign(); } });
+  b.dataset.color = color; b.style.background = color; b.setAttribute("aria-label", tr(name));
   $("accents").querySelector(".custom").before(b);
 }
 const design = () => ({ theme: f.theme.value, accent: f.accent.value, name_colors: f.name_colors.checked, zebra: f.zebra.checked,
@@ -923,13 +938,13 @@ const PRIVATE = ["words", "twitch_client_id", "kick_client_id", "kick_client_sec
 function showPrivate() {
   for (const k of ["twitch", "kick"]) { f[k + "_client_id"].value = state.setup[k + "_client_id"] || ""; }
   f.kick_client_secret.value = "";
-  f.kick_client_secret.placeholder = state.setup.kick_has_secret ? "gespeichert" : "";
+  f.kick_client_secret.placeholder = state.setup.kick_has_secret ? tr("gespeichert") : "";
   f.words.value = prefs.words;
   // Im Streaming-Modus kommen private Werte gar nicht erst ins Formular.
   for (const k of PRIVATE) {
     f[k].disabled = prefs.stream;
-    if (prefs.stream) { f[k].value = ""; f[k].placeholder = "ausgeblendet"; }
-    else if (k !== "kick_client_secret") f[k].placeholder = k === "words" ? "z. B. dein Name" : "";
+    if (prefs.stream) { f[k].value = ""; f[k].placeholder = tr("ausgeblendet"); }
+    else if (k !== "kick_client_secret") f[k].placeholder = k === "words" ? tr("z. B. dein Name") : "";
   }
   $("stream-note").hidden = !prefs.stream;
 }
@@ -942,10 +957,10 @@ function showDraft() {
       i.dataset.key = key;
       return el("label", { class: key }, el("span", {}, PLATFORMS.includes(key) ? logo(key) : null, label), i);
     };
-    const del = el("button", { type: "button", onclick: () => { draft = draft.filter((y) => y !== x); askSave(false); showDraft(); } }, "Entfernen");
-    del.setAttribute("aria-label", `${x.name || "Neuen Streamer"} entfernen`);
+    const del = el("button", { type: "button", onclick: () => { draft = draft.filter((y) => y !== x); askSave(false); showDraft(); } }, tr("Entfernen"));
+    del.setAttribute("aria-label", tr("{0} entfernen", x.name || tr("Neuen Streamer")));
     return el("li", { class: x.id && x.id === state.active ? "now" : "" },
-      field("name", "Name", "z. B. dein Kumpel"), field("twitch", "Twitch", "Name oder Link"), field("kick", "Kick", "Name oder Link"), del);
+      field("name", "Name", tr("z. B. ein Streamer")), field("twitch", "Twitch", tr("Name oder Link")), field("kick", "Kick", tr("Name oder Link")), del);
   }));
 }
 const cleanDraft = () => draft.map((x) => ({ ...x, name: x.name.trim(), twitch: channelName(x.twitch), kick: channelName(x.kick) }));
@@ -958,7 +973,7 @@ $("add-streamer").onclick = addStreamer;
 function openSetup(tab = "channels") {
   draft = structuredClone(state.streamers); showDraft();
   showPrivate();
-  f.hover.checked = prefs.hover; f.bttv.checked = prefs.bttv; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos;
+  f.lang.value = LANG; f.hover.checked = prefs.hover; f.bttv.checked = prefs.bttv; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos;
   f.theme.value = prefs.theme; f.accent.value = prefs.accent; f.name_colors.checked = prefs.name_colors; f.zebra.checked = prefs.zebra;
   f.font.value = prefs.font; f.frost.value = prefs.frost; f.tint.value = prefs.tint;
   previewDesign();
@@ -973,7 +988,7 @@ function openSetup(tab = "channels") {
 }
 async function saveSetup() {
   applyState(await api("/api/config", {
-    hover: f.hover.checked, bttv: f.bttv.checked, side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, ...design(),
+    lang: f.lang.value, hover: f.hover.checked, bttv: f.bttv.checked, side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, ...design(),
     streamers: cleanDraft(),
     ...Object.fromEntries(PRIVATE.filter((k) => !f[k].disabled).map((k) => [k, f[k].value])),
   }));
@@ -1000,7 +1015,7 @@ $("setup").addEventListener("cancel", (e) => { e.preventDefault(); closeSetup();
 $("ask-no").onclick = () => $("setup").close();
 form.addEventListener("input", () => askSave(false));
 $("accents").addEventListener("click", () => askSave(false));
-form.onsubmit = async (e) => { e.preventDefault(); try { await saveSetup(); $("setup").close(); } catch (err) { askSave(false); alertIn(err.message); } };
+form.onsubmit = async (e) => { e.preventDefault(); try { await saveSetup(); $("setup").close(); if (prefs.lang !== LANG) location.reload(); } catch (err) { askSave(false); alertIn(err.message); } };
 // Toasts liegen hinter dem Dialog, darum Fehler im Dialog zeigen.
 let alertTimer;
 function alertIn(text) {
@@ -1013,10 +1028,10 @@ async function loginTwitch() {
   try {
     await saveSetup();
     const d = await api("/api/twitch/login", {});
-    $("login-twitch").replaceChildren(el("span", {}, `Code: ${d.code}`), el("button", { type: "button", class: "primary", onclick: () => window.open(d.url, "_blank", "noopener") }, "Twitch öffnen und bestätigen"));
+    $("login-twitch").replaceChildren(el("span", {}, `Code: ${d.code}`), el("button", { type: "button", class: "primary", onclick: () => window.open(d.url, "_blank", "noopener") }, tr("Twitch öffnen und bestätigen")));
     const poll = async () => {
       try {
-        if ((await api("/api/twitch/poll", {})).done) { applyState(await api("/api/status")); toast("Twitch ist verbunden"); }
+        if ((await api("/api/twitch/poll", {})).done) { applyState(await api("/api/status")); toast(tr("Twitch ist verbunden")); }
         else setTimeout(poll, d.interval * 1000);
       } catch (e) { alertIn(e.message); showLogins(); }
     };
@@ -1026,8 +1041,8 @@ async function loginTwitch() {
 async function loginKick() {
   try {
     await saveSetup();
-    if (!state.setup.kick_client_id || !state.setup.kick_has_secret) throw new Error("Zuerst Kick Client-ID und Client-Secret eintragen");
-    $("login-kick").replaceChildren(el("a", { href: "/kick/login", target: "_blank", rel: "noopener" }, "Kick öffnen und bestätigen"));
+    if (!state.setup.kick_client_id || !state.setup.kick_has_secret) throw new Error(tr("Zuerst Kick Client-ID und Client-Secret eintragen"));
+    $("login-kick").replaceChildren(el("a", { href: "/kick/login", target: "_blank", rel: "noopener" }, tr("Kick öffnen und bestätigen")));
   } catch (e) { alertIn(e.message); }
 }
 const refresh = async () => { try { const s = await api("/api/status"); if (JSON.stringify(s) !== JSON.stringify(state)) applyState(s); } catch { /* naechster Versuch folgt */ } };
@@ -1039,22 +1054,22 @@ async function checkUpdate(manual) {
   try {
     const { new: v } = await api("/api/update");
     $("update").hidden = !v;
-    if (v) $("update").textContent = `Update auf ${v}`;
-    if (manual) $("version").textContent = v ? `Version ${v} ist da. Der Knopf „Update auf ${v}“ ist jetzt oben im Fenster.` : `Version ${state.version} ist aktuell.`;
+    if (v) $("update").textContent = tr("Update auf {0}", v);
+    if (manual) $("version").textContent = v ? tr("Version {0} ist da. Der Knopf „Update auf {1}“ ist jetzt oben im Fenster.", v, v) : tr("Version {0} ist aktuell.", state.version);
   } catch (e) { if (manual) alertIn(e.message); }
 }
 $("check-update").onclick = () => checkUpdate(true);
 $("update").onclick = async () => {
   const b = $("update"), label = b.textContent;
-  b.disabled = true; b.textContent = "Update wird geladen";
+  b.disabled = true; b.textContent = tr("Update wird geladen");
   try {
     const { version } = await api("/api/update", {});
-    b.textContent = "Wird neu gestartet";
+    b.textContent = tr("Wird neu gestartet");
     const end = Date.now() + 60000;
     const wait = async () => {
       try { if ((await api("/api/status")).version === version) { location.reload(); return; } } catch { /* startet noch */ }
       if (Date.now() < end) setTimeout(wait, 1000);
-      else { toast("Neustart dauert zu lange. Bitte MultiChat selbst neu starten.", true); b.disabled = false; b.textContent = label; }
+      else { toast(tr("Neustart dauert zu lange. Bitte MultiChat selbst neu starten."), true); b.disabled = false; b.textContent = label; }
     };
     setTimeout(wait, 1500);
   } catch (e) { toast(e.message, true); b.disabled = false; b.textContent = label; }
