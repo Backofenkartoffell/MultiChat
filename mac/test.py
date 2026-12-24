@@ -10,7 +10,8 @@ import threading
 import time
 
 faulthandler.enable()
-faulthandler.dump_traceback_later(110, exit=True)
+faulthandler.dump_traceback_later(230, exit=True)
+start = time.time()
 sys.dont_write_bytecode = True
 sys.path.insert(0, sys.argv[1])
 import server  # noqa: E402
@@ -27,10 +28,15 @@ def check(name, ok, info=""):
 
 
 def scene():
-    for _ in range(60):
+    for i in range(240):
         if server.window:
             break
+        if i in (30, 100, 180):  # woran haengt es?
+            faulthandler.dump_traceback(all_threads=True)
         time.sleep(0.5)
+    check("Fenster geht auf", bool(server.window), f"nach {time.time() - start:.0f} s")
+    if not server.window:
+        return
     js, ready = server.window.evaluate_js, False
     for _ in range(80):
         time.sleep(0.5)
