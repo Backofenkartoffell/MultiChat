@@ -610,5 +610,5 @@
 "Deine Speichergrenze von {0} MB ist zu niedrig, MultiChat braucht gerade {1} MB. Der Chat könnte dadurch ruckeln.": "Your memory limit of {0} MB is too low, MultiChat needs {1} MB right now. This could make the chat stutter.",
 "Ohne Video braucht es deutlich weniger.": "Without video it needs much less.",
 "Auf {0} MB erhöhen": "Raise to {0} MB",
-"Ohne Grenze": "No limit"
+"Ignorieren": "Ignore"
 }

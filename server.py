@@ -860,7 +860,7 @@ def prefs():
     c = store.cfg
     return {"lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "muted": c.get("muted", []), "side_events": c.get("side_events", False), "hover": c.get("hover", True), "mentions": c.get("mentions", True), "insults": c.get("insults", False), "insults_tr": c.get("insults_tr", True), "suggest": c.get("suggest", True),
            "stream": c.get("stream", False), "mod": c.get("mod", True), "bttv": c.get("bttv", True),
-           "ffz": c.get("ffz", True), "seventv": c.get("seventv", True), "emote_anim": c.get("emote_anim", True), "ram": c.get("ram", 0),
+           "ffz": c.get("ffz", True), "seventv": c.get("seventv", True), "emote_anim": c.get("emote_anim", True), "ram": c.get("ram", 0), "ram_ignore": c.get("ram_ignore", 0),
            "head_hidden": c.get("head_hidden", False), "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320),
            "side_height": c.get("side_height", 35),
            "chat_pos": c.get("chat_pos", "bottom"), "video": c.get("video", ""), "on_close": c.get("on_close", "ask"), "tray": c.get("tray", True),
@@ -955,7 +955,12 @@ def post_config(p):
                 n = int(p["ram"] or 0)
             except (TypeError, ValueError, OverflowError):
                 raise ApiError(400, tr("Ungültige Größe"))
-            store.cfg["ram"] = max(RAM_MIN, min(64000, n)) if n > 0 else 0
+            n = max(RAM_MIN, min(64000, n)) if n > 0 else 0
+            if n != store.cfg.get("ram", 0):  # neue Grenze: ein ignorierter Hinweis gilt nicht mehr
+                store.cfg["ram_ignore"] = 0
+            store.cfg["ram"] = n
+        if p.get("ram_ignore") is True:
+            store.cfg["ram_ignore"] = store.cfg.get("ram", 0)
         if p.get("seen"):
             store.cfg["seen"] = installer.VERSION
         if p.get("tour") is False:

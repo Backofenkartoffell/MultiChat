@@ -87,7 +87,7 @@ async function api(path, body) {
   return d;
 }
 
-const prefs = { words: "", people: "", muted: [], side_events: false, hover: true, mentions: true, insults: false, insults_tr: true, suggest: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, emote_anim: true, ram: 0, head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
+const prefs = { words: "", people: "", muted: [], side_events: false, hover: true, mentions: true, insults: false, insults_tr: true, suggest: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, emote_anim: true, ram: 0, ram_ignore: 0, head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
 let state = { channels: {}, streamers: [], users: {}, setup: {} };
 const PLATFORMS = ["twitch", "kick", "youtube", "tiktok"];
 const WRITE = ["twitch", "kick", "youtube"]; // TikTok laesst Programme nur mitlesen
@@ -2120,7 +2120,7 @@ addEventListener("online", () => watchOnline(0));
 
 /* ---------- Arbeitsspeicher begrenzen ---------- */
 // Nur mit eingetragener Grenze. Eine harte Grenze kennt der eingebaute Browser nicht, darum wird stufenweise gespart.
-let calm = 0, over = 0, trimmed = 0, hidden = 0; // hidden: Grenze, fuer die der Hinweis weggeklickt wurde
+let calm = 0, over = 0, trimmed = 0, ramSeen = 0;
 async function watchMemory() {
   if (!prefs.ram || DOCK) { calm = over = 0; warnMemory(); return; }
   let mb;
@@ -2137,9 +2137,9 @@ async function watchMemory() {
   }
   warnMemory(mb);
 }
-// Alles gespart und trotzdem noch darueber: Dann ist die Grenze zu niedrig. Lieber frueh sagen, bevor es ruckelt.
+// Erst wenn alles gespart ist und es danach noch eine Minute lang nicht reicht, ist die Grenze wirklich zu niedrig.
 function warnMemory(mb = 0) {
-  const show = over > 2 && hidden !== prefs.ram, box = $("ram-warn");
+  const show = saver > 1 && over > 4 && prefs.ram_ignore !== prefs.ram, box = $("ram-warn");
   if (show) {
     const better = Math.ceil(mb * 1.3 / 100) * 100;
     $("ram-text").textContent = tr("Deine Speichergrenze von {0} MB ist zu niedrig, MultiChat braucht gerade {1} MB. Der Chat könnte dadurch ruckeln.", prefs.ram, mb) + ($("video").value ? " " + tr("Ohne Video braucht es deutlich weniger.") : "");
@@ -2148,9 +2148,14 @@ function warnMemory(mb = 0) {
   }
   if (box.hidden === show) box.hidden = !show;
 }
-function setLimit(mb) { over = calm = saver = 0; savePrefs({ ram: mb }); swapEmotes(); warnMemory(); }
-$("ram-free").onclick = () => setLimit(0);
-$("ram-hide").onclick = () => { hidden = prefs.ram; warnMemory(); };
+function setLimit(mb) { savePrefs({ ram: mb }); newLimit(); }
+function newLimit() { // neue Grenze, neuer Versuch
+  if (ramSeen === prefs.ram) return;
+  ramSeen = prefs.ram;
+  over = calm = saver = 0;
+  swapEmotes(); warnMemory();
+}
+$("ram-hide").onclick = () => { savePrefs({ ram_ignore: true }); prefs.ram_ignore = state.prefs.ram_ignore = prefs.ram; warnMemory(); };
 setInterval(watchMemory, 20000);
 
 /* ---------- Einstellungen ---------- */
@@ -2183,7 +2188,7 @@ function applyState(next) {
   if (hadEmotes !== Object.values(EXTRA).map((k) => prefs[k]).join()) loadEmotes();
   if (muted !== JSON.stringify(prefs.muted) || !old.setup.kick_redirect) showMuted();
   if (prefs.insults) loadInsults();
-  if (old.prefs?.ram !== next.prefs.ram) { over = calm = saver = hidden = 0; warnMemory(); } // neue Grenze, neuer Versuch
+  newLimit();
   swapEmotes();
   if (marks !== marksOf()) { messages.forEach(markHit); card?.showMute?.(); }
   header(); showLogins(); showNews();
