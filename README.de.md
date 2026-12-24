@@ -112,8 +112,12 @@ Bei den [Downloads](https://github.com/Backofenkartoffell/MultiChat/releases/lat
 - **Updates** gehen wie unter Windows über den Knopf in der App. Bei .deb und .rpm fragt das System nach deinem Passwort, bei .tar.gz nicht.
 - **Aussehen:** Seite und Reihenfolge der Fensterknöpfe gibt dein Desktop vor. Milchglas gibt es, wo der Desktop es anbietet (Pantheon, KDE), Durchsichtigkeit fast überall.
 - **Symbol neben der Uhr:** KDE, Cinnamon und XFCE zeigen es, GNOME nur mit der Erweiterung „AppIndicator“. Ohne Symbol beendet das X die App.
-- **Das OBS-Dock gibt es bisher nur für Windows.**
+- **Das OBS-Dock gibt es bisher nur für Windows.** Bei Nachfrage kann es auch für Linux gebaut werden, [schreib einfach](https://github.com/Backofenkartoffell/MultiChat/issues).
 - Alte Rechner: Der Chat braucht kaum Leistung. Video, bewegte Emotes und vor allem TikTok kosten deutlich mehr.
+
+### macOS
+
+Eine Mac-Version gibt es noch nicht. Wenn Nachfrage besteht, kann sie gebaut werden: [Sag hier Bescheid](https://github.com/Backofenkartoffell/MultiChat/issues), am besten gleich dazu, ob du sie auf deinem Mac mittesten würdest.
 
 ## Einrichten
 

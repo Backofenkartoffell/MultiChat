@@ -112,8 +112,12 @@ Take the right file from the [downloads](https://github.com/Backofenkartoffell/M
 - **Updates** work like on Windows, with the button in the app. With .deb and .rpm the system asks for your password, with .tar.gz it doesn't.
 - **Look:** Your desktop decides on which side the window buttons are and in which order. Frosted glass works where the desktop offers it (Pantheon, KDE), transparency almost everywhere.
 - **Icon next to the clock:** KDE, Cinnamon and XFCE show it, GNOME only with the “AppIndicator” extension. Without the icon, the X quits the app.
-- **The OBS dock is Windows only for now.**
+- **The OBS dock is Windows only for now.** If there is demand, it can be built for Linux too, [just write](https://github.com/Backofenkartoffell/MultiChat/issues).
 - Old computers: the chat needs hardly any power. Video, animated emotes and above all TikTok need much more.
+
+### macOS
+
+There is no Mac version yet. If there is demand, it can be built: [let me know here](https://github.com/Backofenkartoffell/MultiChat/issues), ideally also whether you would help test it on your Mac.
 
 ## Set up
 
