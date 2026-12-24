@@ -97,8 +97,7 @@ body:not(.nohead) #counts { display: none; }
 /* Ueber einem Video von Twitch darf nichts liegen, sonst haelt es an */
 .twitchvideo #foldline { height: 17px; background: var(--bg); }
 .twitchvideo #foldline button { height: 17px; }
-.twitchvideo .noside .chat { margin-right: 15px; }
-.twitchvideo .noside #toggle-side { translate: -15px 0; }
+@media (min-width: 761px) { .twitchvideo .noside .chat { margin-right: 15px; } .twitchvideo .noside #toggle-side { translate: -15px 0; } }
 #foldline button:hover, #foldline button:focus-visible { --tone: 42%; border-color: var(--accent); color: var(--text); }
 #foldline button svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #fold svg { width: 18px; height: 9px; }

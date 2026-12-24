@@ -2082,7 +2082,7 @@ function foldVideo(show) {
 // Twitch spielt nur von selbst, solange nichts ueber dem Player liegt. Darum bekommt der Reiter zum Einklappen dort einen
 // eigenen Streifen (style.css, .twitchvideo). Lag ein Fenster oder Menue darueber, faengt das Video danach neu an.
 // Wer im Player selbst auf Pause klickt, hat ihn angeklickt, dann bleibt es bei der Pause.
-let videoStopped = false;
+let videoStopped = false, restarts = []; // hoechstens dreimal in zwei Minuten, falls es immer wieder anhaelt
 addEventListener("message", (e) => {
   const f = $("player").querySelector("iframe");
   if (e.origin !== "https://player.twitch.tv" || !f || e.source !== f.contentWindow) return;
@@ -2095,7 +2095,11 @@ function isFree(f) {
 }
 setInterval(() => {
   const f = $("player").querySelector("iframe");
-  if (videoStopped && f && !document.hidden && $("video").value === "twitch" && !videoSlide && isFree(f)) { videoStopped = false; showVideo(); }
+  if (videoStopped && f && !document.hidden && $("video").value === "twitch" && !videoSlide && isFree(f)) {
+    restarts = restarts.filter((t) => performance.now() - t < 120000);
+    videoStopped = false;
+    if (restarts.length < 3) { restarts.push(performance.now()); showVideo(); }
+  }
 }, 1000);
 const noStream = (p) => p === "youtube" ? !rooms.youtube?.id : liveNow[state.active]?.[p] === null;
 async function showVideo(force) {
