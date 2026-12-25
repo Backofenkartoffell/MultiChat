@@ -126,7 +126,7 @@ Save all settings to a file encrypted with your password, and restore them on an
 <details name="preview">
 <summary><b>Usage and memory limit</b> · new</summary>
 
-If you like, the top bar shows how much CPU and memory MultiChat uses and how many messages come in. You can set a memory limit and stop animated emotes. The new “Both” tab shows the mod log and events together.
+Four performance profiles from “Very low” to “High” set animations and emotes to match your computer in one step. If you like, the top bar shows how much CPU and memory MultiChat uses and how many messages come in. You can set a memory limit and stop animated emotes. The new “Both” tab shows the mod log and events together.
 
 ![The usage next to the platforms at the top, the mod log and events in one list on the right](docs/usage.png)
 
@@ -253,7 +253,8 @@ The setup is cumbersome because Google requires your own project for it. You don
 - Animations, switchable one by one or all together
 - English and German
 - Encrypted backup of all settings to a file, without sign-ins
-- Usage display, memory limit and still emotes for weaker computers, all optional
+- Performance profiles from “Very low” to “High” for weak and fast computers, or your own mix
+- Usage display and memory limit, both optional
 
 **For streamers**
 - **Streaming mode** hides accounts, credentials and deleted messages in case the window is visible on stream

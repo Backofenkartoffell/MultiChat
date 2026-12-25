@@ -120,7 +120,7 @@ store = Store(DATA)
 # Neue Nutzer starten auf Englisch. Wer MultiChat schon vor der Sprachauswahl hatte, behaelt Deutsch.
 # "seen": Version, deren Update-Hinweis schon bestaetigt ist. "tour": Einfuehrung steht noch aus.
 if not store.cfg:
-    store.cfg.update(seen=installer.VERSION, tour=True, lang="en")
+    store.cfg.update(seen=installer.VERSION, tour=True, lang="en", profile="")  # Leistungsprofil: fragt die Tour
 if store.cfg.get("lang") not in sprache.LANGS:
     store.cfg["lang"] = "de"
 sprache.lang = store.cfg["lang"]
@@ -857,9 +857,26 @@ def build():
     return zlib.crc32(b"".join((WEB / name).read_bytes() for name in sorted({name for name, _ in FILES.values()})))
 
 
+# Leistungsprofile. Was hier nicht steht (z. B. anim_off ohne Animationen), bleibt, wie es ist.
+FEW = "bars,messages,mod,start,theme,video"  # Mittel: ohne die, die viel auf einmal bewegen
+PROFILES = {
+    "lowest": {"anim": False, "emote_anim": False, "bttv": False, "ffz": False, "seventv": False},
+    "low": {"anim": False, "emote_anim": False, "bttv": True, "ffz": True, "seventv": True},
+    "medium": {"anim": True, "anim_off": FEW, "emote_anim": True, "bttv": True, "ffz": True, "seventv": True},
+    "high": {"anim": True, "anim_off": "", "emote_anim": True, "bttv": True, "ffz": True, "seventv": True},
+}
+
+
+def fits_profile():
+    """Gilt das gewaehlte Profil noch, oder hat jemand etwas davon verstellt?"""
+    now, want = prefs(), PROFILES.get(store.cfg.get("profile"))
+    parts = lambda v: {x for x in v.split(",") if x} if isinstance(v, str) else v
+    return want is None or all(parts(now[k]) == parts(v) for k, v in want.items())
+
+
 def prefs():
     c = store.cfg
-    return {"lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "muted": c.get("muted", []), "side_log": c.get("side_log") or ("events" if c.get("side_events") else "mod"), "hover": c.get("hover", True), "mentions": c.get("mentions", True), "insults": c.get("insults", False), "insults_tr": c.get("insults_tr", True), "suggest": c.get("suggest", True),
+    return {"profile": c.get("profile", "custom"), "lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "muted": c.get("muted", []), "side_log": c.get("side_log") or ("events" if c.get("side_events") else "mod"), "hover": c.get("hover", True), "mentions": c.get("mentions", True), "insults": c.get("insults", False), "insults_tr": c.get("insults_tr", True), "suggest": c.get("suggest", True),
            "stream": c.get("stream", False), "mod": c.get("mod", True), "bttv": c.get("bttv", True),
            "ffz": c.get("ffz", True), "seventv": c.get("seventv", True), "emote_anim": c.get("emote_anim", True), "ram": c.get("ram", 0), "stats": c.get("stats", False), "skip_update": c.get("skip_update", ""), "slow_ignore": c.get("slow_ignore", False), "ram_ignore": c.get("ram_ignore", 0),
            "head_hidden": c.get("head_hidden", False), "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320),
@@ -884,6 +901,7 @@ def status():
         "version": installer.VERSION, "build": build(), "tour": c.get("tour", False),
         "updated": c.get("seen") != installer.VERSION, "updated_from": c.get("seen", ""),
         "prefs": prefs(),
+        "profiles": PROFILES,
         "emotes": clean_emotes(c.get("emotes")),
         "streamers": streamers(), "active": active.get("id"),
         "channels": {n: active.get(n, "") for n in CHANNELS},
@@ -925,6 +943,10 @@ def clean_muted(raw):
 def post_config(p):
     had_tray = store.cfg.get("tray", True)
     with store.lock:
+        if p.get("profile") in PROFILES:
+            store.cfg.update(PROFILES[p["profile"]], profile=p["profile"])
+        elif p.get("profile") == "custom":
+            store.cfg["profile"] = "custom"
         if "emotes" in p:
             store.cfg["emotes"] = clean_emotes(p["emotes"])
         if "streamers" in p:
@@ -989,6 +1011,8 @@ def post_config(p):
         for key in ("kick_client_secret", "youtube_client_secret"):
             if p.get(key):
                 store.secret[key] = str(p[key]).strip()
+        if not fits_profile():  # etwas davon einzeln geaendert
+            store.cfg["profile"] = "custom"
         store.save()
     if "theme" in p and hasattr(frame, "theme"):  # Mac: die Titelleiste gehoert dem System und folgt dem Design
         frame.theme(THEMES[store.cfg.get("theme", "dark")])

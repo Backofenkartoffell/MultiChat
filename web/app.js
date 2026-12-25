@@ -87,7 +87,7 @@ async function api(path, body) {
   return d;
 }
 
-const prefs = { words: "", people: "", muted: [], side_log: "mod", hover: true, mentions: true, insults: false, insults_tr: true, suggest: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, emote_anim: true, ram: 0, ram_ignore: 0, stats: false, skip_update: "", slow_ignore: false, head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
+const prefs = { words: "", people: "", muted: [], side_log: "mod", hover: true, mentions: true, insults: false, insults_tr: true, suggest: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, emote_anim: true, ram: 0, ram_ignore: 0, stats: false, skip_update: "", slow_ignore: false, profile: "custom", head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
 let state = { channels: {}, streamers: [], users: {}, setup: {} };
 const PLATFORMS = ["twitch", "kick", "youtube", "tiktok"];
 const WRITE = ["twitch", "kick", "youtube"]; // TikTok laesst Programme nur mitlesen
@@ -2419,6 +2419,30 @@ function playDemo() {
   demoTimer = setInterval(next, 480);
 }
 $("anim-play").onclick = playDemo;
+/* Leistungsprofile: Eine Wahl stellt mehrere Schalter um. Wer davon einen verstellt, landet bei "Benutzerdefiniert" */
+const PROFILE_TEXT = {
+  high: [tr("Hoch (empfohlen für moderne Geräte)"), tr("Alle Animationen, bewegte Emotes.")],
+  medium: [tr("Mittel"), tr("Ein paar leichte Animationen, bewegte Emotes.")],
+  low: [tr("Niedrig"), tr("Keine Animationen, Emotes stehen still.")],
+  lowest: [tr("Sehr niedrig"), tr("Wie Niedrig, dazu ohne Emotes von 7TV, BetterTTV und FrankerFaceZ.")],
+  custom: [tr("Benutzerdefiniert"), tr("Deine eigene Mischung aus Animationen und Emotes. Ein Profil stellt sie in einem Schritt um.")],
+};
+const showProfileText = () => { $("profile-text").textContent = PROFILE_TEXT[f.profile.value][1]; };
+// Schalter im Formular, die zu einem Profil gehoeren: [Feld, Wert im Profil]
+function profileFields(name) {
+  const p = state.profiles[name], out = [];
+  for (const k of ["emote_anim", "anim", "bttv", "ffz", "seventv"]) out.push([f[k], p[k]]);
+  if ("anim_off" in p) for (const [n] of ANIMS) out.push([f["move_" + n], !p.anim_off.split(",").includes(n)]);
+  return out;
+}
+f.profile.onchange = () => {
+  if (f.profile.value !== "custom") for (const [field, on] of profileFields(f.profile.value)) field.checked = on;
+  showProfileText(); previewDesign(); showAnimForm();
+};
+form.addEventListener("input", (e) => {
+  if (e.target === f.profile || f.profile.value === "custom" || profileFields(f.profile.value).every(([field, on]) => field.checked === on)) return;
+  f.profile.value = "custom"; showProfileText();
+});
 function showAnimForm() { $("anim-system").hidden = f.anim.checked || !lessMotion.matches; $("anim-parts").disabled = $("anim-play").disabled = !f.anim.checked; }
 document.querySelector("[data-panel=animation]").addEventListener("input", () => { previewDesign(); showAnimForm(); playDemo(); });
 /* OBS-Plugin */
@@ -2567,7 +2591,7 @@ $("add-streamer").onclick = addStreamer;
 function openSetup(tab = "channels") {
   draft = structuredClone(state.streamers); showDraft();
   showPrivate();
-  f.lang.value = LANG; f.hover.checked = prefs.hover; f.emote_anim.checked = prefs.emote_anim; f.ram.value = prefs.ram || ""; f.stats.checked = prefs.stats; f.mentions.checked = prefs.mentions; f.insults.checked = prefs.insults; f.insults_tr.checked = prefs.insults_tr; f.insults_tr.disabled = !prefs.insults; f.suggest.checked = prefs.suggest; for (const k of Object.values(EXTRA)) f[k].checked = prefs[k]; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos; f.on_close.value = prefs.on_close; f.tray.checked = prefs.tray; f.on_close.disabled = !prefs.tray;
+  f.lang.value = LANG; f.hover.checked = prefs.hover; f.emote_anim.checked = prefs.emote_anim; f.ram.value = prefs.ram || ""; f.stats.checked = prefs.stats; f.profile.value = prefs.profile || "custom"; showProfileText(); f.mentions.checked = prefs.mentions; f.insults.checked = prefs.insults; f.insults_tr.checked = prefs.insults_tr; f.insults_tr.disabled = !prefs.insults; f.suggest.checked = prefs.suggest; for (const k of Object.values(EXTRA)) f[k].checked = prefs[k]; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos; f.on_close.value = prefs.on_close; f.tray.checked = prefs.tray; f.on_close.disabled = !prefs.tray;
   f.theme.value = prefs.theme; f.accent.value = prefs.accent; f.name_colors.checked = prefs.name_colors; f.zebra.checked = prefs.zebra;
   f.anim.checked = prefs.anim;
   for (const [n] of ANIMS) f["move_" + n].checked = !prefs.anim_off.split(",").includes(n);
@@ -2586,7 +2610,7 @@ function openSetup(tab = "channels") {
 }
 async function saveSetup() {
   applyState(await sendConfig({
-    lang: f.lang.value, hover: f.hover.checked, emote_anim: f.emote_anim.checked, stats: f.stats.checked, ram: Math.round(+f.ram.value) || 0, mentions: f.mentions.checked, insults: f.insults.checked, insults_tr: f.insults_tr.checked, suggest: f.suggest.checked, ...Object.fromEntries(Object.values(EXTRA).map((k) => [k, f[k].checked])), side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, on_close: f.on_close.value, tray: f.tray.checked, ...design(),
+    lang: f.lang.value, hover: f.hover.checked, emote_anim: f.emote_anim.checked, stats: f.stats.checked, ...(DOCK ? {} : { profile: f.profile.value }), ram: Math.round(+f.ram.value) || 0, mentions: f.mentions.checked, insults: f.insults.checked, insults_tr: f.insults_tr.checked, suggest: f.suggest.checked, ...Object.fromEntries(Object.values(EXTRA).map((k) => [k, f[k].checked])), side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, on_close: f.on_close.value, tray: f.tray.checked, ...design(),
     streamers: cleanDraft(),
     ...Object.fromEntries(PRIVATE.filter((k) => !f[k].disabled).map((k) => [k, f[k].value])),
   }));
@@ -2709,8 +2733,8 @@ function showTour() {
   const [id, title, text] = tour.steps[tour.step], last = tour.step === tour.steps.length - 1;
   $("tour-title").textContent = title;
   $("tour-text").textContent = text;
-  $("tour-lang").hidden = $("tour-anim").hidden = tour.step > 0;
-  showTourAnim();
+  $("tour-lang").hidden = $("tour-profile").hidden = tour.step > 0;
+  showTourProfile();
   $("tour-count").textContent = `${tour.step + 1} / ${tour.steps.length}`;
   $("tour-back").hidden = !tour.step;
   $("tour-skip").hidden = last;
@@ -2736,17 +2760,23 @@ function endTour() {
   closeTour();
   if (!first) return;
   state.tour = false;
-  sendConfig({ tour: false }).then(applyState).catch((e) => toast(e.message, true));
+  // Nichts gewaehlt: das empfohlene Profil. Wuenscht das System wenig Bewegung, bleibt es dabei.
+  const pick = prefs.profile ? {} : { profile: lessMotion.matches ? "custom" : "high" };
+  sendConfig({ tour: false, ...pick }).then(applyState).catch((e) => toast(e.message, true));
   if (!state.streamers.length) { openSetup(); addStreamer(); }
 }
-// Erste Frage der Tour. Aendern laesst sich das spaeter im Tab "Animation".
-function showTourAnim() { for (const b of document.querySelectorAll("[data-anim]")) b.setAttribute("aria-pressed", String(!!prefs.anim) === b.dataset.anim); }
-for (const b of document.querySelectorAll("[data-anim]")) b.onclick = () => {
-  savePrefs({ anim: b.dataset.anim === "true" });
-  document.body.classList.remove("nohead"); // die Tour zeigt auch die obere Leiste
-  showDesign(prefs); showTourAnim();
-  if (prefs.anim) animate($("tour-card"), "hello");
-};
+// Erste Frage der Tour. Aendern laesst sich das spaeter im Tab "Allgemein".
+$("tour-profile").append(...["high", "medium", "low", "lowest"].map((name) => {
+  const b = el("button", { type: "button", onclick: async () => {
+    try { applyState(await sendConfig({ profile: name })); } catch (e) { toast(e.message, true); return; }
+    document.body.classList.remove("nohead"); // die Tour zeigt auch die obere Leiste
+    showDesign(prefs); showTourProfile();
+    if (prefs.anim) animate($("tour-card"), "hello");
+  } }, el("b", {}, PROFILE_TEXT[name][0]), el("small", {}, PROFILE_TEXT[name][1]));
+  b.dataset.profile = name;
+  return b;
+}));
+function showTourProfile() { for (const b of $("tour-profile").querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.profile === prefs.profile); }
 $("tour-next").onclick = () => { if (tour.step === tour.steps.length - 1) endTour(); else { tour.step++; showTour(); } };
 $("tour-back").onclick = () => { tour.step--; showTour(); };
 $("tour-skip").onclick = endTour;

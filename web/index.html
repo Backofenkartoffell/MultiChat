@@ -146,7 +146,7 @@
     <h1 id="tour-title"></h1>
     <p id="tour-text"></p>
     <select id="tour-lang" aria-label="Sprache / Language"><option value="en">English</option><option value="de">Deutsch</option></select>
-    <div id="tour-anim" role="group" aria-labelledby="tour-anim-text"><span id="tour-anim-text">Möchtest du Animationen?</span><button type="button" data-anim="true">Ja</button><button type="button" data-anim="false">Nein</button></div>
+    <div id="tour-profile" role="group" aria-labelledby="tour-profile-text"><span id="tour-profile-text">Leistung</span></div>
     <div class="tour-foot">
       <span id="tour-count"></span>
       <button type="button" id="tour-skip">Überspringen</button>
@@ -198,16 +198,20 @@
             <small>Die Oberfläche lädt nach dem Speichern neu, der angezeigte Chat beginnt dabei von vorn.</small>
           </label>
         </fieldset>
+        <fieldset><legend>Leistung</legend>
+          <label class="field app-only">Leistungsprofil
+            <select name="profile"><option value="lowest">Sehr niedrig</option><option value="low">Niedrig</option><option value="medium">Mittel</option><option value="high">Hoch (empfohlen für moderne Geräte)</option><option value="custom">Benutzerdefiniert</option></select>
+            <small id="profile-text"></small>
+          </label>
+          <label class="check"><input type="checkbox" name="stats"><span>Auslastung oben anzeigen<small>Zeigt in der oberen Leiste, wie viel Prozessor und Arbeitsspeicher MultiChat braucht und wie viele Nachrichten pro Sekunde kommen.</small></span></label>
+          <label class="field">Arbeitsspeicher höchstens (MB)<input name="ram" type="number" min="300" max="64000" step="50" placeholder="Automatisch"><small>Leer lassen ist richtig für fast alle: MultiChat nimmt sich, was es braucht. Mit einem Wert versucht es, darunter zu bleiben, erst mit kürzerem Chatverlauf, dann mit Emotes als Standbild.</small><small><b>Richtwert: mindestens 400 MB ohne Video, mindestens 800 MB mit Video. Bei sehr großen Chats besser etwas mehr.</b></small></label>
+          <p class="hint" id="ram-now"></p>
+        </fieldset>
         <fieldset class="needs-tray"><legend>Fenster</legend>
           <label class="check needs-tray"><input type="checkbox" name="tray"><span>Symbol neben der Uhr zeigen<small>Aus: Das X beendet MultiChat immer ganz.</small></span></label>
           <label class="field needs-tray">Beim Schließen des Fensters
             <select name="on_close"><option value="ask">Nachfragen</option><option value="tray">Neben der Uhr weiterlaufen</option><option value="quit">Ganz beenden</option></select>
           </label>
-        </fieldset>
-        <fieldset><legend>Leistung</legend>
-          <label class="check"><input type="checkbox" name="stats"><span>Auslastung oben anzeigen<small>Zeigt in der oberen Leiste, wie viel Prozessor und Arbeitsspeicher MultiChat braucht und wie viele Nachrichten pro Sekunde kommen.</small></span></label>
-          <label class="field">Arbeitsspeicher höchstens (MB)<input name="ram" type="number" min="300" max="64000" step="50" placeholder="Automatisch"><small>Leer lassen ist richtig für fast alle: MultiChat nimmt sich, was es braucht. Mit einem Wert versucht es, darunter zu bleiben, erst mit kürzerem Chatverlauf, dann mit Emotes als Standbild.</small><small><b>Richtwert: mindestens 400 MB ohne Video, mindestens 800 MB mit Video. Bei sehr großen Chats besser etwas mehr.</b></small></label>
-          <p class="hint" id="ram-now"></p>
         </fieldset>
         <fieldset><legend>Hilfe</legend>
           <button type="button" id="tour-again">Tour anzeigen</button>

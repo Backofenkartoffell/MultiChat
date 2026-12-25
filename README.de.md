@@ -126,7 +126,7 @@ Alle Einstellungen in eine Datei sichern, verschlüsselt mit deinem Passwort, un
 <details name="vorschau">
 <summary><b>Auslastung und RAM-Grenze</b> · neu</summary>
 
-Auf Wunsch steht oben, wie viel Prozessor und Arbeitsspeicher MultiChat braucht und wie viele Nachrichten kommen. Du kannst eine Grenze für den Arbeitsspeicher setzen und bewegte Emotes anhalten. Der neue Reiter „Beides“ zeigt Mod-Protokoll und Events zusammen.
+Vier Leistungsprofile von „Sehr niedrig“ bis „Hoch“ stellen Animationen und Emotes in einem Schritt passend zu deinem Rechner ein. Auf Wunsch steht oben, wie viel Prozessor und Arbeitsspeicher MultiChat braucht und wie viele Nachrichten kommen. Du kannst eine Grenze für den Arbeitsspeicher setzen und bewegte Emotes anhalten. Der neue Reiter „Beides“ zeigt Mod-Protokoll und Events zusammen.
 
 ![Oben neben den Plattformen die Auslastung, rechts Mod-Protokoll und Events in einer Liste](docs/de/usage.png)
 
@@ -253,7 +253,8 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 - Animationen, einzeln oder alle zusammen abschaltbar
 - Deutsch und Englisch
 - Verschlüsseltes Backup aller Einstellungen in eine Datei, ohne Anmeldungen
-- Anzeige der Auslastung, Grenze für den Arbeitsspeicher und stehende Emotes für schwächere Rechner, alles auf Wunsch
+- Leistungsprofile von „Sehr niedrig“ bis „Hoch“ für schwache und schnelle Rechner, oder deine eigene Mischung
+- Anzeige der Auslastung und Grenze für den Arbeitsspeicher, beides auf Wunsch
 
 **Für Streamer**
 - **Streaming-Modus** blendet Konten, Zugangsdaten und gelöschte Nachrichten aus, falls das Fenster im Stream zu sehen ist
