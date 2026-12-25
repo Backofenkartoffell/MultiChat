@@ -106,7 +106,7 @@ Messages, bars, lists and windows glide smoothly. Every animation has its own sw
 
 MultiChat right inside OBS Studio, with its own streamer, design and mod view. Events and the mod log each have a dock of their own.
 
-![Three docks side by side: chat, events with subs, bits, Kicks and a raid, and the mod log](docs/obs-docks.png)
+![OBS Studio with three MultiChat docks on the right: events with subs, bits, Kicks and a raid, the mod log below, and the chat](docs/obs-docks.png)
 
 The top bar folds away, the viewer counts stay visible.
 
@@ -234,6 +234,7 @@ The setup is cumbersome because Google requires your own project for it. You don
 - Live status and viewer count for each platform
 - Emotes from Twitch, Kick, BetterTTV, FrankerFaceZ and 7TV, with favorites
 - Suggestions while typing: emotes, names after @ and commands after /
+- Arrow up in the text field brings back what you sent before, as in a terminal
 - Replies to you and @mentions stand out
 - Subs, gifted subs, bits and Kicks in color in the chat and collected under “Events”, along with raids
 - Search by name or message, highlight users and words, hide individual people
@@ -250,6 +251,7 @@ The setup is cumbersome because Google requires your own project for it. You don
 - Video next to or above the chat, freely resizable
 - Themes dark, light, OLED black and glass, your own accent color, font size
 - Full screen with F11, top bar and sidebar fold away
+- Sidebar on the right, left, top or bottom, just drag it there by its arrow
 - Animations, switchable one by one or all together
 - English and German
 - Encrypted backup of all settings to a file, without sign-ins

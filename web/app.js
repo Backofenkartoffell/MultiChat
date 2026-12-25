@@ -87,7 +87,7 @@ async function api(path, body) {
   return d;
 }
 
-const prefs = { words: "", people: "", muted: [], side_log: "mod", hover: true, mentions: true, insults: false, insults_tr: true, suggest: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, emote_anim: true, ram: 0, ram_ignore: 0, stats: false, skip_update: "", slow_ignore: false, profile: "custom", head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
+const prefs = { words: "", people: "", muted: [], side_log: "mod", hover: true, mentions: true, insults: false, insults_tr: true, suggest: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, emote_anim: true, ram: 0, ram_ignore: 0, stats: false, skip_update: "", slow_ignore: false, profile: "custom", head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, side_pos: "right", chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
 let state = { channels: {}, streamers: [], users: {}, setup: {} };
 const PLATFORMS = ["twitch", "kick", "youtube", "tiktok"];
 const WRITE = ["twitch", "kick", "youtube"]; // TikTok laesst Programme nur mitlesen
@@ -140,6 +140,21 @@ log.addEventListener("scroll", () => {
   if (atBottom()) { paused = false; unseen = 0; } else if (performance.now() < byHand) { if (!hovering) paused = true; } else follow();
   showResume();
 });
+// Passen alle Knoepfe neben den Text der letzten Zeile? Sonst steht dort nur "...", siehe .tight
+function fitTools(node) {
+  const tools = node.querySelector(".tools"), end = node.querySelector(":scope > .note") || node.querySelector(".body");
+  if (!tools || !end) return;
+  tools.classList.remove("tight");
+  const box = [...end.getClientRects()].at(-1), spare = parseFloat(getComputedStyle(end, "::after").width) || 0;
+  if (box && tools.offsetWidth) tools.classList.toggle("tight", tools.getBoundingClientRect().left < box.right - spare + 4);
+}
+let toolsAt = null;
+for (const kind of ["pointerover", "focusin"]) $("lines").addEventListener(kind, (e) => {
+  const node = e.target.closest(".msg");
+  if (node && (node !== toolsAt || kind === "focusin")) fitTools(node);
+  toolsAt = node;
+});
+$("lines").addEventListener("pointerleave", () => { toolsAt = null; });
 log.addEventListener("mouseenter", () => { hovering = true; });
 log.addEventListener("mouseleave", () => { hovering = false; follow(); });
 document.documentElement.addEventListener("mouseleave", () => { hovering = false; follow(); });
@@ -281,7 +296,8 @@ let alt = false;
 let slow = false, cost = 0, costs = 0, easy = 0, waiting = [], waitTimer = 0;
 function measure(start) {
   if (document.hidden) return;
-  cost += (performance.now() - start - cost) / 20; // gleitender Schnitt in ms
+  // Gleitender Schnitt in ms. Ein einzelner langer Haenger (Start, Spiel im Hintergrund) zaehlt nur wie 30 ms, sonst gaelte jeder Rechner danach als langsam.
+  cost += (Math.min(30, performance.now() - start) - cost) / 20;
   if (++costs < 20) return;
   if (!slow && cost > 9) { slow = true; easy = start; setTimeout(warnSlow, 10000); }
   else if (slow && cost > 5) easy = start;
@@ -289,10 +305,12 @@ function measure(start) {
 }
 // Hinweis mit Knoepfen, wie bei der Speichergrenze. Nur wenn es nach zehn Sekunden noch hakt, nicht bei einem kurzen Schwall.
 // Angeboten wird, was noch an ist. Nach einem Klick bleibt eine Minute Ruhe, erst dann zeigt sich, ob es gereicht hat.
+// Ab acht Prozessorkernen kommt er nie: Dort liegt es nicht am Chat, und das stille Sparen oben reicht.
 let slowRest = 0;
+const strongPC = () => navigator.hardwareConcurrency >= 8;
 function warnSlow() {
   const anim = moves("messages"), emotes = prefs.emote_anim;
-  const show = slow && cost > 5 && (anim || emotes) && !prefs.slow_ignore && !DOCK && performance.now() > slowRest;
+  const show = slow && cost > 5 && !strongPC() && (anim || emotes) && !prefs.slow_ignore && !DOCK && performance.now() > slowRest;
   $("slow-anim").hidden = !anim; $("slow-emotes").hidden = !emotes; $("slow-both").hidden = !anim || !emotes;
   for (const id of ["slow-anim", "slow-emotes"]) $(id).classList.toggle("primary", !anim || !emotes);
   if ($("slow-warn").hidden === show) $("slow-warn").hidden = !show;
@@ -350,11 +368,11 @@ function add(m) {
     node.append(name, el("span", { class: "body" }, ...withEmotes(m.parts)));
     markHit(m);
     if (WRITE.includes(m.platform)) node.append(el("div", { class: "tools" },
-      el("button", { onclick: () => setReply(m), title: tr("Antworten") }, tr("Antworten")),
+      el("button", { class: "t-reply", onclick: () => setReply(m), title: tr("Antworten"), "aria-label": tr("Antworten") }),
       el("span", { class: "modonly" },
-        sureButton(tr("Löschen"), () => act("delete", m), { title: tr("Diese Nachricht löschen") }),
-        sureButton("10 min", () => act("timeout", m, { minutes: 10 }), { title: tr("10 Minuten Timeout") }),
-        banButton(() => act("ban", m)))));
+        toolButton("t-delete", tr("Diese Nachricht löschen"), () => act("delete", m)),
+        toolButton("t-timeout", tr("10 Minuten Timeout"), () => act("timeout", m, { minutes: 10 })),
+        toolButton("t-ban", tr("Bannen"), () => act("ban", m)))));
   }
   node.hidden = !matches(m);
   messages.push(m);
@@ -396,6 +414,18 @@ function sureButton(label, run, props = {}) {
     b.style.minWidth = b.offsetWidth + "px"; // schrumpft nicht unter der Maus weg
     b.classList.add("armed"); b.textContent = tr("Sicher?");
     t = setTimeout(reset, 3000);
+  };
+  return b;
+}
+// Symbol an einer Nachricht: Nach dem ersten Klick wird es ein rotes Haekchen, gleich gross, damit nichts verrutscht.
+function toolButton(kind, title, run) {
+  const b = el("button", { class: kind, title, "aria-label": title });
+  let t;
+  const set = (on) => { clearTimeout(t); b.classList.toggle("armed", on); b.title = on ? tr("Sicher? Nochmal klicken") : title; b.setAttribute("aria-label", b.title); };
+  b.onclick = () => {
+    if (b.classList.contains("armed")) { set(false); run(); return; }
+    set(true);
+    t = setTimeout(set, 3000, false);
   };
   return b;
 }
@@ -621,12 +651,15 @@ function showDesign(d) {
   const run = document.startViewTransition(() => paintDesign(look)); // laeuft erst im naechsten Bild, dann zaehlt der neueste Stand
   run.ready.catch(() => {}); run.finished.catch(() => {});           // abgebrochen, weil schon der naechste Wechsel kam
 }
+function accentOn(node, color) {
+  const [r, g, b] = [1, 3, 5].map((i) => (parseInt(color.slice(i, i + 2), 16) / 255) ** 2.2);
+  node.style.setProperty("--accent", color);
+  node.style.setProperty("--on-accent", 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? "#14161a" : "#ffffff");
+}
 function paintDesign(d) {
   const root = document.documentElement, was = light();
   root.dataset.theme = d.theme;
-  root.style.setProperty("--accent", d.accent);
-  const [r, g, b] = [1, 3, 5].map((i) => (parseInt(d.accent.slice(i, i + 2), 16) / 255) ** 2.2);
-  root.style.setProperty("--on-accent", 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? "#14161a" : "#ffffff");
+  accentOn(root, d.accent);
   document.body.classList.toggle("plain-names", !d.name_colors);
   document.body.classList.toggle("zebra", d.zebra);
   showAnimation(d);
@@ -963,7 +996,7 @@ function showTarget() {
   t.title = p ? tr("Enthält ein {0}-Emote, geht deshalb nur an {1}", LABEL[p], LABEL[p]) : "";
   // Senden in der Farbe der Plattform. Hat der Streamer nur eine, geht auch "An beide" nur dorthin.
   const one = WRITE.filter((x) => rooms[x] && (t.value === "both" || t.value === x));
-  $("send").className = "primary " + (one.length === 1 ? one[0] : "");
+  $("send").className = "primary icon " + (one.length === 1 ? one[0] : "");
 }
 $("target").onchange = () => { wanted = $("target").value; showTarget(); };
 $("text").addEventListener("input", () => { showTarget(); suggest(); });
@@ -1086,15 +1119,22 @@ function showSide() {
   $("fold-mod").querySelector("b").textContent = $("modtext").textContent;
   $("fold-mod").setAttribute("aria-pressed", prefs.mod);
   $("fold-mod").title = mod.title;
+  const main = document.querySelector("main");
+  if (main.dataset.side !== sideAt()) { sideRun?.finish(); sideFull = null; main.dataset.side = sideAt(); } // bleibt nicht halb auf dem alten Weg
   if (!dragging) { setSide(prefs.side_width); setSideHeight(prefs.side_height); }
   foldSide(hidden);
-  $("resizer").setAttribute("aria-orientation", stacked.matches ? "horizontal" : "vertical");
+  placeSearch();
+  $("resizer").setAttribute("aria-orientation", flat() ? "horizontal" : "vertical");
   b.setAttribute("aria-expanded", !hidden);
   b.title = hidden ? tr("Seitenleiste einblenden") : tr("Seitenleiste ausblenden");
   b.setAttribute("aria-label", b.title);
+  b.title = tr("{0}. Ziehen setzt sie an eine andere Kante", b.title);
 }
 // In schmalen Fenstern liegt die Leiste unter dem Chat, dann zaehlt ihre Hoehe in Prozent.
 const stacked = matchMedia("(max-width: 760px)");
+// An welcher Kante die Leiste wirklich liegt: links und rechts ist im schmalen Fenster kein Platz. Im OBS-Dock zeigt sie nur Profile.
+const sideAt = () => { const want = DOCK ? "right" : prefs.side_pos; return stacked.matches && want !== "top" ? "bottom" : want; };
+const flat = () => ["top", "bottom"].includes(sideAt());
 stacked.addEventListener("change", () => { showSide(); placeCounts(); });
 function setSideHeight(percent) {
   const v = Math.round(Math.max(12, Math.min(percent, 80)) * 10) / 10;
@@ -1155,17 +1195,33 @@ function placeCounts() {
   else if (!up && c.parentNode !== $("foldline")) $("foldline").prepend(c);
   placeSearch();
 }
+// Worauf liegt der Pfeil der eingeklappten Leiste, auf dem Chat, dem Video oder auf beidem? Danach richtet sich, wer ihm Platz macht.
+const area = document.querySelector("main");
+function placeArrow() {
+  const side = area.dataset.side, b = $("toggle-side").getBoundingClientRect(), m = document.querySelector(".chat").getBoundingClientRect(), tall = side === "left" || side === "right";
+  const on = (e) => {
+    const r = e.getBoundingClientRect();
+    if (!b.width || !r.width || !area.classList.contains("noside") || Math.abs(r[side] - m[side]) > 3) return false;
+    return tall ? r.top < b.bottom && r.bottom > b.top : r.left < b.right && r.right > b.left;
+  };
+  area.classList.toggle("arrow-chat", on(document.querySelector(".chatcol")));
+  area.classList.toggle("arrow-video", on($("player")));
+  document.body.classList.toggle("arrow-top", b.width > 0 && side === "top" && area.classList.contains("noside"));
+  area.classList.toggle("arrow-search", tall && on(searchbar)); // bei hohem Video sitzt er genau neben der Suche
+}
 function placeSearch() {
-  const s = searchbar.getBoundingClientRect(), a = $("fold").getBoundingClientRect(), m = $("fold-mod").getBoundingClientRect();
+  placeArrow();
+  const s = searchbar.getBoundingClientRect(), a = $("fold").getBoundingClientRect(), m = $("fold-mod").getBoundingClientRect(), b = $("toggle-side").getBoundingClientRect();
+  const right = Math.max(a.right, m.right, area.dataset.side === "top" && area.classList.contains("noside") ? b.right : 0); // der Pfeil haengt dann daneben
   const c = $("counts").getBoundingClientRect(), beside = c.width > 0 && $("counts").parentNode === $("foldline");
-  searchbar.classList.toggle("under", s.top < a.bottom && s.left < Math.max(a.right, m.right) + 8 && s.right > (beside ? c.left : a.left) - 8);
+  searchbar.classList.toggle("under", s.top < a.bottom && s.left < right + 8 && s.right > (beside ? c.left : a.left) - 8);
+  searchbar.classList.toggle("tall", beside && c.height > 18);
   // Liegt darunter nicht die Suche, sondern das Video, brauchen die Zahlen einen Hintergrund
   $("counts").classList.toggle("float", beside && !(s.top < a.bottom && s.left <= c.left && s.right >= c.right));
 }
 new ResizeObserver(placeSearch).observe(document.querySelector(".chatcol"));
 new ResizeObserver(placeSearch).observe($("foldline"));
-// Im schmalen Fenster sitzt der Pfeil der eingeklappten Seitenleiste ueber dem Eingabefeld
-new ResizeObserver(() => document.documentElement.style.setProperty("--low", $("composer").offsetHeight + "px")).observe($("composer"));
+new ResizeObserver(placeSearch).observe($("counts")); // eine Zahl mehr kann eine zweite Zeile bedeuten
 // Faehrt die Seitenleiste herein oder hinaus, der Chat daneben (schmal: darueber) gibt den Platz mit frei.
 // Der Chat bricht dabei nur einmal um, gleich zu Beginn auf die Breite am Ende. In jedem Bild neu waere bei
 // 600 Nachrichten viel zu langsam.
@@ -1182,8 +1238,9 @@ function foldSide(hide) {
   sideShown = true; // beim Start steht alles gleich am Platz
   if (was === hide) return;
   const slide = !first && moves("bars") && !document.hidden;
-  const prop = stacked.matches ? "gridTemplateRows" : "gridTemplateColumns", size = stacked.matches ? "height" : "width";
-  const tracks = () => getComputedStyle(main)[prop].split(" ").slice(1).map(parseFloat);
+  const prop = flat() ? "gridTemplateRows" : "gridTemplateColumns", size = flat() ? "height" : "width", before = ["left", "top"].includes(sideAt());
+  // Trennlinie und Leiste, von innen nach aussen
+  const tracks = () => { const all = getComputedStyle(main)[prop].split(" ").map(parseFloat); return before ? all.slice(0, -1).reverse() : all.slice(1); };
   const now = slide && (sideRun || !was) ? tracks() : [0, 0];
   if (hide && !sideRun) sideFull = now;
   sideRun?.cancel(); sideRun = null;
@@ -1196,7 +1253,7 @@ function foldSide(hide) {
   lines.style.width = lines.offsetWidth + "px";
   side.style[size] = sideFull[1] + "px"; // auch ihr Inhalt bricht unterwegs nicht um
   main.classList.add("sliding"); // haelt die Leiste sichtbar, bis sie draussen ist
-  const at = ([a, b]) => ({ [prop]: `minmax(0px, 1fr) ${a}px ${b}px` });
+  const at = ([a, b]) => ({ [prop]: before ? `${b}px ${a}px minmax(0px, 1fr)` : `minmax(0px, 1fr) ${a}px ${b}px` });
   const run = sideRun = soften(main.animate([at(now), at(hide ? [0, 0] : sideFull)], { duration: 260 * pace, easing: "cubic-bezier(.35, .05, .2, 1)" }));
   run.onfinish = () => { if (sideRun === run) { sideRun = null; reset(); } };
   follow(); // wie in foldHead
@@ -1224,37 +1281,89 @@ function foldHead(hide) {
 }
 $("fold").onclick = () => { openMenu(false); savePrefs({ head_hidden: !prefs.head_hidden }); };
 $("modmode").onclick = $("fold-mod").onclick = () => savePrefs({ mod: !prefs.mod });
+// Ein Griff wird fast durchsichtig, wenn man ihn fuenf Sekunden nicht braucht, und kommt wieder, sobald die Maus in seine Naehe kommt.
+// Jeder fuer sich: Es weckt immer nur der, dem die Maus am naechsten ist.
+const grips = ["toggle-side", "fold", "fold-mod"].map($), restTimers = new Map();
+let lookedAt = 0;
+function wakeGrip(b) {
+  b.classList.remove("resting");
+  clearTimeout(restTimers.get(b));
+  restTimers.set(b, setTimeout(() => b.classList.add("resting"), 5000));
+}
+addEventListener("pointermove", (e) => {
+  if (performance.now() - lookedAt < 80) return;
+  lookedAt = performance.now();
+  let best = null, least = 70;
+  for (const b of grips) {
+    const r = b.getBoundingClientRect(), away = r.width ? Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)) : 1e9;
+    if (away < least) { best = b; least = away; }
+  }
+  if (best) wakeGrip(best);
+}, { passive: true });
+for (const b of grips) { b.addEventListener("pointerenter", () => wakeGrip(b)); wakeGrip(b); }
+// Der unsichtbare Bereich um einen Griff (style.css, .resting) weckt ihn nur, ein Klick dort drueckt ihn nicht
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("#toggle-side, #fold, #fold-mod"), r = b?.getBoundingClientRect();
+  if (r && e.detail && (e.clientX < r.left - 1 || e.clientX > r.right + 1 || e.clientY < r.top - 1 || e.clientY > r.bottom + 1)) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+// Die Leiste am Pfeil an eine andere Kante ziehen, wie ein Dock in OBS
+{
+  const b = $("toggle-side"), area = document.querySelector("main");
+  let from = null, zone = null, to = "";
+  const stop = () => { from = null; to = ""; zone?.remove(); zone = null; document.body.classList.remove("docking", "resizing"); };
+  b.onpointerdown = (e) => { if (!e.button && !DOCK) { from = [e.clientX, e.clientY]; b.setPointerCapture(e.pointerId); } };
+  b.onpointermove = (e) => {
+    if (!from || !zone && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 12) return;
+    if (!zone) { zone = el("div", { id: "dropzone" }); document.body.append(zone); document.body.classList.add("docking", "resizing"); }
+    const r = area.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    const gaps = { ...(stacked.matches ? {} : { right: 1 - x, left: x }), bottom: 1 - y, top: y };
+    to = Object.keys(gaps).reduce((a, k) => gaps[k] < gaps[a] ? k : a);
+    const w = Math.min(prefs.side_width, r.width * .65), h = r.height * prefs.side_height / 100, tall = to === "left" || to === "right";
+    Object.assign(zone.style, { left: (to === "right" ? r.right - w : r.left) + "px", top: (to === "bottom" ? r.bottom - h : r.top) + "px", width: (tall ? w : r.width) + "px", height: (tall ? r.height : h) + "px" });
+  };
+  b.onpointerup = () => {
+    const target = to;
+    if (!zone) { from = null; return; }
+    b.dataset.moved = "1"; setTimeout(() => delete b.dataset.moved); // der Klick danach klappt nicht auch noch ein
+    stop();
+    savePrefs({ side_pos: target, side_hidden: false });
+  };
+  b.onpointercancel = b.onlostpointercapture = stop;
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && zone) { e.preventDefault(); e.stopPropagation(); b.dataset.moved = "1"; stop(); setTimeout(() => delete b.dataset.moved, 1000); } }, true);
+}
 $("toggle-side").onclick = () => {
+  if ($("toggle-side").dataset.moved) return;
   const visible = !document.querySelector("main").classList.contains("noside");
   if (visible && card) closeCard();
   savePrefs({ side_hidden: visible });
 };
 {
   const r = $("resizer"), area = document.querySelector("main");
-  let key = "side_width", value = 320, offset = 0;
+  let key = "side_width", value = 320, offset = 0, way = 1; // way: -1, wenn die Leiste links oder oben liegt
   r.onpointerdown = (e) => {
     if (e.button) return;
     e.preventDefault();
     r.setPointerCapture(e.pointerId);
     dragging = true; r.classList.add("drag"); document.body.classList.add("resizing");
-    key = stacked.matches ? "side_height" : "side_width";
+    key = flat() ? "side_height" : "side_width";
+    way = ["left", "top"].includes(sideAt()) ? -1 : 1;
     value = prefs[key];
-    offset = stacked.matches ? e.clientY + $("side").offsetHeight : e.clientX + $("side").offsetWidth;
+    offset = flat() ? way * e.clientY + $("side").offsetHeight : way * e.clientX + $("side").offsetWidth;
   };
   r.onpointermove = (e) => {
-    if (dragging) value = key === "side_height" ? setSideHeight((offset - e.clientY) / area.offsetHeight * 100) : setSide(offset - e.clientX);
+    if (dragging) value = key === "side_height" ? setSideHeight((offset - way * e.clientY) / area.offsetHeight * 100) : setSide(offset - way * e.clientX);
   };
   r.onlostpointercapture = () => {
     if (!dragging) return;
     dragging = false; r.classList.remove("drag"); document.body.classList.remove("resizing");
     if (value !== prefs[key]) savePrefs({ [key]: value });
   };
-  r.ondblclick = () => savePrefs(stacked.matches ? { side_height: 35 } : { side_width: 320 });
+  r.ondblclick = () => savePrefs(flat() ? { side_height: 35 } : { side_width: 320 });
   r.onkeydown = (e) => {
-    const step = (stacked.matches ? { ArrowUp: 3, ArrowDown: -3 } : { ArrowLeft: 20, ArrowRight: -20 })[e.key];
+    const step = (flat() ? { ArrowUp: 3, ArrowDown: -3 } : { ArrowLeft: 20, ArrowRight: -20 })[e.key] * (["left", "top"].includes(sideAt()) ? -1 : 1);
     if (!step) return;
     e.preventDefault();
-    savePrefs(stacked.matches ? { side_height: setSideHeight(prefs.side_height + step) } : { side_width: setSide($("side").offsetWidth + step) });
+    savePrefs(flat() ? { side_height: setSideHeight(prefs.side_height + step) } : { side_width: setSide($("side").offsetWidth + step) });
   };
 }
 
@@ -1272,7 +1381,7 @@ $("composer").onsubmit = async (e) => {
   e.preventDefault();
   const text = $("text").value.trim(), t = $("target").value, bound = emotePlatform();
   closeHints();
-  if (text.startsWith("/")) { runCommand(text); return; }
+  if (text.startsWith("/")) { remember(text); runCommand(text); return; }
   if (bound && reply && reply.platform !== bound) { toast(tr("Die Antwort geht an {0}, die Nachricht enthält aber ein {1}-Emote.", LABEL[reply.platform], LABEL[bound]), true); return; }
   const content = words(text).map((w) => picked.get(w)?.send ?? w).join("");
   if (!text) return;
@@ -1285,6 +1394,7 @@ $("composer").onsubmit = async (e) => {
   if (to.some((r) => r.platform === "youtube" && textFor(r).length > 200)) { toast(tr("YouTube erlaubt höchstens 200 Zeichen"), true); return; }
   const replyId = reply?.id, sends = to.map((r) => ({ platform: r.platform, action: "send", channel: r.id, text: textFor(r), reply: replyId }));
   openPicker(false);
+  remember(text);
   $("text").value = "";
   const res = await Promise.allSettled(sends.map((x) => api("/api/mod", x)));
   const bad = res.filter((r) => r.status === "rejected");
@@ -1394,6 +1504,35 @@ $("text").addEventListener("keydown", (e) => {
   else if (e.key === "Escape") closeHints();
   else return;
   e.preventDefault(); e.stopPropagation();
+});
+
+/* ---------- Verlauf: Pfeil nach oben holt Gesendetes zurueck, wie im Terminal ---------- */
+// Nur bis zum Beenden und nur hier, nichts davon wird gespeichert. at: Stelle im Verlauf, am Ende steht der eigene Entwurf.
+const past = { list: [], at: 0, draft: null };
+const entryOf = (text) => ({ text, emotes: words(text).filter((w) => picked.has(w)).map((w) => [w, picked.get(w)]) });
+function remember(text) {
+  if (past.list.at(-1)?.text !== text) past.list.push(entryOf(text));
+  if (past.list.length > 50) past.list.shift();
+  past.at = past.list.length; past.draft = null;
+}
+$("text-clear").onpointerdown = (e) => e.preventDefault(); // das Feld behaelt den Fokus
+$("text-clear").onclick = () => {
+  $("text").value = ""; picked.clear(); past.at = past.list.length; commandSure = "";
+  closeHints(); showTarget(); $("text").focus();
+};
+$("text").addEventListener("input", () => { past.at = past.list.length; }); // wer weitertippt, faengt wieder beim Neuesten an
+$("text").addEventListener("keydown", (e) => {
+  const step = { ArrowUp: -1, ArrowDown: 1 }[e.key], to = past.at + step;
+  if (!step || e.defaultPrevented || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault(); // sonst springt die Schreibmarke
+  if (to < 0 || to > past.list.length) return;
+  if (past.at === past.list.length) past.draft = entryOf($("text").value);
+  past.at = to;
+  const { text, emotes } = past.list[to] || past.draft;
+  $("text").value = text;
+  for (const [w, x] of emotes) picked.set(w, x);
+  commandSure = ""; closeHints(); showTarget();
+  $("text").setSelectionRange(text.length, text.length);
 });
 
 /* ---------- Befehle ---------- */
@@ -2380,11 +2519,30 @@ function previewDesign() {
   $("glass-sliders").hidden = d.theme !== "glass" || !native;
   for (const n of ["font", "frost", "tint"]) f[n].nextElementSibling.textContent = f[n].value;
   showDesign(d);
-  for (const b of document.querySelectorAll(".swatch")) { b.classList.toggle("on", b.dataset.color === d.accent); b.setAttribute("aria-pressed", b.dataset.color === d.accent); }
+  showSwatch(d.accent);
 }
-document.querySelector("[data-panel=design]").addEventListener("input", previewDesign);
-f.font.addEventListener("input", previewDesign);
-$("setup").addEventListener("close", () => showDesign(prefs));
+function showSwatch(color) { for (const b of document.querySelectorAll(".swatch")) { b.classList.toggle("on", b.dataset.color === color); b.setAttribute("aria-pressed", b.dataset.color === color); } }
+// Regler und Farbwaehler melden sich viel oefter, als ein Bild gezeichnet wird. Sonst staut sich alles, und die Vorschau hinkt hinterher.
+let previewRun = 0;
+document.querySelector("[data-panel=design]").addEventListener("input", (e) => {
+  if (e.target === f.accent) return dragAccent();
+  cancelAnimationFrame(previewRun);
+  previewRun = requestAnimationFrame(previewDesign);
+});
+// Beim Ziehen im Farbwaehler faerbt sich erst alles ausser dem Chat: Mit seinen vielen Zeilen kostet er am meisten. Er folgt, sobald die Maus kurz ruht.
+let accentRun = 0, accentTimer = 0;
+const around = () => document.querySelectorAll("#titlebar, header, #foldline, #resizer, #toggle-side, #side, .searchbar, #composer, #vsplit, #setup");
+function dragAccent() {
+  cancelAnimationFrame(accentRun);
+  accentRun = requestAnimationFrame(() => { for (const n of around()) accentOn(n, f.accent.value); showSwatch(f.accent.value); });
+  clearTimeout(accentTimer);
+  accentTimer = setTimeout(() => { settleAccent(); if ($("setup").open) { look = design(); paintDesign(look); } }, 180);
+}
+function settleAccent() {
+  cancelAnimationFrame(accentRun); cancelAnimationFrame(previewRun); clearTimeout(accentTimer);
+  for (const n of around()) { n.style.removeProperty("--accent"); n.style.removeProperty("--on-accent"); }
+}
+$("setup").addEventListener("close", () => { settleAccent(); showDesign(prefs); });
 
 function showTab(name) {
   $("setup").dataset.tab = name;
@@ -2591,7 +2749,7 @@ $("add-streamer").onclick = addStreamer;
 function openSetup(tab = "channels") {
   draft = structuredClone(state.streamers); showDraft();
   showPrivate();
-  f.lang.value = LANG; f.hover.checked = prefs.hover; f.emote_anim.checked = prefs.emote_anim; f.ram.value = prefs.ram || ""; f.stats.checked = prefs.stats; f.profile.value = prefs.profile || "custom"; showProfileText(); f.mentions.checked = prefs.mentions; f.insults.checked = prefs.insults; f.insults_tr.checked = prefs.insults_tr; f.insults_tr.disabled = !prefs.insults; f.suggest.checked = prefs.suggest; for (const k of Object.values(EXTRA)) f[k].checked = prefs[k]; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos; f.on_close.value = prefs.on_close; f.tray.checked = prefs.tray; f.on_close.disabled = !prefs.tray;
+  f.lang.value = LANG; f.hover.checked = prefs.hover; f.emote_anim.checked = prefs.emote_anim; f.ram.value = prefs.ram || ""; f.stats.checked = prefs.stats; f.profile.value = prefs.profile || "custom"; showProfileText(); f.mentions.checked = prefs.mentions; f.insults.checked = prefs.insults; f.insults_tr.checked = prefs.insults_tr; f.insults_tr.disabled = !prefs.insults; f.suggest.checked = prefs.suggest; for (const k of Object.values(EXTRA)) f[k].checked = prefs[k]; f.side.checked = !prefs.side_hidden; f.chat_pos.value = prefs.chat_pos; f.side_pos.value = prefs.side_pos; f.on_close.value = prefs.on_close; f.tray.checked = prefs.tray; f.on_close.disabled = !prefs.tray;
   f.theme.value = prefs.theme; f.accent.value = prefs.accent; f.name_colors.checked = prefs.name_colors; f.zebra.checked = prefs.zebra;
   f.anim.checked = prefs.anim;
   for (const [n] of ANIMS) f["move_" + n].checked = !prefs.anim_off.split(",").includes(n);
@@ -2610,7 +2768,7 @@ function openSetup(tab = "channels") {
 }
 async function saveSetup() {
   applyState(await sendConfig({
-    lang: f.lang.value, hover: f.hover.checked, emote_anim: f.emote_anim.checked, stats: f.stats.checked, ...(DOCK ? {} : { profile: f.profile.value }), ram: Math.round(+f.ram.value) || 0, mentions: f.mentions.checked, insults: f.insults.checked, insults_tr: f.insults_tr.checked, suggest: f.suggest.checked, ...Object.fromEntries(Object.values(EXTRA).map((k) => [k, f[k].checked])), side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, on_close: f.on_close.value, tray: f.tray.checked, ...design(),
+    lang: f.lang.value, hover: f.hover.checked, emote_anim: f.emote_anim.checked, stats: f.stats.checked, ...(DOCK ? {} : { profile: f.profile.value }), ram: Math.round(+f.ram.value) || 0, mentions: f.mentions.checked, insults: f.insults.checked, insults_tr: f.insults_tr.checked, suggest: f.suggest.checked, ...Object.fromEntries(Object.values(EXTRA).map((k) => [k, f[k].checked])), side_hidden: !f.side.checked, chat_pos: f.chat_pos.value, ...(DOCK ? {} : { side_pos: f.side_pos.value }), on_close: f.on_close.value, tray: f.tray.checked, ...design(),
     streamers: cleanDraft(),
     ...Object.fromEntries(PRIVATE.filter((k) => !f[k].disabled).map((k) => [k, f[k].value])),
   }));

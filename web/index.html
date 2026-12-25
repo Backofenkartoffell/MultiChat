@@ -40,7 +40,7 @@
 </header>
 <div id="foldline"><div id="counts"></div><button id="fold" aria-expanded="true"><svg viewBox="0 0 20 10" aria-hidden="true"><path d="M5 7l5-4 5 4"/></svg></button><button id="fold-mod" aria-label="Mod-Modus"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.2l6.5 2.3v4.7c0 4-2.7 7-6.5 8.6-3.8-1.6-6.5-4.6-6.5-8.6V4.5z"/><path class="tick" d="M7 9.8l2.2 2.2L13.2 7.8"/></svg><b></b></button></div>
 
-<main>
+<main data-side="right">
   <section class="chat">
     <div id="player" hidden></div>
     <div id="vsplit" role="separator" aria-label="Größe des Videos" tabindex="0" title="Ziehen ändert die Größe, Doppelklick passt sie dem Video an" hidden></div>
@@ -66,10 +66,10 @@
     <form id="composer">
       <div id="replying" hidden></div>
       <select id="target" aria-label="Senden an"></select>
-      <input id="text" maxlength="500" autocomplete="off" placeholder="Nachricht schreiben" aria-label="Nachricht">
+      <span class="textbox"><input id="text" maxlength="500" autocomplete="off" placeholder="Nachricht schreiben" aria-label="Nachricht"><button type="button" id="text-clear" aria-label="Zeile leeren" title="Zeile leeren"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button></span>
       <span class="send">
         <button type="button" id="emotes" class="icon" aria-label="Emotes" title="Emotes" aria-expanded="false" aria-controls="picker"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.6"/><path d="M6.6 11.8c.8 1.5 2 2.2 3.4 2.2s2.6-.7 3.4-2.2M7.3 7.7v.6M12.7 7.7v.6"/></svg></button>
-        <button class="primary" id="send">Senden</button>
+        <button class="primary icon" id="send" aria-label="Senden" title="Senden"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3.8L17.2 10 3 16.2l1.9-6.2zM4.9 10H11"/></svg></button>
       </span>
     </form>
     <div id="suggest" role="listbox" aria-label="Vorschläge" hidden></div>
@@ -83,7 +83,7 @@
   </section>
 
   <div id="resizer" role="separator" aria-orientation="vertical" aria-label="Größe der Seitenleiste" tabindex="0" title="Ziehen ändert die Größe, Doppelklick setzt sie zurück"></div>
-  <button id="toggle-side" aria-controls="side"><svg viewBox="0 0 10 20" aria-hidden="true"><path d="M3 5l4 5-4 5"/></svg></button>
+  <button type="button" id="toggle-side" aria-controls="side"><svg viewBox="0 0 10 20" aria-hidden="true"><path d="M3 5l4 5-4 5"/></svg></button>
 
   <aside id="side">
     <section id="card" hidden></section>
@@ -281,6 +281,10 @@
             <select name="chat_pos"><option value="bottom">Unten</option><option value="right">Rechts</option><option value="left">Links</option></select>
           </label>
           <label class="check"><input type="checkbox" name="side"><span>Seitenleiste zeigen<small>Mit Chatmodus und Mod-Protokoll.</small></span></label>
+          <label class="field app-only">Platz der Seitenleiste
+            <select name="side_pos"><option value="right">Rechts</option><option value="left">Links</option><option value="bottom">Unten</option><option value="top">Oben</option></select>
+            <small>Oder den Pfeil der Leiste mit der Maus an eine andere Kante ziehen. In schmalen Fenstern liegt sie immer oben oder unten.</small>
+          </label>
         </fieldset>
       </section>
 

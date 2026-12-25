@@ -880,7 +880,7 @@ def prefs():
            "stream": c.get("stream", False), "mod": c.get("mod", True), "bttv": c.get("bttv", True),
            "ffz": c.get("ffz", True), "seventv": c.get("seventv", True), "emote_anim": c.get("emote_anim", True), "ram": c.get("ram", 0), "stats": c.get("stats", False), "skip_update": c.get("skip_update", ""), "slow_ignore": c.get("slow_ignore", False), "ram_ignore": c.get("ram_ignore", 0),
            "head_hidden": c.get("head_hidden", False), "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320),
-           "side_height": c.get("side_height", 35),
+           "side_height": c.get("side_height", 35), "side_pos": c.get("side_pos", "right"),
            "chat_pos": c.get("chat_pos", "bottom"), "video": c.get("video", ""), "on_close": c.get("on_close", "ask"), "tray": c.get("tray", True),
            "video_h": c.get("video_h", 42), "video_w": c.get("video_w", 65),
            "theme": c.get("theme", "dark"), "accent": c.get("accent", "#a970ff"),
@@ -1000,6 +1000,8 @@ def post_config(p):
             store.cfg["video"] = p["video"]
         if p.get("side_log") in ("mod", "events", "both"):
             store.cfg["side_log"] = p["side_log"]
+        if p.get("side_pos") in ("right", "left", "bottom", "top"):
+            store.cfg["side_pos"] = p["side_pos"]
         if p.get("chat_pos") in ("bottom", "right", "left"):
             store.cfg["chat_pos"] = p["chat_pos"]
         if re.fullmatch(r"[a-z,]{0,300}", str(p.get("anim_off"))) and "anim_off" in p:  # einzeln abgeschaltete, z. B. "bars,menus"

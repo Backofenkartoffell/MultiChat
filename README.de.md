@@ -106,7 +106,7 @@ Nachrichten, Leisten, Listen und Fenster gleiten weich. Jede Animation hat ihren
 
 MultiChat direkt in OBS Studio, mit eigenem Streamer, eigenem Design und eigener Mod-Ansicht. Für Events und das Mod-Protokoll gibt es je ein eigenes Dock.
 
-![Drei Docks nebeneinander: Chat, Events mit Subs, Bits, Kicks und einem Raid, und das Mod-Protokoll](docs/de/obs-docks.png)
+![OBS Studio mit drei MultiChat-Docks rechts: Events mit Subs, Bits, Kicks und einem Raid, darunter das Mod-Protokoll, daneben der Chat](docs/de/obs-docks.png)
 
 Die obere Leiste lässt sich wegklappen, die Zuschauerzahlen bleiben sichtbar.
 
@@ -234,6 +234,7 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 - Live-Status und Zuschauerzahl je Plattform
 - Emotes von Twitch, Kick, BetterTTV, FrankerFaceZ und 7TV mit Favoriten
 - Vorschläge beim Tippen: Emotes, Namen nach @ und Befehle nach /
+- Pfeil nach oben im Textfeld holt deine letzten Nachrichten zurück, wie in einem Terminal
 - Antworten an dich und @Erwähnungen fallen auf
 - Subs, verschenkte Subs, Bits und Kicks farbig im Chat und gesammelt unter „Events“, dort auch Raids
 - Suche nach Name oder Nachricht, Nutzer und Wörter farbig hervorheben, einzelne Leute ausblenden
@@ -250,6 +251,7 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 - Video neben oder über dem Chat, Größe frei ziehbar
 - Farbschemas Dunkel, Hell, OLED-Schwarz und Glas, eigene Akzentfarbe, Schriftgröße
 - Vollbild mit F11, obere Leiste und Seitenleiste einklappbar
+- Seitenleiste rechts, links, oben oder unten, einfach am Pfeil dorthin ziehen
 - Animationen, einzeln oder alle zusammen abschaltbar
 - Deutsch und Englisch
 - Verschlüsseltes Backup aller Einstellungen in eine Datei, ohne Anmeldungen
