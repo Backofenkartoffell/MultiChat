@@ -4,6 +4,7 @@
   python3 linux/test.py /usr/share/multichat [bild.png]
 """
 import faulthandler
+import json
 import os
 import sys
 import threading
@@ -58,6 +59,19 @@ def dialog(fn, answer):
     return out.get("value", "keine Antwort")
 
 
+WINDOWS = '''{"cipher":"AES-256-GCM","kdf":"PBKDF2-SHA256","rounds":1000000,"salt":"T1xyrC/9Lezbwe7dqmqq+w==","iv":"+lwOMwvJyImPtfNe","data":"83Bxykfzj+rvvw6uLw+GAsS6KLU3Q2HtBHe+sq9Gkdz5Ido6xo8+q+U/Bb5sD3YqoBufxK+XmTczW6w0zgbLqrap+6851bsDQiJfiC8HCCSj7jv32xE="}'''
+
+
+def later(js, code):
+    """Ergebnis von JavaScript, auf das man warten muss."""
+    js("window.R = '';(async () => {" + code + "})().then((r) => { R = 'ok' + JSON.stringify(r); }, (e) => { R = 'FEHLER ' + e.message; });1")
+    for _ in range(120):
+        time.sleep(0.25)
+        if r := js("window.R"):
+            return json.loads(r[2:]) if r.startswith("ok") else r
+    return "FEHLER keine Antwort"
+
+
 def scene():
     for _ in range(60):
         if server.window:
@@ -90,12 +104,19 @@ def scene():
     check("Tour zu, Streamer da", js("!$('tour').open && document.querySelectorAll('.conn:not(#stats)').length === 1"))
     codecs = js("['video/mp4; codecs=\"avc1.64001f,mp4a.40.2\"', 'video/webm; codecs=\"vp9\"'].map((t) => MediaSource.isTypeSupported(t)).join()")
     check("Video: H.264 (Twitch, Kick) und VP9", codecs == "true,true", codecs)
-    check("Backup abbrechen", (d := dialog(server.post_backup_save, Gtk.ResponseType.CANCEL)) == {}, str(d))
-    d = dialog(server.post_backup_save, Gtk.ResponseType.ACCEPT)
+    # Verschluesselt wird in der Seite. Der feste Kasten stammt von Windows und muss sich hier genauso oeffnen lassen.
+    password = json.dumps("Käse & Brötchen 😀")
+    check("Backup von Windows", (d := later(js, f"return (await unlockBackup({WINDOWS}, {password})).theme")) == "oled", str(d))
+    check("Backup, falsches Passwort", "FEHLER" in str(later(js, f"return await unlockBackup({WINDOWS}, 'falsch falsch')")))
+    box = later(js, f"return await lockBackup((await api('/api/backup/data', {{}})).settings, {password})")
+    save = lambda _: server.post_backup_save({"box": box})
+    check("Backup abbrechen", (d := dialog(save, Gtk.ResponseType.CANCEL)) == {}, str(d))
+    d = dialog(save, Gtk.ResponseType.ACCEPT)
     found = [p for f in (server.Path.home(), server.Path.home() / "Documents", server.Path.cwd()) for p in f.glob("MultiChat-Backup-*.json")]
-    check("Backup speichern", isinstance(d, dict) and bool(found) and '"twitch": "twitch"' in found[0].read_text("utf-8"), str(d))
+    check("Backup speichern", isinstance(d, dict) and bool(found) and '"locked"' in (text := found[0].read_text("utf-8")) and "streamers" not in text, str(d))
     server.ask_file = lambda *_: found[0]
-    check("Backup zurueck", server.post_backup_open({}).get("streamers") == 1 and server.post_backup_load({})["version"] == installer.VERSION)
+    inside = later(js, f"return await unlockBackup({json.dumps(server.post_backup_open({}).get('locked'))}, {password})")
+    check("Backup zurueck", server.post_backup_check({"settings": inside}).get("streamers") == 1 and server.post_backup_load({})["version"] == installer.VERSION)
     for p in found:
         p.unlink()
     js("openSetup('design')")

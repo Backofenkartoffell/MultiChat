@@ -861,7 +861,7 @@ def prefs():
     c = store.cfg
     return {"lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "muted": c.get("muted", []), "side_log": c.get("side_log") or ("events" if c.get("side_events") else "mod"), "hover": c.get("hover", True), "mentions": c.get("mentions", True), "insults": c.get("insults", False), "insults_tr": c.get("insults_tr", True), "suggest": c.get("suggest", True),
            "stream": c.get("stream", False), "mod": c.get("mod", True), "bttv": c.get("bttv", True),
-           "ffz": c.get("ffz", True), "seventv": c.get("seventv", True), "emote_anim": c.get("emote_anim", True), "ram": c.get("ram", 0), "stats": c.get("stats", False), "skip_update": c.get("skip_update", ""), "ram_ignore": c.get("ram_ignore", 0),
+           "ffz": c.get("ffz", True), "seventv": c.get("seventv", True), "emote_anim": c.get("emote_anim", True), "ram": c.get("ram", 0), "stats": c.get("stats", False), "skip_update": c.get("skip_update", ""), "slow_ignore": c.get("slow_ignore", False), "ram_ignore": c.get("ram_ignore", 0),
            "head_hidden": c.get("head_hidden", False), "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320),
            "side_height": c.get("side_height", 35),
            "chat_pos": c.get("chat_pos", "bottom"), "video": c.get("video", ""), "on_close": c.get("on_close", "ask"), "tray": c.get("tray", True),
@@ -941,7 +941,7 @@ def post_config(p):
                 store.cfg[key] = str(p[key])[:1000]
         if "muted" in p:
             store.cfg["muted"] = clean_muted(p["muted"])
-        for key in ("hover", "mentions", "insults", "insults_tr", "suggest", "stream", "mod", "bttv", "ffz", "seventv", "emote_anim", "stats", "tray", "head_hidden", "side_hidden", "name_colors", "zebra", "anim"):
+        for key in ("hover", "mentions", "insults", "insults_tr", "suggest", "stream", "mod", "bttv", "ffz", "seventv", "emote_anim", "stats", "slow_ignore", "tray", "head_hidden", "side_hidden", "name_colors", "zebra", "anim"):
             if key in p:
                 store.cfg[key] = bool(p[key])
         for key, low, high in (("side_width", 220, 1600), ("side_height", 12, 80), ("video_h", 15, 85), ("video_w", 15, 85),
@@ -1016,26 +1016,63 @@ def ask_file(save_name=""):
     return Path(found if isinstance(found, str) else found[0]) if found else None
 
 
+# Verschluesselt wird in der Seite, mit dem, was der Browser mitbringt (web/app.js, lockBackup). Hier kommt nur die
+# verschluesselte Fassung an und wird gespeichert, das Passwort nie.
+def clean_box(raw):
+    """Der verschluesselte Teil eines Backups. ValueError, wenn daran etwas nicht stimmt."""
+    def data(key, low, high):
+        text = str(raw[key])
+        if not low <= len(base64.b64decode(text, validate=True)) <= high:
+            raise ValueError(key)
+        return text
+    if not isinstance(raw, dict) or raw.get("cipher") != "AES-256-GCM" or raw.get("kdf") != "PBKDF2-SHA256":
+        raise ValueError("cipher")
+    rounds = raw["rounds"]
+    if type(rounds) is not int or not 100_000 <= rounds <= 5_000_000:  # mehr wuerde die Seite nur lahmlegen
+        raise ValueError("rounds")
+    return {"cipher": raw["cipher"], "kdf": raw["kdf"], "rounds": rounds, "salt": data("salt", 16, 64), "iv": data("iv", 12, 12), "data": data("data", 17, 1_500_000)}
+
+
+def post_backup_data(p):
+    """Was ins Backup kommt. Anmeldungen und Secrets nie: Die Anmeldungen gelten ohnehin nur, bis die App sie das
+    naechste Mal erneuert."""
+    if store.cfg.get("stream"):
+        raise ApiError(400, tr("Im Streaming-Modus ist das Backup gesperrt"))
+    ids = {k: store.cfg[k] for k in CLIENT_IDS if store.cfg.get(k)}
+    data = {k: v for k, v in prefs().items() if k not in ("stream", "skip_update") and v is not None}
+    data.update(ids, streamers=streamers(), emotes=clean_emotes(store.cfg.get("emotes")))
+    if active_streamer():
+        data["streamer"] = active_streamer()["id"]
+    return {"settings": data}
+
+
 def post_backup_save(p):
-    """Alle Einstellungen in eine Datei. Anmeldungen und Secrets nie: Die Datei ist lesbar, und die Anmeldungen
-    gelten ohnehin nur, bis die App sie das naechste Mal erneuert."""
+    try:
+        box = clean_box(p.get("box"))
+    except (ValueError, KeyError, TypeError):
+        raise ApiError(400, tr("Ungültige Anfrage"))
     now = datetime.datetime.now()
     path = ask_file(f"MultiChat-Backup-{now:%Y-%m-%d}.json")
     if not path:
         return {}
     if path.suffix.lower() != ".json":
         path = path.with_name(path.name + ".json")
-    ids = {k: store.cfg[k] for k in CLIENT_IDS if store.cfg.get(k)}
-    data = {k: v for k, v in prefs().items() if k != "stream" and v is not None}
-    data.update(ids, streamers=streamers(), emotes=clean_emotes(store.cfg.get("emotes")))
-    if active_streamer():
-        data["streamer"] = active_streamer()["id"]
     try:
-        path.write_text(json.dumps({"multichat": 1, "version": installer.VERSION, "date": now.isoformat(timespec="minutes"),
-                                    "settings": data}, ensure_ascii=False, indent=1), "utf-8")
+        path.write_text(json.dumps({"multichat": 2, "version": installer.VERSION, "date": now.isoformat(timespec="minutes"), "locked": box},
+                                   ensure_ascii=False, indent=1), "utf-8")
     except OSError as e:
         raise ApiError(400, tr("Die Datei ließ sich nicht speichern: {0}", e.strerror or e))
     return {"name": path.name}
+
+
+def take_backup(settings):
+    """Merkt sich ein lesbares Backup bis zur Bestaetigung. Gibt die Zahl der Streamer zurueck."""
+    global opened
+    if not isinstance(settings, dict):
+        raise ValueError
+    found = clean_streamers(settings.get("streamers", []))
+    opened = settings
+    return len(found)
 
 
 def post_backup_open(p):
@@ -1045,19 +1082,30 @@ def post_backup_open(p):
     if not path:
         return {}
     try:
-        if path.stat().st_size > 2_000_000:
+        if path.stat().st_size > 2_500_000:
             raise ValueError
         d = json.loads(path.read_text("utf-8-sig"))
-        if d["multichat"] != 1 or not isinstance(d["settings"], dict):
-            raise ValueError
-        found = clean_streamers(d["settings"].get("streamers", []))
         date = datetime.datetime.fromisoformat(d["date"]).timestamp() * 1000
+        about = {"date": date, "version": str(d.get("version", ""))[:20]}
+        if d["multichat"] == 2:
+            return {**about, "locked": clean_box(d["locked"])}
+        if d["multichat"] != 1:  # 1: unverschluesselt, aus der Zeit vor 2.6.1
+            raise ValueError
+        return {**about, "streamers": take_backup(d["settings"])}
     except OSError as e:
         raise ApiError(400, tr("Die Datei ließ sich nicht lesen: {0}", e.strerror or e))
     except (ValueError, KeyError, TypeError, OverflowError):
         raise ApiError(400, tr("Das ist kein Backup von MultiChat"))
-    opened = d["settings"]
-    return {"date": date, "version": str(d.get("version", ""))[:20], "streamers": len(found)}
+
+
+def post_backup_check(p):
+    """Der Inhalt eines verschluesselten Backups, nachdem die Seite ihn mit dem Passwort geoeffnet hat."""
+    global opened
+    opened = None
+    try:
+        return {"streamers": take_backup(p.get("settings"))}
+    except (ValueError, KeyError, TypeError):
+        raise ApiError(400, tr("Das ist kein Backup von MultiChat"))
 
 
 def post_backup_load(p):
@@ -1373,6 +1421,8 @@ POST = {
     "/api/update": post_update,
     "/api/config": post_config,
     "/api/mod": post_mod,
+    "/api/backup/data": post_backup_data,
+    "/api/backup/check": post_backup_check,
     "/api/backup/save": post_backup_save,
     "/api/backup/open": post_backup_open,
     "/api/backup/load": post_backup_load,
@@ -1502,7 +1552,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def post(self):
         size = int(self.headers.get("Content-Length") or 0)
-        raw = self.rfile.read(size) if size <= 100_000 else b""
+        raw = self.rfile.read(size) if size <= (2_500_000 if self.path.startswith("/api/backup/") else 100_000) else b""
         # Eigener Header: den koennen fremde Webseiten nicht mitschicken.
         if self.headers.get("X-MultiChat") != "1":
             raise ApiError(403, tr("Nicht erlaubt"))

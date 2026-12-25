@@ -117,9 +117,9 @@ The top bar folds away, the viewer counts stay visible.
 <details name="preview">
 <summary><b>Backup</b></summary>
 
-Save all settings to a file and restore them on another computer. Sign-ins are not included.
+Save all settings to a file encrypted with your password, and restore them on another computer. Sign-ins are not included.
 
-![The Backup tab in the settings with buttons to save and to open a backup](docs/backup.png)
+![The Backup tab in the settings with fields for the password and buttons to save and to open a backup](docs/backup.png)
 
 </details>
 
@@ -252,7 +252,7 @@ The setup is cumbersome because Google requires your own project for it. You don
 - Full screen with F11, top bar and sidebar fold away
 - Animations, switchable one by one or all together
 - English and German
-- Backup of all settings to a file, without sign-ins
+- Encrypted backup of all settings to a file, without sign-ins
 - Usage display, memory limit and still emotes for weaker computers, all optional
 
 **For streamers**

@@ -46,7 +46,11 @@
     <div id="vsplit" role="separator" aria-label="Größe des Videos" tabindex="0" title="Ziehen ändert die Größe, Doppelklick passt sie dem Video an" hidden></div>
     <div class="chatcol">
     <div class="searchbar"><input id="search" type="search" placeholder="Name oder Nachricht suchen" aria-label="Chat durchsuchen"></div>
-    <section id="ram-warn" role="alert" hidden>
+    <section id="slow-warn" class="warnbar" role="alert" hidden>
+      <p>Der Chat kostet diesen Rechner gerade viel Zeit und kann ruckeln. Schalte etwas davon ab, dann läuft er ruhiger.</p>
+      <div class="poll-foot"><button type="button" id="slow-both" class="primary">Beides ausschalten</button><button type="button" id="slow-anim">Animation ausschalten</button><button type="button" id="slow-emotes">Animierte Emotes ausschalten</button><button type="button" id="slow-hide">Ignorieren</button></div>
+    </section>
+    <section id="ram-warn" class="warnbar" role="alert" hidden>
       <p id="ram-text"></p>
       <div class="poll-foot"><button type="button" id="ram-more" class="primary"></button><button type="button" id="ram-hide">Ignorieren</button></div>
     </section>
@@ -358,11 +362,17 @@
         <h2>Backup</h2>
         <p class="hint">Speichert alle Einstellungen in eine Datei: Streamer, Design, Animationen, hervorgehobene und ausgeblendete Leute und deine Lieblings-Emotes.</p>
         <fieldset><legend>Sichern</legend>
+          <div class="backup-pass">
+            <label class="field">Passwort für das Backup<input id="backup-pass" type="password" autocomplete="new-password" maxlength="200"></label>
+            <label class="field">Passwort wiederholen<input id="backup-again" type="password" autocomplete="new-password" maxlength="200"></label>
+          </div>
           <button type="button" class="primary" id="backup-save">Backup speichern …</button>
-          <p class="hint">Du suchst aus, wohin. Anmeldungen und Client-Secrets sind nicht dabei, denn die Datei ist nicht verschlüsselt. Auf einem neuen PC meldest du dich einmal neu an.</p>
+          <p class="hint">Die Datei wird mit deinem Passwort verschlüsselt. MultiChat speichert das Passwort nicht: Vergisst du es, lässt sich das Backup nicht mehr öffnen.</p>
+          <p class="hint">Anmeldungen und Client-Secrets sind nie dabei. Auf einem neuen PC meldest du dich einmal neu an.</p>
         </fieldset>
         <fieldset><legend>Wiederherstellen</legend>
           <button type="button" id="backup-open">Backup-Datei öffnen …</button>
+          <div id="backup-locked" hidden><label class="field">Passwort dieses Backups<input id="backup-key" type="password" autocomplete="off" maxlength="200"></label><p class="row"><button type="button" class="primary" id="backup-unlock">Entschlüsseln</button> <button type="button" id="backup-stop">Abbrechen</button></p></div>
           <div id="backup-found" hidden><p id="backup-text"></p><p class="row"><button type="button" class="primary" id="backup-load">Wiederherstellen</button> <button type="button" id="backup-no">Abbrechen</button></p></div>
         </fieldset>
         <p id="backup-done" role="status"></p>

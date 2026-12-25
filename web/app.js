@@ -87,7 +87,7 @@ async function api(path, body) {
   return d;
 }
 
-const prefs = { words: "", people: "", muted: [], side_log: "mod", hover: true, mentions: true, insults: false, insults_tr: true, suggest: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, emote_anim: true, ram: 0, ram_ignore: 0, stats: false, skip_update: "", head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
+const prefs = { words: "", people: "", muted: [], side_log: "mod", hover: true, mentions: true, insults: false, insults_tr: true, suggest: true, stream: false, mod: true, bttv: true, ffz: true, seventv: true, emote_anim: true, ram: 0, ram_ignore: 0, stats: false, skip_update: "", slow_ignore: false, head_hidden: false, side_hidden: false, side_width: 320, side_height: 35, chat_pos: "bottom", video: "", video_h: 42, video_w: 65, theme: "dark", accent: "#a970ff", name_colors: true, zebra: false, anim: true, anim_off: "", anim_speed: "normal", font: 14, frost: 40, tint: 65 }; // liegt verschluesselt beim Server, nichts in der Seite
 let state = { channels: {}, streamers: [], users: {}, setup: {} };
 const PLATFORMS = ["twitch", "kick", "youtube", "tiktok"];
 const WRITE = ["twitch", "kick", "youtube"]; // TikTok laesst Programme nur mitlesen
@@ -97,6 +97,8 @@ const rooms = { twitch: null, kick: null, youtube: null, tiktok: null }; // {pla
 const messages = []; // {room,platform,id,userId,name,text,time,node,gone}
 const byId = new Map();
 let card = null, reply = null;
+
+const CHROMIUM = navigator.userAgent.includes("Chrome/"); // Windows und OBS. Sonst WebKit: Linux und Mac
 
 /* ---------- Chat-Verlauf ---------- */
 const lines = $("lines"), log = $("log");
@@ -111,7 +113,7 @@ function showResume() {
 }
 function follow() {
   if (frozen()) return;
-  while (messages.length > MAX[saver]) drop();
+  while (messages.length > (slow ? Math.min(200, MAX[saver]) : MAX[saver])) drop();
   log.scrollTop = log.scrollHeight;
   unseen = 0;
   showResume();
@@ -273,7 +275,61 @@ function markHit(m) {
 }
 
 let alt = false;
+// Kostet eine Nachricht auf diesem Rechner zu viel Zeit, wird gespart: Es bleiben weniger alte Zeilen stehen, neue
+// Nachrichten erscheinen viermal in der Sekunde gemeinsam, und nichts gleitet. Sonst bleibt auf alten Rechnern neben dem
+// Video keine Zeit, beides laeuft im selben Prozess. Erst nach fuenf leichten Minuten geht es zurueck.
+let slow = false, cost = 0, costs = 0, easy = 0, waiting = [], waitTimer = 0;
+function measure(start) {
+  if (document.hidden) return;
+  cost += (performance.now() - start - cost) / 20; // gleitender Schnitt in ms
+  if (++costs < 20) return;
+  if (!slow && cost > 9) { slow = true; easy = start; setTimeout(warnSlow, 10000); }
+  else if (slow && cost > 5) easy = start;
+  else if (slow && start - easy > 300000) { slow = false; costs = 0; }
+}
+// Hinweis mit Knoepfen, wie bei der Speichergrenze. Nur wenn es nach zehn Sekunden noch hakt, nicht bei einem kurzen Schwall.
+// Angeboten wird, was noch an ist. Nach einem Klick bleibt eine Minute Ruhe, erst dann zeigt sich, ob es gereicht hat.
+let slowRest = 0;
+function warnSlow() {
+  const anim = moves("messages"), emotes = prefs.emote_anim;
+  const show = slow && cost > 5 && (anim || emotes) && !prefs.slow_ignore && !DOCK && performance.now() > slowRest;
+  $("slow-anim").hidden = !anim; $("slow-emotes").hidden = !emotes; $("slow-both").hidden = !anim || !emotes;
+  for (const id of ["slow-anim", "slow-emotes"]) $(id).classList.toggle("primary", !anim || !emotes);
+  if ($("slow-warn").hidden === show) $("slow-warn").hidden = !show;
+}
+function eased(change) {
+  slowRest = performance.now() + 60000;
+  setTimeout(warnSlow, 60500);
+  savePrefs(change);
+  showAnimation(prefs); swapEmotes(); warnSlow();
+}
+const withoutSlide = () => ({ anim_off: [...new Set(prefs.anim_off.split(",").filter(Boolean)).add("messages")].join(",") });
+$("slow-both").onclick = () => {
+  eased({ ...withoutSlide(), emote_anim: false });
+  toast(tr("Beides ausgeschaltet. Zurück geht es in den Einstellungen unter „Animation“ und „Chat“."));
+};
+$("slow-anim").onclick = () => {
+  eased(withoutSlide());
+  toast(tr("Ausgeschaltet. Zurück geht es in den Einstellungen unter „{0}“.", tr("Animation")));
+};
+$("slow-emotes").onclick = () => {
+  eased({ emote_anim: false });
+  toast(tr("Ausgeschaltet. Zurück geht es in den Einstellungen unter „{0}“.", tr("Chat")));
+};
+$("slow-hide").onclick = () => { savePrefs({ slow_ignore: true }); warnSlow(); };
 function push(m) {
+  const start = performance.now(), now = !slow;
+  add(m);
+  if (now) measure(start);
+}
+function showWaiting() {
+  const start = performance.now(), all = waiting.filter((m) => messages.includes(m)); // manche sind schon wieder weg
+  waiting = []; waitTimer = 0;
+  lines.append(...all.map((m) => m.node));
+  follow(); showResume();
+  measure(start);
+}
+function add(m) {
   if (m.room.closed || VIEW === "events" && !m.event) return;
   m.platform = m.room.platform;
   if (m.id && byId.has(m.platform + m.id)) return;
@@ -303,9 +359,17 @@ function push(m) {
   node.hidden = !matches(m);
   messages.push(m);
   if (m.id) byId.set(m.platform + m.id, m);
+  if (messages.length > (slow ? Math.min(1000, HARD_MAX[saver]) : HARD_MAX[saver])) drop();
+  if (slow && !document.hidden) {
+    waiting.push(m);
+    if (!node.hidden) unseen++;
+    if (card && !m.system && card.room === m.room && card.userId === m.userId) renderHistory();
+    waitTimer ||= setTimeout(showWaiting, 250);
+    return;
+  }
+  if (waiting.length) { clearTimeout(waitTimer); showWaiting(); } // Reihenfolge halten
   const slide = moves("messages") && !document.hidden && !frozen() && !node.hidden;
   lines.append(node);
-  if (messages.length > HARD_MAX[saver]) drop();
   if (!node.hidden) unseen++;
   if (card && !m.system && card.room === m.room && card.userId === m.userId) renderHistory();
   follow(); showResume();
@@ -1609,7 +1673,7 @@ function header() {
     counts.push(c);
     return n;
   }), stats);
-  $("counts").replaceChildren(...counts);
+  $("counts").replaceChildren(...counts, miniStats);
   showDots(); followStream();
 }
 /* Auswahllisten: nur, was der gewaehlte Streamer hat */
@@ -2012,7 +2076,6 @@ function setVideo(key, percent) {
   chatBox.style.setProperty(key === "video_h" ? "--vh" : "--vw", v + "%");
   return v;
 }
-const CHROMIUM = navigator.userAgent.includes("Chrome/");
 // Unter 400 x 300 spielt Twitch nicht zuverlaessig. Ein kleineres Video rechnet darum innen mit 300 Zeilen und wird verkleinert gezeigt.
 function fitFrame() {
   const box = $("player"), f = box.querySelector("iframe");
@@ -2178,19 +2241,34 @@ addEventListener("online", () => watchOnline(0));
 
 /* ---------- Auslastung in der oberen Leiste ---------- */
 let rate = 0, last = null, statsTimer = 0;
+const miniStats = el("div", { class: "count stats", hidden: true }); // Kurzfassung fuer die eingeklappte Leiste, steht bei den Zuschauerzahlen
+miniStats.setAttribute("role", "img");
+// Prozessor: Chip mit Beinchen an allen Seiten. Arbeitsspeicher: Riegel mit Kontakten unten
+const STAT_ICONS = ['<rect x="5" y="5" width="10" height="10" rx="1.5"/><rect x="8" y="8" width="4" height="4"/><path d="M8 5V2M12 5V2M8 18v-3M12 18v-3M5 8H2M5 12H2M18 8h-3M18 12h-3"/>',
+  '<path d="M2 5h16v3.5a1.5 1.5 0 0 0 0 3V14H2v-2.5a1.5 1.5 0 0 0 0-3z"/><path d="M5.5 8v3M8.5 8v3M11.5 8v3M14.5 8v3M5 14v2.5M8.3 14v2.5M11.7 14v2.5M15 14v2.5"/>'];
+function statIcon(i) {
+  const n = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  n.setAttribute("viewBox", "0 0 20 20"); n.setAttribute("aria-hidden", "true"); n.innerHTML = STAT_ICONS[i];
+  return n;
+}
+function fillStats([cpu, ram, chat]) {
+  const box = $("stats"), rows = [cpu, ram, chat];
+  [...box.children].forEach((n, i) => n.replaceChildren(...(STAT_ICONS[i] ? [statIcon(i)] : []), rows[i]));
+  miniStats.replaceChildren(statIcon(0), cpu, statIcon(1), ram, el("span", {}, chat));
+  box.title = miniStats.title = tr("Auslastung durch MultiChat, Video und Emotes mitgerechnet") + `\n${tr("Prozessor")}: ${cpu}\n${tr("Arbeitsspeicher")}: ${ram}`;
+  for (const n of [box, miniStats]) n.setAttribute("aria-label", `${tr("Prozessor")} ${cpu}, ${tr("Arbeitsspeicher")} ${ram}, ${chat}`);
+}
 async function showStats() {
   clearTimeout(statsTimer);
   const box = $("stats"), on = prefs.stats && !DOCK;
-  box.hidden = !on;
+  box.hidden = miniStats.hidden = !on;
   if (!on) { last = null; return; }
-  if (!document.hidden && !prefs.head_hidden) try { // sieht gerade niemand, dann auch nicht messen
+  if (!document.hidden) try { // sieht gerade niemand, dann auch nicht messen
     const d = await api("/api/memory"), now = performance.now(), sec = last ? d.at - last.at : 0;
     if (sec > 1) {
       const cpu = Math.max(0, Math.min(100, (d.cpu - last.cpu) / sec / d.cores * 100)), per = (rate - last.rate) / ((now - last.now) / 1000);
-      const texts = [`CPU ${cpu < 10 ? cpu.toFixed(1) : Math.round(cpu)} %`, d.mb < 1000 ? `${d.mb} MB` : `${(d.mb / 1024).toFixed(1)} GB`, tr("{0} Nachr./s", per < 10 ? per.toFixed(1) : Math.round(per))];
-      [...box.children].forEach((n, i) => { n.textContent = LANG === "de" ? texts[i].replace(/(\d)\.(\d)/, "$1,$2") : texts[i]; });
-      box.title = tr("Auslastung durch MultiChat, Video und Emotes mitgerechnet");
-      box.setAttribute("aria-label", [...box.children].map((n) => n.textContent).join(", "));
+      const texts = [`${cpu < 10 ? cpu.toFixed(1) : Math.round(cpu)} %`, d.mb < 1000 ? `${d.mb} MB` : `${(d.mb / 1024).toFixed(1)} GB`, tr("{0} Nachr./s", per < 10 ? per.toFixed(1) : Math.round(per))];
+      fillStats(LANG === "de" ? texts.map((t) => t.replace(/(\d)\.(\d)/, "$1,$2")) : texts);
     }
     if (!last || sec > 1) last = { ...d, now, rate };
   } catch { /* naechster Versuch folgt */ }
@@ -2273,7 +2351,7 @@ function applyState(next) {
   newLimit();
   if ($("stats").hidden === prefs.stats) showStats();
   swapEmotes();
-  showUpdateButtons();
+  showUpdateButtons(); warnSlow();
   if (marks !== marksOf()) { messages.forEach(markHit); card?.showMute?.(); }
   header(); showLogins(); showNews();
 }
@@ -2374,32 +2452,78 @@ function showPrivate() {
   $("stream-note").hidden = !prefs.stream;
 }
 /* Backup. Das Dateifenster oeffnet der Server, hier steht nur, was dabei herauskam. */
-const backupCall = async (path, then) => {
-  const all = document.querySelectorAll("[data-panel=backup] button");
+// Verschluesseltes Backup: AES-256-GCM, der Schluessel kommt mit PBKDF2 aus dem Passwort. GCM merkt auch, wenn jemand die
+// Datei veraendert hat. Das Passwort bleibt in dieser Seite und wird nirgends gespeichert.
+const ROUNDS = 1000000, BACKUP_TAG = new TextEncoder().encode("MultiChat-Backup-2");
+const toText = (bytes) => { let s = ""; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s); };
+const toBytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+async function backupKey(password, salt, rounds) {
+  if (!window.crypto?.subtle) throw new Error(tr("Auf diesem System fehlt die Verschlüsselung."));
+  // normalize: ein "ä" sieht je nach System innen anders aus
+  const raw = await crypto.subtle.importKey("raw", new TextEncoder().encode(password.normalize("NFKC")), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations: rounds }, raw, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function lockBackup(settings, password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: BACKUP_TAG }, await backupKey(password, salt, ROUNDS), new TextEncoder().encode(JSON.stringify(settings)));
+  return { cipher: "AES-256-GCM", kdf: "PBKDF2-SHA256", rounds: ROUNDS, salt: toText(salt), iv: toText(iv), data: toText(new Uint8Array(data)) };
+}
+async function unlockBackup(box, password) {
+  const key = await backupKey(password, toBytes(box.salt), box.rounds);
+  let data;
+  try { data = await crypto.subtle.decrypt({ name: "AES-GCM", iv: toBytes(box.iv), additionalData: BACKUP_TAG }, key, toBytes(box.data)); }
+  catch { throw new Error(tr("Das Passwort stimmt nicht, oder die Datei ist beschädigt.")); }
+  return JSON.parse(new TextDecoder().decode(data));
+}
+let backupFile = null; // ausgesuchtes, noch verschlossenes Backup
+const backupDo = async (run) => {
+  const all = document.querySelectorAll("[data-panel=backup] :is(button, input)");
   for (const b of all) b.disabled = true;
-  try { await then(await api(path, {})); } catch (e) { alertIn(e.message); }
+  try { await run(); } catch (e) { alertIn(e.message); }
   for (const b of all) b.disabled = prefs.stream;
 };
 function showBackup() {
-  $("backup-found").hidden = true; $("backup-done").textContent = "";
-  for (const b of document.querySelectorAll("[data-panel=backup] button")) b.disabled = prefs.stream;
+  backupFile = null;
+  $("backup-found").hidden = $("backup-locked").hidden = true; $("backup-done").textContent = "";
+  for (const id of ["backup-pass", "backup-again", "backup-key"]) $(id).value = "";
+  for (const b of document.querySelectorAll("[data-panel=backup] :is(button, input)")) b.disabled = prefs.stream;
 }
-$("backup-save").onclick = () => backupCall("/api/backup/save", (d) => { if (d.name) { showBackup(); $("backup-done").textContent = tr("Gespeichert als {0}", d.name); } });
-$("backup-open").onclick = () => backupCall("/api/backup/open", (d) => {
-  if (!d.date) return;
-  showBackup();
+$("setup").addEventListener("close", showBackup); // kein Passwort im Formular stehen lassen
+$("backup-save").onclick = () => backupDo(async () => {
+  const password = $("backup-pass").value;
+  if (password.length < 8) throw new Error(tr("Das Passwort braucht mindestens 8 Zeichen."));
+  if (password !== $("backup-again").value) throw new Error(tr("Die beiden Passwörter sind nicht gleich."));
+  const { settings } = await api("/api/backup/data", {});
+  const d = await api("/api/backup/save", { box: await lockBackup(settings, password) });
+  if (d.name) { showBackup(); $("backup-done").textContent = tr("Verschlüsselt gespeichert als {0}", d.name); }
+});
+function foundBackup(d) {
   $("backup-text").textContent = tr("Backup vom {0} mit {1} Streamern, aus Version {2}. Deine jetzigen Einstellungen und Streamer werden ersetzt, Anmeldungen bleiben.",
     new Date(d.date).toLocaleString(LANG === "de" ? "de-DE" : "en-GB", { dateStyle: "medium", timeStyle: "short" }), d.streamers, d.version);
   $("backup-found").hidden = false;
-});
-$("backup-load").onclick = () => backupCall("/api/backup/load", (d) => {
+}
+$("backup-open").onclick = () => backupDo(async () => {
+  const d = await api("/api/backup/open", {});
+  if (!d.date) return;
+  showBackup();
+  if (d.locked) { backupFile = d; $("backup-locked").hidden = false; } else foundBackup(d);
+}).then(() => { if (backupFile) $("backup-key").focus(); });
+$("backup-unlock").onclick = () => backupDo(async () => {
+  const d = backupFile, settings = await unlockBackup(d.locked, $("backup-key").value), { streamers } = await api("/api/backup/check", { settings });
+  showBackup(); foundBackup({ ...d, streamers });
+}).then(() => { if (backupFile) $("backup-key").select(); });
+// Eingabe in einem der Felder soll nicht die Einstellungen speichern
+for (const [id, button] of [["backup-pass", "backup-save"], ["backup-again", "backup-save"], ["backup-key", "backup-unlock"]])
+  $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $(button).click(); } });
+$("backup-load").onclick = () => backupDo(async () => {
+  const d = await api("/api/backup/load", {});
   applyState(d);
   mine = state.emotes;
   if (d.prefs.lang !== LANG) { location.reload(); return; }
   openSetup("backup"); showDesign(prefs); // Formular neu fuellen, sonst schriebe "Speichern" den alten Stand zurueck
   $("backup-done").textContent = tr("Das Backup ist wiederhergestellt.");
 });
-$("backup-no").onclick = showBackup;
+$("backup-no").onclick = $("backup-stop").onclick = showBackup;
 /* Streamer-Profile: erst "Speichern" uebernimmt sie */
 let draft = [];
 function showDraft() {

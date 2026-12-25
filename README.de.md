@@ -117,9 +117,9 @@ Die obere Leiste lässt sich wegklappen, die Zuschauerzahlen bleiben sichtbar.
 <details name="vorschau">
 <summary><b>Backup</b></summary>
 
-Alle Einstellungen in eine Datei sichern und auf einem anderen Rechner wiederherstellen. Anmeldungen sind nicht dabei.
+Alle Einstellungen in eine Datei sichern, verschlüsselt mit deinem Passwort, und auf einem anderen Rechner wiederherstellen. Anmeldungen sind nicht dabei.
 
-![Der Tab Backup in den Einstellungen mit Knöpfen zum Speichern und zum Öffnen eines Backups](docs/de/backup.png)
+![Der Tab Backup in den Einstellungen mit Feldern für das Passwort und Knöpfen zum Speichern und zum Öffnen eines Backups](docs/de/backup.png)
 
 </details>
 
@@ -252,7 +252,7 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 - Vollbild mit F11, obere Leiste und Seitenleiste einklappbar
 - Animationen, einzeln oder alle zusammen abschaltbar
 - Deutsch und Englisch
-- Backup aller Einstellungen in eine Datei, ohne Anmeldungen
+- Verschlüsseltes Backup aller Einstellungen in eine Datei, ohne Anmeldungen
 - Anzeige der Auslastung, Grenze für den Arbeitsspeicher und stehende Emotes für schwächere Rechner, alles auf Wunsch
 
 **Für Streamer**
