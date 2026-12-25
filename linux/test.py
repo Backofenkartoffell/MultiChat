@@ -87,7 +87,7 @@ def scene():
     time.sleep(3)
     check("Daten gespeichert", server.DATA.exists(), "im Schluesselbund" if server.ablage.SAFE else "ohne Schluesselbund, nur fuer den Nutzer lesbar")
     check("Dateirechte", server.DATA.stat().st_mode & 0o077 == 0, oct(server.DATA.stat().st_mode))
-    check("Tour zu, Streamer da", js("!$('tour').open && document.querySelectorAll('.conn').length === 1"))
+    check("Tour zu, Streamer da", js("!$('tour').open && document.querySelectorAll('.conn:not(#stats)').length === 1"))
     codecs = js("['video/mp4; codecs=\"avc1.64001f,mp4a.40.2\"', 'video/webm; codecs=\"vp9\"'].map((t) => MediaSource.isTypeSupported(t)).join()")
     check("Video: H.264 (Twitch, Kick) und VP9", codecs == "true,true", codecs)
     check("Backup abbrechen", (d := dialog(server.post_backup_save, Gtk.ResponseType.CANCEL)) == {}, str(d))
