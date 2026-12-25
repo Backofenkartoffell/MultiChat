@@ -14,6 +14,7 @@ Requires:       (python3-gobject or python313-gobject or python312-gobject or py
 Requires:       (typelib-1_0-Gtk-3_0 if libzypp else gtk3)
 Requires:       (typelib-1_0-WebKit2-4_1 if libzypp else webkit2gtk4.1)
 Requires:       (typelib-1_0-Secret-1 if libzypp else libsecret)
+Recommends:     polkit
 Recommends:     gstreamer1-plugins-good
 Recommends:     gstreamer1-plugins-bad-free
 # H.264 fuer Twitch und Kick: erst Fedora, dann openSUSE. Was es nicht gibt, wird uebergangen.

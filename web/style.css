@@ -88,6 +88,8 @@ body:not(.nohead) #counts { display: none; }
 .conn.onair span { font-weight: 600; }
 .conn.off { border-left-color: var(--line); }
 .conn.off .logo { opacity: .45; }
+#stats { --c: var(--dim); color: var(--dim); font-variant-numeric: tabular-nums; min-width: 82px; }
+#stats:has(> :empty) { opacity: 0; } /* bis die erste Messung da ist */
 
 /* Kleiner Griff mittig unter der Kopfzeile, klappt sie weg */
 #foldline { position: relative; height: 0; z-index: 3; display: flex; justify-content: center; align-items: flex-start; gap: 5px; }
@@ -217,12 +219,15 @@ h2 { font-size: 13px; margin: 0 0 8px; color: var(--dim); font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips button { padding: 4px 9px; font-size: 13px; }
 .chips button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
-.modlog { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 0 !important; }
-#modlog, #eventlog { overflow-y: auto; flex: 1; font-size: 13px; }
-.logtabs { flex: none; display: flex; gap: 4px; margin: -4px 0 9px; border-bottom: 1px solid var(--line); }
-.logtabs button { padding: 5px 9px 6px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--dim); font-size: 13px; font-weight: 600; margin-bottom: -1px; }
+.modlog { overflow-x: clip; flex: 1; min-height: 0; display: flex; flex-direction: column; border: 0 !important; }
+#modlog, #eventlog, #bothlog { overflow-y: auto; flex: 1; font-size: 13px; }
+.logtabs { position: relative; flex: none; display: flex; gap: 4px; margin: -4px 0 9px; border-bottom: 1px solid var(--line); }
+.logtabs button { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 5px 8px 6px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--dim); font-size: 13px; font-weight: 600; margin-bottom: -1px; }
+#tab-events, #tab-both { flex: none; } /* wird es eng, kuerzt sich nur das lange "Mod-Protokoll" */
 .logtabs button:hover { color: var(--text); }
-.logtabs button[aria-selected=true] { color: var(--text); border-bottom-color: var(--accent); }
+.logtabs button[aria-selected=true] { color: var(--text); }
+#tab-bar { position: absolute; left: 0; bottom: -1px; height: 2px; background: var(--accent); }
+.an-bars #tab-bar { transition: translate calc(.24s * var(--pace, 1)) cubic-bezier(.2, .7, .3, 1), width calc(.24s * var(--pace, 1)) cubic-bezier(.2, .7, .3, 1); }
 .entry.event { --gift: var(--c); padding: 6px 8px; background: color-mix(in srgb, var(--gift) 14%, transparent); }
 .entry.event.coins { --gift: var(--warn); }
 .entry .logo { width: 14px; height: 14px; margin: 0 5px 0 2px; }
@@ -509,6 +514,9 @@ a { color: var(--link); }
 #poll-bars span { flex: 1; overflow-wrap: anywhere; }
 #poll-bars em { font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .poll-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 8px; }
+#ram-warn { flex: none; padding: 10px 12px; background: color-mix(in srgb, var(--warn) 14%, var(--panel)); border-left: 4px solid var(--warn); border-bottom: 1px solid var(--line); }
+#ram-warn p { margin: 0; }
+.an-bars #ram-warn { animation: drop-in calc(.22s * var(--pace, 1)) ease-out; }
 .poll-foot button { padding: 3px 10px; font-size: 13px; }
 #backup-found { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 7px; }
 #backup-found p { margin: 0 0 12px; }
@@ -561,11 +569,11 @@ a { color: var(--link); }
 }
 
 /* Linux: Raender zum Ziehen kommen vom Desktop, Milchglas kann nur er selbst */
-body:not(.dock) .dock-only, body:not(.linux) .linux-only, .linux .win-only, .linux #tb-resize, .notray .needs-tray, .nofrost .needs-frost { display: none !important; }
+body:not(.dock) .dock-only, body:not(.linux) .linux-only, .linux .win-only, .darwin .win-only, .linux #tb-resize, .notray .needs-tray, .nofrost .needs-frost { display: none !important; }
 /* WebKitGTK malt Auswahlfelder sonst im Stil des Desktops, ohne unsere Farben und Symbole */
-.linux { --pfeil: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%20stroke%3D%22%238a919d%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2.5%204.5L6%208l3.5-3.5%22/%3E%3C/svg%3E"); }
-.linux select { appearance: none; padding-right: 28px; background-image: var(--pfeil); background-repeat: no-repeat; background-position: right 9px center; background-size: 12px 12px; }
-.linux .filters select { background-position: 9px center, right 9px center; background-size: 18px 18px, 12px 12px; }
+:is(.linux, .darwin) { --pfeil: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%20stroke%3D%22%238a919d%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2.5%204.5L6%208l3.5-3.5%22/%3E%3C/svg%3E"); }
+:is(.linux, .darwin) select { appearance: none; padding-right: 28px; background-image: var(--pfeil); background-repeat: no-repeat; background-position: right 9px center; background-size: 12px 12px; }
+:is(.linux, .darwin) .filters select { background-position: 9px center, right 9px center; background-size: 18px 18px, 12px 12px; }
 /* Fensterknoepfe im Stil von Linux: rund, dezent, Titel in der Mitte */
 .linux #titlebar { justify-content: center; padding: 0; }
 .linux .tb-buttons { position: absolute; top: 0; margin: 0; padding: 0 9px; gap: 9px; align-items: center; }
@@ -679,7 +687,7 @@ body:not(.an-dialogs) #tour-spot, body:not(.an-bars) #titlebar { transition: non
 
 /* Eigene Docks in OBS: nur das Mod-Protokoll oder nur Events */
 .view-mod :is(header, #foldline, .chat, #resizer, #toggle-side, #modes, #card, .logtabs) { display: none !important; }
-.view-events :is(header, #foldline, aside, #resizer, #toggle-side, .searchbar, #composer, #player, #vsplit, #poll) { display: none !important; }
+.view-events :is(header, #foldline, aside, #resizer, #toggle-side, .searchbar, #composer, #player, #vsplit, #poll, #ram-warn) { display: none !important; }
 :is(.view-mod, .view-events) main { display: flex; }
 .view-mod aside, .view-events .chat { flex: 1; }
 .view-mod main .modlog { display: flex !important; flex: 1; }

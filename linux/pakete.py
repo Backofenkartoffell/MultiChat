@@ -29,7 +29,7 @@ Architecture: all
 Maintainer: Backofenkartoffell <225600480+Backofenkartoffell@users.noreply.github.com>
 Installed-Size: {size}
 Depends: {depends}
-Recommends: gnome-keyring | kwalletmanager
+Recommends: gnome-keyring | kwalletmanager, pkexec | policykit-1
 Homepage: https://github.com/Backofenkartoffell/MultiChat
 Description: Twitch, Kick, YouTube and TikTok chat in one window
  Shows the chats of a streamer in one window and lets you write and

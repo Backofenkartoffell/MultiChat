@@ -1,6 +1,8 @@
 """Steuert das Programmfenster unter Linux. Gegenstueck zu fenster.py fuer Windows."""
 import json
+import os
 import threading
+from pathlib import Path
 
 import milchglas
 from webview import WebKit2, ui  # legt die GTK-Fassung fest, darum vor gi.repository
@@ -13,8 +15,34 @@ window.klar.maximized decoration, window.klar.fullscreen decoration, window.klar
 ending = False  # beim Abmelden beendet das System die App selbst
 
 
+def usage():
+    """MultiChat samt WebKit: Arbeitsspeicher in MB und bisherige Rechenzeit in Sekunden."""
+    parents, ticks = {}, {}
+    for p in Path("/proc").glob("[0-9]*"):
+        try:
+            x = (p / "stat").read_text().rpartition(")")[2].split()
+            parents[int(p.name)], ticks[int(p.name)] = int(x[1]), int(x[11]) + int(x[12])
+        except (OSError, ValueError, IndexError):
+            pass
+    found, more = {os.getpid()}, True
+    while more:
+        new = {p for p, q in parents.items() if q in found} - found
+        found |= new
+        more = bool(new)
+    total = 0
+    for pid in found:
+        try:  # Pss: gemeinsam genutzter Speicher zaehlt anteilig
+            total += next(int(x.split()[1]) for x in Path(f"/proc/{pid}/smaps_rollup").read_text().splitlines() if x.startswith("Pss:"))
+        except (OSError, StopIteration, ValueError):
+            pass
+    return total / 1024, sum(ticks[p] for p in found if p in ticks) / os.sysconf("SC_CLK_TCK")
+
+
 class Frame:
     native = True
+
+    def trim(self):
+        return False  # WebKit raeumt selbst auf
 
     def __init__(self):
         self.main = self.blur = None

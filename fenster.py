@@ -5,6 +5,7 @@ funktionieren Schatten, Andocken und Groesse aendern weiter. Die Leiste selbst
 zeichnet die Seite; Ziehen und Doppelklick uebernimmt WebView2 (app-region: drag).
 """
 import ctypes
+import time
 from ctypes import wintypes
 
 import glas
@@ -66,6 +67,60 @@ class BlurBehind(ctypes.Structure):
 
 user32.SetWindowCompositionAttribute.argtypes = [wintypes.HWND, ctypes.POINTER(CompositionData)]
 dwm.DwmEnableBlurBehindWindow.argtypes = [wintypes.HWND, ctypes.POINTER(BlurBehind)]
+
+
+class ProcessEntry(ctypes.Structure):
+    _fields_ = [("size", wintypes.DWORD), ("usage", wintypes.DWORD), ("pid", wintypes.DWORD), ("heap", ctypes.c_size_t),
+                ("module", wintypes.DWORD), ("threads", wintypes.DWORD), ("parent", wintypes.DWORD), ("prio", ctypes.c_long),
+                ("flags", wintypes.DWORD), ("exe", ctypes.c_wchar * 260)]
+
+
+class MemoryCounters(ctypes.Structure):
+    _fields_ = [("size", wintypes.DWORD), ("faults", wintypes.DWORD)] + [(n, ctypes.c_size_t) for n in (
+        "peak", "working", "a", "b", "c", "d", "pagefile", "peakfile", "private", "private_working")] + [("shared", ctypes.c_ulonglong)]
+
+
+def tree(parents, root):
+    """root und alle Prozesse, die von ihm abstammen. parents: Prozess -> Elternprozess"""
+    found, more = {root}, True
+    while more:
+        new = {p for p, q in parents.items() if q in found} - found
+        found |= new
+        more = bool(new)
+    return found
+
+
+def usage():
+    """MultiChat samt eingebautem Browser: Arbeitsspeicher in MB, so wie im Task-Manager, und bisherige Rechenzeit in Sekunden."""
+    k = ctypes.WinDLL("kernel32")
+    k.CreateToolhelp32Snapshot.restype = k.OpenProcess.restype = wintypes.HANDLE
+    k.Process32FirstW.argtypes = k.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+    k.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
+    k.CloseHandle.argtypes = [wintypes.HANDLE]
+    k.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.c_void_p] * 4
+    snap, e, parents = k.CreateToolhelp32Snapshot(2, 0), ProcessEntry(), {}
+    e.size = ctypes.sizeof(e)
+    ok = k.Process32FirstW(snap, ctypes.byref(e))
+    while ok:
+        parents[e.pid] = e.parent
+        ok = k.Process32NextW(snap, ctypes.byref(e))
+    k.CloseHandle(snap)
+    total = ticks = 0
+    for pid in tree(parents, k.GetCurrentProcessId()):
+        h = k.OpenProcess(0x1000, False, pid)
+        if not h:
+            continue
+        m = MemoryCounters()
+        # Aeltere Windows-Versionen kennen die letzten zwei Felder nicht
+        for size in (ctypes.sizeof(m), MemoryCounters.private_working.offset):
+            if k.K32GetProcessMemoryInfo(h, ctypes.byref(m), size):
+                total += m.private_working or m.private
+                break
+        t = [ctypes.c_ulonglong() for _ in range(4)]  # Start, Ende, im System, im Programm
+        if k.GetProcessTimes(h, *map(ctypes.byref, t)):
+            ticks += t[2].value + t[3].value
+        k.CloseHandle(h)
+    return total / 1048576, ticks / 1e7
 
 
 moved = None    # wird aufgerufen, wenn das Fenster bewegt oder vergroessert wurde
@@ -303,9 +358,30 @@ class Frame:
         return None
 
     def pause(self, on):
-        """Verstecktes Fenster braucht kein Glas nachzuzeichnen."""
+        """Verstecktes Fenster braucht kein Glas nachzuzeichnen und wenig Speicher."""
         if self.native and self.blur and self.timer:
             self._ui(self.timer.Stop if on else self.timer.Start)
+        self._low(on)
+
+    def _low(self, on):
+        """Bittet den eingebauten Browser, Zwischenspeicher freizugeben. Seite und Chat laufen dabei weiter."""
+        def do():
+            from Microsoft.Web.WebView2.Core import CoreWebView2MemoryUsageTargetLevel as Level
+            self.view.CoreWebView2.MemoryUsageTargetLevel = Level.Low if on else Level.Normal
+        try:
+            if self.native:
+                self._ui(do)
+                return True
+        except Exception as e:  # alte WebView2-Version
+            print("Speicher:", repr(e))
+        return False
+
+    def trim(self):
+        """Einmal aufraeumen, danach darf der Browser wieder normal arbeiten."""
+        if not self._low(True):
+            return False
+        time.sleep(2)
+        return self._low(False)
 
     def _simple(self):
         return self._accent(4 if self.frost else 0)

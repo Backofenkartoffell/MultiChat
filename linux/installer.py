@@ -110,8 +110,10 @@ def _install_package(update, data):
         if not tool or not shutil.which("pkexec"):
             raise OSError(tr("Bitte das neue Paket von GitHub laden und selbst installieren."))
         done = subprocess.run(["pkexec", *tool, str(path)], capture_output=True, text=True)
-        if done.returncode in (126, 127):
+        if done.returncode == 126:
             raise OSError(tr("Abgebrochen"))
+        if done.returncode == 127:  # keine Passwortabfrage moeglich, zum Beispiel ohne laufenden Polkit-Agenten
+            raise OSError(tr("Das System hat nicht nach dem Passwort gefragt. Bitte das neue Paket von GitHub laden und selbst installieren."))
         if done.returncode:
             raise OSError((done.stderr.strip().splitlines() or [tool[0]])[-1][:200])
     finally:

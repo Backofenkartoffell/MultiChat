@@ -48,7 +48,7 @@ Emotes from Twitch, Kick, BetterTTV, FrankerFaceZ and 7TV, with favorites. A Kic
 </details>
 
 <details name="preview">
-<summary><b>Suggestions and commands</b> · new</summary>
+<summary><b>Suggestions and commands</b></summary>
 
 Emotes, names and commands show up while you type. Tab inserts them, Enter still sends your message.
 
@@ -57,7 +57,7 @@ Emotes, names and commands show up while you type. Tab inserts them, Enter still
 </details>
 
 <details name="preview">
-<summary><b>Polls</b> · new</summary>
+<summary><b>Polls</b></summary>
 
 `/poll` starts a poll. Viewers type a number in chat, and MultiChat counts the votes from all platforms together.
 
@@ -66,7 +66,7 @@ Emotes, names and commands show up while you type. Tab inserts them, Enter still
 </details>
 
 <details name="preview">
-<summary><b>Replies and insults</b> · new</summary>
+<summary><b>Replies and insults</b></summary>
 
 Replies to you and @mentions stand out. For mods, MultiChat can also mark insults in over 30 languages and show what they mean. Nothing is censored in chat, the asterisks are only in this picture.
 
@@ -115,11 +115,20 @@ The top bar folds away, the viewer counts stay visible.
 </details>
 
 <details name="preview">
-<summary><b>Backup</b> · new</summary>
+<summary><b>Backup</b></summary>
 
 Save all settings to a file and restore them on another computer. Sign-ins are not included.
 
 ![The Backup tab in the settings with buttons to save and to open a backup](docs/backup.png)
+
+</details>
+
+<details name="preview">
+<summary><b>Usage and memory limit</b> · new</summary>
+
+If you like, the top bar shows how much CPU and memory MultiChat uses and how many messages come in. You can set a memory limit and stop animated emotes. The new “Both” tab shows the mod log and events together.
+
+![The usage next to the platforms at the top, the mod log and events in one list on the right](docs/usage.png)
 
 </details>
 
@@ -166,11 +175,11 @@ Get the right file from the [downloads](https://github.com/Backofenkartoffell/Mu
 
 ### macOS
 
-Not available yet. If there is demand, a Mac version can be built: [let me know here](https://github.com/Backofenkartoffell/MultiChat/issues), ideally also whether you would help test it on your Mac.
+Not available yet, but in the works: a first version is being tested.
 
 ### Updates
 
-When a new version is out, an “Update to …” button appears at the top. One click is enough, your settings and sign-ins are kept. With .deb and .rpm the system asks for your password.
+When a new version is out, an “Update to …” button appears at the top. One click is enough, your settings and sign-ins are kept. Under “Updates” in the settings you can also update directly or ignore a version. With .deb and .rpm the system asks for your password.
 
 ## Set up
 
@@ -233,7 +242,7 @@ The setup is cumbersome because Google requires your own project for it. You don
 - Hover over a message: reply, delete, timeout, ban. MultiChat asks once before doing it.
 - Click a name: recent messages, highlight, hide, warn (Twitch only), unban and more
 - Optional: mark insults in over 30 languages, with their meaning. Nothing is censored, only mods see it.
-- Log with the actions of all mods, “Undo” reverses a ban
+- Log with the actions of all mods, on its own or together with the events, “Undo” reverses a ban
 - Commands like `/ban`, `/timeout`, `/slow` or `/announce`. `/poll` starts a poll that counts the votes from all chats.
 - “Mod off” hides all tools when you just want to watch
 
@@ -244,6 +253,7 @@ The setup is cumbersome because Google requires your own project for it. You don
 - Animations, switchable one by one or all together
 - English and German
 - Backup of all settings to a file, without sign-ins
+- Usage display, memory limit and still emotes for weaker computers, all optional
 
 **For streamers**
 - **Streaming mode** hides accounts, credentials and deleted messages in case the window is visible on stream

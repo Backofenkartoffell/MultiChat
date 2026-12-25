@@ -13,6 +13,7 @@ import os
 import re
 import secrets
 import socket
+import socketserver
 import sys
 import threading
 import time
@@ -54,6 +55,8 @@ KICK_SCOPES = "user:read channel:read chat:write moderation:ban moderation:chat_
 THEMES = {"dark": "#14161a", "light": "#ffffff", "oled": "#000000", "glass": "#232936"}  # Name: Startfarbe des Fensters
 
 CLIENT_IDS = ("twitch_client_id", "kick_client_id", "youtube_client_id")
+
+RAM_MIN = 300  # MB, darunter kaeme nicht einmal der leere Chat aus
 
 TINT_MIN = 50 if sys.platform == "win32" else 15  # so durchsichtig darf das Glas hoechstens werden
 
@@ -792,7 +795,7 @@ class Extra:
     def _bttv(self, twitch, _kick):
         def tidy(emotes):
             # Modifier wie "w!" veraendern nur das naechste Emote und sind selbst kein Bild.
-            return [{"id": e["id"], "code": e["code"]} for e in emotes or []
+            return [{"id": e["id"], "code": e["code"], **({"anim": True} if e.get("animated") else {})} for e in emotes or []
                     if not e.get("modifier") and re.fullmatch(r"[0-9a-f]{24}", str(e.get("id"))) and e.get("code")]
         api = "https://api.betterttv.net/3/cached"
         d = self.fetch("bttv", f"{api}/users/twitch/{twitch}") if twitch else {}
@@ -818,6 +821,7 @@ class Extra:
         def tidy(found):
             # over: liegt ueber dem Emote davor, z. B. Schnee oder ein Hut
             return [{"id": e["id"], "code": e["name"],
+                     **({"anim": True} if (e.get("data") or {}).get("animated") else {}),
                      **({"over": True} if (e.get("flags") or 0) & 1 or ((e.get("data") or {}).get("flags") or 0) & 256 else {})}
                     for e in (found or {}).get("emotes") or [] if e.get("name") and re.fullmatch(r"[0-9A-Za-z]{20,30}", str(e.get("id")))]
         api = "https://7tv.io/v3"
@@ -855,9 +859,9 @@ def build():
 
 def prefs():
     c = store.cfg
-    return {"lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "muted": c.get("muted", []), "side_events": c.get("side_events", False), "hover": c.get("hover", True), "mentions": c.get("mentions", True), "insults": c.get("insults", False), "insults_tr": c.get("insults_tr", True), "suggest": c.get("suggest", True),
+    return {"lang": sprache.lang, "words": c.get("words", ""), "people": c.get("people", ""), "muted": c.get("muted", []), "side_log": c.get("side_log") or ("events" if c.get("side_events") else "mod"), "hover": c.get("hover", True), "mentions": c.get("mentions", True), "insults": c.get("insults", False), "insults_tr": c.get("insults_tr", True), "suggest": c.get("suggest", True),
            "stream": c.get("stream", False), "mod": c.get("mod", True), "bttv": c.get("bttv", True),
-           "ffz": c.get("ffz", True), "seventv": c.get("seventv", True),
+           "ffz": c.get("ffz", True), "seventv": c.get("seventv", True), "emote_anim": c.get("emote_anim", True), "ram": c.get("ram", 0), "stats": c.get("stats", False), "skip_update": c.get("skip_update", ""), "ram_ignore": c.get("ram_ignore", 0),
            "head_hidden": c.get("head_hidden", False), "side_hidden": c.get("side_hidden", False), "side_width": c.get("side_width", 320),
            "side_height": c.get("side_height", 35),
            "chat_pos": c.get("chat_pos", "bottom"), "video": c.get("video", ""), "on_close": c.get("on_close", "ask"), "tray": c.get("tray", True),
@@ -937,7 +941,7 @@ def post_config(p):
                 store.cfg[key] = str(p[key])[:1000]
         if "muted" in p:
             store.cfg["muted"] = clean_muted(p["muted"])
-        for key in ("hover", "mentions", "insults", "insults_tr", "suggest", "stream", "mod", "bttv", "ffz", "seventv", "tray", "head_hidden", "side_hidden", "side_events", "name_colors", "zebra", "anim"):
+        for key in ("hover", "mentions", "insults", "insults_tr", "suggest", "stream", "mod", "bttv", "ffz", "seventv", "emote_anim", "stats", "tray", "head_hidden", "side_hidden", "name_colors", "zebra", "anim"):
             if key in p:
                 store.cfg[key] = bool(p[key])
         for key, low, high in (("side_width", 220, 1600), ("side_height", 12, 80), ("video_h", 15, 85), ("video_w", 15, 85),
@@ -947,6 +951,19 @@ def post_config(p):
                     store.cfg[key] = max(low, min(high, round(float(p[key]), 1)))
                 except (TypeError, ValueError, OverflowError):
                     raise ApiError(400, tr("Ungültige Größe"))
+        if "ram" in p:  # 0: keine Grenze, MultiChat nimmt sich, was es braucht
+            try:
+                n = int(p["ram"] or 0)
+            except (TypeError, ValueError, OverflowError):
+                raise ApiError(400, tr("Ungültige Größe"))
+            n = max(RAM_MIN, min(64000, n)) if n > 0 else 0
+            if n != store.cfg.get("ram", 0):  # neue Grenze: ein ignorierter Hinweis gilt nicht mehr
+                store.cfg["ram_ignore"] = 0
+            store.cfg["ram"] = n
+        if p.get("ram_ignore") is True:
+            store.cfg["ram_ignore"] = store.cfg.get("ram", 0)
+        if re.fullmatch(r"(\d{1,4}\.\d{1,4}\.\d{1,4})?", str(p.get("skip_update"))):  # ignorierte Version, die naechste zeigt sich wieder
+            store.cfg["skip_update"] = p["skip_update"]
         if p.get("seen"):
             store.cfg["seen"] = installer.VERSION
         if p.get("tour") is False:
@@ -959,6 +976,8 @@ def post_config(p):
             store.cfg["accent"] = p["accent"]
         if p.get("video") in ("", "twitch", "kick", "youtube"):
             store.cfg["video"] = p["video"]
+        if p.get("side_log") in ("mod", "events", "both"):
+            store.cfg["side_log"] = p["side_log"]
         if p.get("chat_pos") in ("bottom", "right", "left"):
             store.cfg["chat_pos"] = p["chat_pos"]
         if re.fullmatch(r"[a-z,]{0,300}", str(p.get("anim_off"))) and "anim_off" in p:  # einzeln abgeschaltete, z. B. "bars,menus"
@@ -971,6 +990,8 @@ def post_config(p):
             if p.get(key):
                 store.secret[key] = str(p[key]).strip()
         store.save()
+    if "theme" in p and hasattr(frame, "theme"):  # Mac: die Titelleiste gehoert dem System und folgt dem Design
+        frame.theme(THEMES[store.cfg.get("theme", "dark")])
     if store.cfg.get("tray", True) != had_tray and window:
         threading.Thread(target=switch_tray, daemon=True).start()
     return status()
@@ -1045,6 +1066,8 @@ def post_backup_load(p):
     if opened is None:
         raise ApiError(400, tr("Zuerst eine Backup-Datei aussuchen"))
     new = {k: v for k, v in opened.items() if k in prefs() or k in ("streamers", "streamer", "emotes", *CLIENT_IDS)}
+    if opened.get("side_events") and "side_log" not in new:  # Backup aus der Zeit vor 2.6
+        new["side_log"] = "events"
     new.pop("stream", None)
     for name, plat in platforms.items():
         if plat.auth:  # eine Anmeldung gehoert zu ihrer Client-ID
@@ -1346,6 +1369,7 @@ POST = {
     "/api/show": post_show,
     "/api/window": post_window,
     "/api/glass": post_glass,
+    "/api/trim": lambda p: {"ok": frame.trim()},
     "/api/update": post_update,
     "/api/config": post_config,
     "/api/mod": post_mod,
@@ -1434,6 +1458,9 @@ class Handler(BaseHTTPRequestHandler):
                 changed.wait_for(lambda: str(revision) != since, timeout=25)
                 now = str(revision)
             self.reply(200, {"revision": now})
+        elif u.path == "/api/memory":
+            mb, cpu = fenster.usage()  # cpu zaehlt hoch, die Seite rechnet daraus den Anteil
+            self.reply(200, {"mb": round(mb), "cpu": round(cpu, 2), "at": time.monotonic(), "cores": os.cpu_count() or 1})
         elif u.path == "/api/obs":
             self.reply(200, obs_status())
         elif u.path == "/api/online":
@@ -1496,6 +1523,11 @@ class Server(ThreadingHTTPServer):
     # Unter Windows duerften sonst zwei Programme denselben Port nehmen, unter Linux bliebe er nach dem Beenden kurz gesperrt
     allow_reuse_address = sys.platform != "win32"
 
+    def server_bind(self):
+        # Das Original fragt noch nach dem Namen des Rechners im Netz. Auf dem Mac dauert das eine halbe Minute.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = "localhost", self.server_address[1]
+
 
 def show_running():
     """Holt das Fenster einer schon laufenden App nach vorn. False, wenn dort etwas anderes laeuft."""
@@ -1540,6 +1572,8 @@ def main():
         window.events.shown += show_tray
         window.events.closed += tiktok_reader.close_all  # sonst haelt das TikTok-Fenster die App offen
         frame.main = window
+        if hasattr(frame, "theme"):
+            window.events.shown += lambda: frame.theme(THEMES[store.cfg.get("theme", "dark")])
         threading.Thread(target=watch_obs, daemon=True).start()
         threading.Thread(target=renew_plugin, daemon=True).start()
         frame.hook()

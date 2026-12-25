@@ -1,6 +1,12 @@
 #!/bin/sh
 # Startet MultiChat, egal ob aus Flatpak (/app), Paket (/usr) oder Heimordner (~/.local)
 here=$(dirname "$(readlink -f "$0")")
-# Nach einem Update kurz warten, bis die alte Fassung beendet ist
-if [ "$1" = "--warten" ]; then sleep 3; shift; fi
+# Nach einem Update warten, bis die alte Fassung beendet ist. Laeuft sie noch, wuerde nur ihr Fenster nach vorn geholt.
+# Haengt sie, wird sie nach 20 Sekunden beendet: Gespeichert hat sie da laengst alles.
+if [ "$1" = "--warten" ]; then
+  shift; sleep 2; i=0
+  alt() { for p in /proc/[0-9]*; do [ -O "$p" ] && tr '\0' ' ' <"$p/cmdline" 2>/dev/null | grep -q '^[^ ]*python3[^ ]* [^ ]*share/multichat/start\.py' && echo "${p#/proc/}"; done; }
+  while [ -n "$(alt)" ] && [ $i -lt 40 ]; do sleep 0.5; i=$((i + 1)); done
+  for p in $(alt); do kill -9 "$p" 2>/dev/null; done
+fi
 exec python3 "$here/../share/multichat/start.py" "$@"

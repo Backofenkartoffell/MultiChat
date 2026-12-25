@@ -48,7 +48,7 @@ Emotes von Twitch, Kick, BetterTTV, FrankerFaceZ und 7TV, mit Favoriten. Ein Kic
 </details>
 
 <details name="vorschau">
-<summary><b>Vorschläge und Befehle</b> · neu</summary>
+<summary><b>Vorschläge und Befehle</b></summary>
 
 Beim Tippen erscheinen passende Emotes, Namen und Befehle. Tab fügt sie ein, Enter sendet weiter deine Nachricht.
 
@@ -57,7 +57,7 @@ Beim Tippen erscheinen passende Emotes, Namen und Befehle. Tab fügt sie ein, En
 </details>
 
 <details name="vorschau">
-<summary><b>Umfragen</b> · neu</summary>
+<summary><b>Umfragen</b></summary>
 
 `/poll` startet eine Umfrage. Zuschauer schreiben eine Nummer in den Chat, und MultiChat zählt die Stimmen aller Plattformen zusammen.
 
@@ -66,7 +66,7 @@ Beim Tippen erscheinen passende Emotes, Namen und Befehle. Tab fügt sie ein, En
 </details>
 
 <details name="vorschau">
-<summary><b>Antworten und Beleidigungen</b> · neu</summary>
+<summary><b>Antworten und Beleidigungen</b></summary>
 
 Antworten an dich und @Erwähnungen fallen auf. Für Mods kann MultiChat außerdem Beleidigungen in über 30 Sprachen markieren und zeigen, was sie bedeuten. Im Chat wird nichts zensiert, die Sternchen gibt es nur in diesem Bild.
 
@@ -115,11 +115,20 @@ Die obere Leiste lässt sich wegklappen, die Zuschauerzahlen bleiben sichtbar.
 </details>
 
 <details name="vorschau">
-<summary><b>Backup</b> · neu</summary>
+<summary><b>Backup</b></summary>
 
 Alle Einstellungen in eine Datei sichern und auf einem anderen Rechner wiederherstellen. Anmeldungen sind nicht dabei.
 
 ![Der Tab Backup in den Einstellungen mit Knöpfen zum Speichern und zum Öffnen eines Backups](docs/de/backup.png)
+
+</details>
+
+<details name="vorschau">
+<summary><b>Auslastung und RAM-Grenze</b> · neu</summary>
+
+Auf Wunsch steht oben, wie viel Prozessor und Arbeitsspeicher MultiChat braucht und wie viele Nachrichten kommen. Du kannst eine Grenze für den Arbeitsspeicher setzen und bewegte Emotes anhalten. Der neue Reiter „Beides“ zeigt Mod-Protokoll und Events zusammen.
+
+![Oben neben den Plattformen die Auslastung, rechts Mod-Protokoll und Events in einer Liste](docs/de/usage.png)
 
 </details>
 
@@ -166,11 +175,11 @@ Die passende Datei gibt es bei den [Downloads](https://github.com/Backofenkartof
 
 ### macOS
 
-Gibt es noch nicht. Bei Nachfrage kann eine Mac-Version gebaut werden: [Sag hier Bescheid](https://github.com/Backofenkartoffell/MultiChat/issues), am besten gleich, ob du sie auf deinem Mac mittesten würdest.
+Gibt es noch nicht, ist aber in Arbeit: Eine erste Version wird gerade getestet.
 
 ### Updates
 
-Gibt es eine neue Version, erscheint oben der Knopf „Update auf …“. Ein Klick genügt, Einstellungen und Anmeldungen bleiben erhalten. Bei .deb und .rpm fragt das System nach deinem Passwort.
+Gibt es eine neue Version, erscheint oben der Knopf „Update auf …“. Ein Klick genügt, Einstellungen und Anmeldungen bleiben erhalten. Bei .deb und .rpm fragt das System nach deinem Passwort. Unter „Updates“ in den Einstellungen kannst du auch direkt aktualisieren oder eine Version ignorieren.
 
 ## Einrichten
 
@@ -233,7 +242,7 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 - Maus über eine Nachricht: Antworten, Löschen, Timeout, Bannen. Vor dem Ausführen fragt MultiChat einmal nach.
 - Klick auf einen Namen: letzte Nachrichten, Hervorheben, Ausblenden, Verwarnen (nur Twitch), Entsperren und mehr
 - Auf Wunsch: Beleidigungen in über 30 Sprachen markieren, mit Bedeutung. Nichts wird zensiert, nur Mods sehen es.
-- Protokoll mit den Aktionen aller Mods, „Aufheben“ nimmt einen Bann zurück
+- Protokoll mit den Aktionen aller Mods, einzeln oder zusammen mit den Events, „Aufheben“ nimmt einen Bann zurück
 - Befehle wie `/ban`, `/timeout`, `/slow` oder `/announce`. `/poll` startet eine Umfrage, die Stimmen aus allen Chats zählt.
 - „Mod aus“ blendet alle Werkzeuge aus, wenn du nur zuschauen willst
 
@@ -244,6 +253,7 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 - Animationen, einzeln oder alle zusammen abschaltbar
 - Deutsch und Englisch
 - Backup aller Einstellungen in eine Datei, ohne Anmeldungen
+- Anzeige der Auslastung, Grenze für den Arbeitsspeicher und stehende Emotes für schwächere Rechner, alles auf Wunsch
 
 **Für Streamer**
 - **Streaming-Modus** blendet Konten, Zugangsdaten und gelöschte Nachrichten aus, falls das Fenster im Stream zu sehen ist

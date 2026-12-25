@@ -24,7 +24,7 @@
 <header>
   <button id="streamer" aria-haspopup="menu" aria-expanded="false" title="Streamer wechseln"></button>
   <div id="streamer-menu" role="menu" aria-label="Streamer wechseln" hidden></div>
-  <div id="conns"></div>
+  <div id="conns"><div id="stats" class="conn" role="img" hidden><span></span><span></span><span></span></div></div>
   <div class="filters">
     <select id="video" aria-label="Stream anzeigen"></select>
     <select id="filter" aria-label="Chats filtern"></select>
@@ -46,6 +46,10 @@
     <div id="vsplit" role="separator" aria-label="Größe des Videos" tabindex="0" title="Ziehen ändert die Größe, Doppelklick passt sie dem Video an" hidden></div>
     <div class="chatcol">
     <div class="searchbar"><input id="search" type="search" placeholder="Name oder Nachricht suchen" aria-label="Chat durchsuchen"></div>
+    <section id="ram-warn" role="alert" hidden>
+      <p id="ram-text"></p>
+      <div class="poll-foot"><button type="button" id="ram-more" class="primary"></button><button type="button" id="ram-hide">Ignorieren</button></div>
+    </section>
     <section id="poll" aria-label="Umfrage" hidden>
       <div class="poll-head"><b id="poll-name"></b><span id="poll-info"></span></div>
       <ol id="poll-bars"></ol>
@@ -89,9 +93,10 @@
       </div>
     </section>
     <section class="modlog">
-      <div class="logtabs" role="tablist"><button id="tab-log" role="tab" aria-controls="modlog">Mod-Protokoll</button><button id="tab-events" role="tab" aria-controls="eventlog">Events</button></div>
+      <div class="logtabs" role="tablist"><button id="tab-mod" role="tab" aria-controls="modlog">Mod-Protokoll</button><button id="tab-events" role="tab" aria-controls="eventlog">Events</button><button id="tab-both" role="tab" aria-controls="bothlog">Beides</button><i id="tab-bar"></i></div>
       <div id="modlog" role="tabpanel"><p class="empty">Bans, Timeouts und gelöschte Nachrichten erscheinen hier.</p></div>
       <div id="eventlog" role="tabpanel" hidden><p class="empty">Subs, Bits, Kicks und Raids erscheinen hier.</p></div>
+      <div id="bothlog" role="tabpanel" hidden><p class="empty">Mod-Aktionen und Events erscheinen hier zusammen.</p></div>
     </section>
   </aside>
 </main>
@@ -195,6 +200,11 @@
             <select name="on_close"><option value="ask">Nachfragen</option><option value="tray">Neben der Uhr weiterlaufen</option><option value="quit">Ganz beenden</option></select>
           </label>
         </fieldset>
+        <fieldset><legend>Leistung</legend>
+          <label class="check"><input type="checkbox" name="stats"><span>Auslastung oben anzeigen<small>Zeigt in der oberen Leiste, wie viel Prozessor und Arbeitsspeicher MultiChat braucht und wie viele Nachrichten pro Sekunde kommen.</small></span></label>
+          <label class="field">Arbeitsspeicher höchstens (MB)<input name="ram" type="number" min="300" max="64000" step="50" placeholder="Automatisch"><small>Leer lassen ist richtig für fast alle: MultiChat nimmt sich, was es braucht. Mit einem Wert versucht es, darunter zu bleiben, erst mit kürzerem Chatverlauf, dann mit Emotes als Standbild.</small><small><b>Richtwert: mindestens 400 MB ohne Video, mindestens 800 MB mit Video. Bei sehr großen Chats besser etwas mehr.</b></small></label>
+          <p class="hint" id="ram-now"></p>
+        </fieldset>
         <fieldset><legend>Hilfe</legend>
           <button type="button" id="tour-again">Tour anzeigen</button>
         </fieldset>
@@ -224,6 +234,7 @@
           <label class="check"><input type="checkbox" name="seventv"><span>7TV<small>Lädt Emotes von 7tv.app. Viele davon bewegen sich, das kostet auf alten Rechnern etwas Leistung.</small></span></label>
         </fieldset>
         <fieldset><legend>Verhalten</legend>
+          <label class="check"><input type="checkbox" name="emote_anim"><span>Bewegte Emotes<small>Aus: Emotes stehen still. Das spart auf alten Rechnern Leistung und Speicher.</small></span></label>
           <label class="check"><input type="checkbox" name="suggest"><span>Emotes beim Tippen vorschlagen<small>Schon ab zwei Buchstaben, „ke“ zeigt zum Beispiel KEKW.</small></span></label>
           <label class="check"><input type="checkbox" name="hover"><span>Chat anhalten, solange die Maus darüber ist<small>So triffst du beim Moderieren die richtige Nachricht.</small></span></label>
         </fieldset>
@@ -363,7 +374,8 @@
         <p class="hint">Neue Versionen kommen von GitHub. Einstellungen und Anmeldungen bleiben dabei erhalten.</p>
         <p id="unsafe" class="hint" hidden>Auf diesem System gibt es keinen Schlüsselbund. Deine Anmeldungen liegen deshalb unverschlüsselt in einer Datei, die nur dein Benutzerkonto lesen darf.</p>
         <p id="version"></p>
-        <button type="button" id="check-update">Nach Updates suchen</button>
+        <p class="row"><button type="button" id="update-here" class="primary" hidden></button><button type="button" id="skip-update" hidden></button><button type="button" id="check-update">Nach Updates suchen</button></p>
+        <p id="skip-hint" class="hint" hidden>Oben im Fenster wird diese Version nicht mehr angezeigt. Kommt eine neuere, siehst du den Knopf wieder.</p>
       </section>
     </div>
 
