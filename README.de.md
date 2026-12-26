@@ -6,7 +6,7 @@
 
 **Twitch, Kick, YouTube und TikTok in einem Chatfenster.** Mitlesen, mitschreiben und moderieren, ohne zwischen Tabs zu springen. Für Windows und Linux.
 
-### [⬇ Für Windows herunterladen](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) · [⬇ Für Linux](#linux) · [Dock für OBS](https://github.com/Backofenkartoffell/MultiChat-OBS)
+### [⬇ Für Windows herunterladen](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) · [⬇ Für Linux](#linux) · [Werkzeuge für OBS](https://github.com/Backofenkartoffell/MultiChat-OBS-Tools)
 
 **So geht's los:** Installieren, Kanal eintragen, fertig. **Zum Mitlesen brauchst du keine Anmeldung.**
 
@@ -104,11 +104,13 @@ Nachrichten, Leisten, Listen und Fenster gleiten weich. Jede Animation hat ihren
 <details name="vorschau">
 <summary><b>Docks in OBS</b></summary>
 
-MultiChat direkt in OBS Studio, mit eigenem Streamer, eigenem Design und eigener Mod-Ansicht. Für Events und das Mod-Protokoll gibt es je ein eigenes Dock.
+MultiChat direkt in OBS Studio, mit eigenem Streamer, eigenem Design und eigener Mod-Ansicht. Für Events und das Mod-Protokoll gibt es je ein eigenes Dock. Chat und Zuschauerzahl lassen sich auch als Quellen im Stream einblenden, und der „Multichat Dockmanager“ wechselt zwischen Dock-Layouts, etwa für Stream und Aufnahme.
 
 ![OBS Studio mit drei MultiChat-Docks rechts: Events mit Subs, Bits, Kicks und einem Raid, darunter das Mod-Protokoll, daneben der Chat](docs/de/obs-docks.png)
 
 Die obere Leiste lässt sich wegklappen, die Zuschauerzahlen bleiben sichtbar.
+
+![OBS Studio im Design MultiChat Dark: Das Menü Multichat Dockmanager ist offen, die Szene zeigt Chat und Zuschauerzahl](docs/de/obs-tools.png)
 
 ![Das schmale Dock: Chat mit hervorgehobenem Nutzer, die obere Leiste wird weg- und wieder aufgeklappt](docs/de/obs-dock.gif)
 
@@ -260,7 +262,7 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 
 **Für Streamer**
 - **Streaming-Modus** blendet Konten, Zugangsdaten und gelöschte Nachrichten aus, falls das Fenster im Stream zu sehen ist
-- **OBS-Docks** (Windows, OBS 32 oder neuer): Chat, Events und Mod-Protokoll direkt in OBS, zu installieren in den Einstellungen unter „OBS“ oder [einzeln](https://github.com/Backofenkartoffell/MultiChat-OBS)
+- **OBS-Docks** (Windows, OBS 32 oder neuer): Chat, Events und Mod-Protokoll direkt in OBS, dazu der Chat als Quelle für den Stream, ein Manager für Dock-Layouts und drei Designs für OBS, zu installieren in den Einstellungen unter „OBS“ oder [einzeln](https://github.com/Backofenkartoffell/MultiChat-OBS-Tools)
 
 <details>
 <summary><b>Tipps zur Bedienung</b></summary>
@@ -296,7 +298,7 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 <details>
 <summary><b>Selbst bauen</b></summary>
 
-**Windows:** Braucht Python 3. `start.bat` startet direkt aus dem Quellcode, `bauen.ps1` baut die Setup-Datei. Für das OBS-Plugin muss das Repo [MultiChat-OBS](https://github.com/Backofenkartoffell/MultiChat-OBS) gebaut daneben liegen.
+**Windows:** Braucht Python 3. `start.bat` startet direkt aus dem Quellcode, `bauen.ps1` baut die Setup-Datei. Für das OBS-Plugin muss das Repo [MultiChat-OBS-Tools](https://github.com/Backofenkartoffell/MultiChat-OBS-Tools) gebaut daneben liegen.
 
 ```powershell
 python -m pip install pyinstaller pywebview

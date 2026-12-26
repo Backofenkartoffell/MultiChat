@@ -1500,6 +1500,8 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/":  # Theme schon beim Laden setzen, sonst blitzt das dunkle kurz auf
                 raw = raw.replace(b'lang="de"', f'lang="{sprache.lang}"'.encode())
                 raw = raw.replace(b'data-theme="dark"', f'data-theme="{store.cfg.get("theme", "dark")}"'.encode(), 1)  # nur am html-Element, die Kacheln im Tab Design heissen auch so
+                if q.get("obs") in ("stream", "viewers"):  # vor den Augen der Zuschauer: von Anfang an durchsichtig
+                    raw = raw.replace(b"<body>", f'<body class="view-{q["obs"]}">'.encode(), 1)
                 if not u.query:
                     raw = raw.replace(b'<div id="splash" hidden', splash().encode())
             self.reply(200, raw, ctype)

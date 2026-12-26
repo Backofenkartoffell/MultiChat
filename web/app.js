@@ -2,7 +2,8 @@
 const $ = (id) => document.getElementById(id);
 const DOCK = location.search.startsWith("?obs"); // laeuft als Dock in OBS
 // Neben dem Chat gibt es in OBS eigene Docks fuer das Mod-Protokoll und fuer Events
-const VIEW = { "?obs=mod": "mod", "?obs=events": "events" }[location.search] || "chat";
+const VIEW = { "?obs=mod": "mod", "?obs=events": "events" }[location.search] || /^\?obs=(stream|viewers)\b/.exec(location.search)?.[1] || "chat";
+const COUNTER = VIEW === "viewers", STREAM = COUNTER || VIEW === "stream"; // Quellen in OBS: Chat und Zuschauerzahl, das sehen die Zuschauer
 document.body.classList.add("view-" + VIEW);
 
 /* Sprache: Im Code stehen die Texte auf Deutsch, I18N (aus /lang.js) enthaelt die englischen. */
@@ -180,6 +181,7 @@ function showMuted() {
 if (VIEW === "events") lines.dataset.empty = tr("Subs, Bits, Kicks und Raids erscheinen hier.");
 const matches = (m) => {
   const q = $("search").value.trim().toLowerCase(), f = $("filter").value;
+  if (STREAM && !m.system && streamOpts.users.includes((m.raw?.name ?? m.name).toLowerCase())) return false;
   return !isMuted(m.platform, m.userId) && (!f || m.platform === f) && (!q || (m.name + " " + m.text).toLowerCase().includes(q));
 };
 function refilter() { for (const m of messages) m.node.hidden = !matches(m); paused = false; follow(); }
@@ -348,7 +350,7 @@ function showWaiting() {
   measure(start);
 }
 function add(m) {
-  if (m.room.closed || VIEW === "events" && !m.event) return;
+  if (m.room.closed || VIEW === "events" && !m.event || STREAM && !forStream(m)) return;
   m.platform = m.room.platform;
   if (m.id && byId.has(m.platform + m.id)) return;
   m.name = m.name || "";
@@ -375,6 +377,7 @@ function add(m) {
         toolButton("t-ban", tr("Bannen"), () => act("ban", m)))));
   }
   node.hidden = !matches(m);
+  if (STREAM) fadeOut(m);
   messages.push(m);
   if (m.id) byId.set(m.platform + m.id, m);
   if (messages.length > (slow ? Math.min(1000, HARD_MAX[saver]) : HARD_MAX[saver])) drop();
@@ -1150,23 +1153,26 @@ function setSide(px) {
 const DOCK_LOOK = ["theme", "accent", "name_colors", "zebra", "font", "frost", "tint", "anim", "anim_off", "anim_speed"];
 const dockPrefs = { streamer: null, mod: null, head_hidden: false, side_hidden: true, side_width: 320, side_height: 35, chat_pos: "bottom", video: "", video_h: 42, video_w: 65,
   ...Object.fromEntries(DOCK_LOOK.map((k) => [k, null])) };
-if (DOCK) { document.body.classList.add("dock"); try { Object.assign(dockPrefs, JSON.parse(localStorage.dock || "{}")); } catch { /* Vorgaben bleiben */ } }
+if (DOCK) document.body.classList.add("dock");
+if (DOCK && !STREAM) { try { Object.assign(dockPrefs, JSON.parse(localStorage.dock || "{}")); } catch { /* Vorgaben bleiben */ } }
 // Die anderen Docks folgen dem Chat-Dock, wenn dort Streamer oder Design wechseln
-if (DOCK) addEventListener("storage", async (e) => {
+if (DOCK && !STREAM) addEventListener("storage", async (e) => {
   if (e.key !== "dock" || !e.newValue) return;
   try { Object.assign(dockPrefs, JSON.parse(e.newValue)); applyState(await api("/api/status")); } catch { /* beim naechsten Abgleich */ }
 });
 function saveDock() {
+  if (STREAM) return; // dort steht alles in den Einstellungen der Quelle
   try { localStorage.dock = JSON.stringify(dockPrefs); } catch { /* gilt dann bis zum Neustart */ }
 }
 // Setzt im Dock den eigenen Streamer ein. Beim ersten Mal uebernimmt es den Stand der App.
 function dockView(s) {
   if (!DOCK) return s;
   const was = JSON.stringify(dockPrefs);
+  if (STREAM) { lastStatus = s; dockPrefs.streamer = streamOpts.streamer || s.active; }
   dockPrefs.mod ??= s.prefs.mod;
   for (const k of DOCK_LOOK) dockPrefs[k] ??= s.prefs[k];
   dockPrefs.anim ??= !lessMotion.matches;
-  if (!s.streamers.some((x) => x.id === dockPrefs.streamer)) dockPrefs.streamer = s.active;
+  if (!STREAM && !s.streamers.some((x) => x.id === dockPrefs.streamer)) dockPrefs.streamer = s.active;
   if (JSON.stringify(dockPrefs) !== was) saveDock();
   const mine = s.streamers.find((x) => x.id === dockPrefs.streamer) || {};
   return { ...s, active: mine.id ?? null, channels: Object.fromEntries(PLATFORMS.map((p) => [p, mine[p] || ""])) };
@@ -1185,6 +1191,134 @@ async function savePrefs(change) {
   if (!DOCK) state.prefs = { ...state.prefs, ...change };
   showSide(); showLayout();
   try { await sendConfig(change); } catch (e) { toast(e.message, true); }
+}
+/* Quelle fuer den Stream (?obs=stream&...): Was sie zeigt, steht in der Adresse. Aendert man es in OBS, meldet das Plugin
+   die neuen Werte als Ereignis "multichat", so bleibt der Chat dabei stehen. */
+let streamOpts = {}, lastStatus = null;
+function readStream() {
+  const q = new URLSearchParams(location.search), on = (k) => q.get(k) === "1", hex = (k, or) => /^[0-9a-f]{6}$/i.test(q.get(k)) ? "#" + q.get(k) : or;
+  const num = (k, or, low, high) => q.get(k) ? Math.min(high, Math.max(low, +q.get(k) || 0)) : or;
+  streamOpts = { streamer: q.get("streamer") || "", events: on("events"), insults: q.get("insults") !== "0", commands: on("commands"), fade: num("fade", 0, 0, 3600), demo: on("demo"),
+    users: listOf(q.get("users") || "").map((x) => x.replace(/^@/, "")),
+    mode: q.get("mode") || "sum", word: q.get("word") || "", short: on("short"), idle: on("idle"), only: PLATFORMS.filter((p) => on(p)) };
+  // Nichts von dem, was nur fuer Mods gedacht ist: keine Markierungen, keine Warnungen
+  Object.assign(dockPrefs, { mod: false, theme: "dark", accent: "#a970ff", zebra: false, frost: 0, tint: 100, name_colors: on("names"), font: num("size", 24, 8, 100),
+    anim: on("anim"), anim_off: "mod", anim_speed: "normal", words: "", people: "", mentions: false, insults: false, hover: false, stats: false, stream: false, ram: 0 });
+  for (const k of ["icons", "time", "badges", "outline"]) document.body.classList.toggle("no-" + k, !on(k));
+  document.body.style.setProperty("--ink", hex("color", "#ffffff"));
+  document.body.style.setProperty("--back", hex("back", "#000000") + Math.round(num("opacity", 0, 0, 100) * 2.55).toString(16).padStart(2, "0"));
+}
+// Ein Text mit Sternchen statt Beleidigungen. Erst jedes Wort fuer sich, dann Ausdruecke aus mehreren Woertern und
+// auseinandergeschriebene: Es verschwindet immer das kuerzeste Stueck, das die Erkennung noch findet.
+function censor(parts) {
+  const out = parts.map((p) => typeof p === "string" ? p.split(/(\s+)/) : p), words = [];
+  out.forEach((p, i) => { if (Array.isArray(p)) p.forEach((w, k) => { if (w.trim()) words.push([p, k]); }); });
+  const text = (from, n) => words.slice(from, from + n).map(([p, k]) => p[k]).join(" "), bad = (t) => insultIn({ parts: [t] });
+  const hide = (from, n) => { for (const [p, k] of words.slice(from, from + n)) p[k] = "*".repeat(Math.min(12, [...p[k]].length)); };
+  for (let i = 0; i < words.length; i++) if (bad(text(i, 1))) hide(i, 1);
+  for (let left = 20; bad(text(0, words.length)); left--) {
+    let found = false;
+    for (let n = 2; n <= Math.min(words.length, 12) && !found && left > 0; n++)
+      for (let i = 0; i + n <= words.length && !found; i++) if (bad(text(i, n))) {
+        // Buchstabe fuer Buchstabe geschrieben: auch den Rest des Wortes nehmen
+        let from = i, to = i + n;
+        const single = (k) => words[k] && [...words[k][0][words[k][1]]].length === 1;
+        if (single(from)) while (single(from - 1)) from--;
+        if (single(to - 1)) while (single(to)) to++;
+        hide(from, to - from); found = true;
+      }
+    if (!found) { hide(0, words.length); break; }
+  }
+  return out.map((p) => Array.isArray(p) ? p.join("") : p);
+}
+function clean(m) {
+  m.raw ??= { parts: m.parts, name: m.name || "", text: m.text };
+  const { parts, name, text } = m.raw, on = streamOpts.insults;
+  m.name = on ? censor([name])[0] : name;
+  if (m.system) m.text = on ? censor([text])[0] : text; else m.parts = on ? censor(parts) : parts;
+}
+let held = []; // kommt, sobald die Liste der Beleidigungen da ist, vorher ginge etwas ungeprueft auf den Stream
+async function needInsults() {
+  while (!insults) { await loadInsults(); if (!insults) await wait(3000); }
+  const all = held; held = [];
+  all.forEach(push);
+}
+function forStream(m) {
+  if (COUNTER) return false;
+  if (m.system && !m.event || m.event && m.system && !streamOpts.events) return false;
+  if (streamOpts.commands && !m.system && /^!\S/.test(m.text)) return false;
+  if (streamOpts.fade && !m.demo && Date.now() - m.time > streamOpts.fade * 1000) return false;
+  if (streamOpts.insults && !insults) { held.push(m); if (held.length > 200) held.shift(); return false; }
+  if (!streamOpts.events) m.event = m.label = "";
+  clean(m);
+  return true;
+}
+function fadeOut(m) {
+  clearTimeout(m.fading);
+  if (!streamOpts.fade || m.demo) return;
+  m.fading = setTimeout(async () => {
+    await m.node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500 }).finished.catch(() => {});
+    takeOut(m);
+  }, Math.max(0, m.time + streamOpts.fade * 1000 - Date.now()));
+}
+function takeOut(m) {
+  const at = messages.indexOf(m);
+  if (at < 0) return;
+  messages.splice(at, 1); byId.delete(m.platform + m.id); m.node.remove();
+}
+// Quelle "Zuschauer": Summe, einzeln je Plattform oder beides. Gezaehlt wird nur, was sicher bekannt ist.
+function eye() {
+  const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), d = document.createElementNS(ns, "path");
+  s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "logo eye"); s.setAttribute("aria-hidden", "true");
+  d.setAttribute("fill-rule", "evenodd");
+  d.setAttribute("d", "M12 4C6.5 4 2.3 7.6.5 12c1.8 4.4 6 8 11.5 8s9.7-3.6 11.5-8C21.7 7.6 17.5 4 12 4Zm0 13a5 5 0 1 1 0-10 5 5 0 0 1 0 10Zm0-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z");
+  s.append(d);
+  return s;
+}
+const viewersBox = COUNTER && el("div", { id: "viewers" });
+function showViewers() {
+  const o = streamOpts, sample = { twitch: 1234, kick: 567, youtube: 89, tiktok: 45 };
+  const seen = o.only.filter((p) => o.demo || rooms[p]).map((p) => [p, o.demo ? sample[p] : viewsOf(p)]);
+  const known = seen.filter(([, n]) => n >= 0), sum = known.reduce((all, [, n]) => all + n, 0);
+  const text = (n) => o.short ? short(n) : n.toLocaleString(LANG);
+  viewersBox.className = "at-" + (/^(center|right)$/.exec(new URLSearchParams(location.search).get("align"))?.[0] || "left");
+  viewersBox.hidden = !known.length && !o.idle;
+  // Live, aber ohne bekannte Zahl: lieber ein Strich als eine falsche Null
+  const total = el("b", {}, eye(), known.length || !seen.some(([, n]) => n === -1) ? text(sum) : "–");
+  const each = known.map(([p, n]) => el("span", { class: "one " + p }, logo(p), text(n)));
+  viewersBox.replaceChildren(...(o.mode === "each" && each.length ? each : o.mode === "both" ? [total, ...each] : [total]), ...(o.word ? [el("span", { class: "word" }, o.word)] : []));
+}
+function showSamples() {
+  if (COUNTER) return showViewers();
+  for (const m of messages.filter((x) => x.demo)) takeOut(m);
+  held = held.filter((m) => !m.demo);
+  if (!streamOpts.demo) return;
+  const say = (platform, name, color, text, more) => push({ room: { platform }, demo: true, id: "", userId: "", name, color, badges: [], time: Date.now(), text, parts: [text], ...more });
+  say("twitch", "LunaFlux", "#ff7ac6", tr("Hallo zusammen, endlich live!"), { badges: ["Sub"] });
+  say("kick", "ModMax", "#53fc18", tr("Willkommen im Stream"), { badges: ["Mod"] });
+  say("youtube", "Tim K.", "", tr("So sieht der Chat im Stream aus."));
+  push({ room: { platform: "twitch" }, demo: true, system: true, name: "", time: Date.now(), text: tr("PixelPia hat abonniert"), ...subs(1) });
+  say("tiktok", "nora.x", "", "🔥🔥🔥");
+}
+function changeStream() {
+  readStream();
+  for (const m of messages.filter((x) => !x.demo)) {
+    if (streamOpts.insults && !insults) { takeOut(m); if (m.raw) Object.assign(m, m.raw); held.push(m); continue; }
+    clean(m); fadeOut(m); m.node.hidden = !matches(m);
+    if (m.system) continue;
+    m.node.querySelector(".body").replaceChildren(...withEmotes(m.parts));
+    m.node.querySelector(".name").textContent = m.name;
+  }
+  if (streamOpts.insults && !COUNTER) needInsults(); else { const all = held; held = []; all.forEach(push); }
+  showSamples();
+  if (lastStatus) applyState(lastStatus);
+  follow();
+}
+if (STREAM) {
+  MAX.fill(80); HARD_MAX.fill(120); // mehr passt nicht ins Bild
+  readStream();
+  if (COUNTER) document.body.prepend(viewersBox); else if (streamOpts.insults) needInsults();
+  addEventListener("multichat", (e) => { history.replaceState(null, "", "?obs=" + e.detail.query); changeStream(); });
 }
 const searchbar = document.querySelector(".searchbar");
 // Bei eingeklappter Leiste stehen die Live-Zahlen in der Titelleiste, im schmalen Fenster, im Vollbild und
@@ -1788,6 +1922,11 @@ function connect(room, url, onopen, ondata) {
 function setRoom(room, change) { if (room.closed) return; Object.assign(room, change); header(); }
 // 9534, 10.2k, 1.3M
 const short = (n) => n < 1e4 ? String(n) : n < 1e6 ? Math.floor(n / 100) / 10 + "k" : Math.floor(n / 1e5) / 10 + "M";
+// Zuschauer des gewaehlten Streamers auf einer Plattform. -1: live, aber keine Zahl bekannt, -2: nicht live
+function viewsOf(p) {
+  const r = rooms[p], active = state.streamers.find((x) => x.id === state.active);
+  return r?.live && !gone(p) && active && livesOf(active).includes(p) ? r.views ?? liveNow[state.active]?.[p] ?? -1 : p === "twitch" && r && !(p in (liveNow[state.active] || {})) ? -1 : -2;
+}
 function header() {
   const used = PLATFORMS.filter((p) => rooms[p]);
   // Strich, Symbol, Status und Zuschauer. Alles Weitere steht im Tooltip.
@@ -1814,6 +1953,7 @@ function header() {
   }), stats);
   $("counts").replaceChildren(...counts, miniStats);
   showDots(); followStream();
+  if (COUNTER) showViewers();
 }
 /* Auswahllisten: nur, was der gewaehlte Streamer hat */
 function fill(id, options) {
@@ -2997,5 +3137,5 @@ setInterval(() => checkUpdate(), 6 * 3600 * 1000);
     applyState(await api("/api/status"));
     if (!state.streamers.length && !state.tour && VIEW === "chat") { openSetup(); addStreamer(); }
   } catch (e) { toast(e.message, true); }
-  checkUpdate();
+  if (STREAM) showSamples(); else checkUpdate();
 })();

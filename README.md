@@ -6,7 +6,7 @@
 
 **Twitch, Kick, YouTube and TikTok in one chat window.** Read, chat and moderate without jumping between tabs. For Windows and Linux.
 
-### [⬇ Download for Windows](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) · [⬇ For Linux](#linux) · [Dock for OBS](https://github.com/Backofenkartoffell/MultiChat-OBS)
+### [⬇ Download for Windows](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) · [⬇ For Linux](#linux) · [Tools for OBS](https://github.com/Backofenkartoffell/MultiChat-OBS-Tools)
 
 **Getting started:** Install, enter a channel, done. **You don't need to sign in to read along.**
 
@@ -104,11 +104,13 @@ Messages, bars, lists and windows glide smoothly. Every animation has its own sw
 <details name="preview">
 <summary><b>Docks in OBS</b></summary>
 
-MultiChat right inside OBS Studio, with its own streamer, design and mod view. Events and the mod log each have a dock of their own.
+MultiChat right inside OBS Studio, with its own streamer, design and mod view. Events and the mod log each have a dock of their own. Chat and viewer count can also be shown on stream as sources, and the “Multichat Dockmanager” switches between dock layouts, for example for streaming and recording.
 
 ![OBS Studio with three MultiChat docks on the right: events with subs, bits, Kicks and a raid, the mod log below, and the chat](docs/obs-docks.png)
 
 The top bar folds away, the viewer counts stay visible.
+
+![OBS Studio with the theme MultiChat Dark: the menu Multichat Dockmanager is open, the scene shows the chat and the viewer count](docs/obs-tools.png)
 
 ![The narrow dock: chat with a highlighted user, the top bar folds away and comes back](docs/obs-dock.gif)
 
@@ -260,7 +262,7 @@ The setup is cumbersome because Google requires your own project for it. You don
 
 **For streamers**
 - **Streaming mode** hides accounts, credentials and deleted messages in case the window is visible on stream
-- **OBS docks** (Windows, OBS 32 or newer): chat, events and mod log right inside OBS, installed in the settings under “OBS” or [on its own](https://github.com/Backofenkartoffell/MultiChat-OBS)
+- **OBS docks** (Windows, OBS 32 or newer): chat, events and mod log right inside OBS, plus the chat as a source for your stream, a manager for dock layouts and three OBS themes, installed in the settings under “OBS” or [on its own](https://github.com/Backofenkartoffell/MultiChat-OBS-Tools)
 
 <details>
 <summary><b>Tips</b></summary>
@@ -296,7 +298,7 @@ The setup is cumbersome because Google requires your own project for it. You don
 <details>
 <summary><b>Build it yourself</b></summary>
 
-**Windows:** Needs Python 3. `start.bat` runs it straight from the source, `bauen.ps1` builds the setup file. For the OBS plugin, the repo [MultiChat-OBS](https://github.com/Backofenkartoffell/MultiChat-OBS) has to be next to it, already built.
+**Windows:** Needs Python 3. `start.bat` runs it straight from the source, `bauen.ps1` builds the setup file. For the OBS plugin, the repo [MultiChat-OBS-Tools](https://github.com/Backofenkartoffell/MultiChat-OBS-Tools) has to be next to it, already built.
 
 ```powershell
 python -m pip install pyinstaller pywebview

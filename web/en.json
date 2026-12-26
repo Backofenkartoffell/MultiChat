@@ -652,5 +652,10 @@
 "Auslastung durch MultiChat, Video und Emotes mitgerechnet": "Usage by MultiChat, including video and emotes",
 "Beides": "Both",
 "Mod-Aktionen und Events erscheinen hier zusammen.": "Mod actions and events appear here together.",
-"Zieh MultiChat zuerst in den Ordner „Programme“ und öffne es von dort.": "Drag MultiChat into the “Applications” folder first and open it from there."
+"Zieh MultiChat zuerst in den Ordner „Programme“ und öffne es von dort.": "Drag MultiChat into the “Applications” folder first and open it from there.",
+"Hallo zusammen, endlich live!": "Hi everyone, live at last!",
+"Willkommen im Stream": "Welcome to the stream",
+"So sieht der Chat im Stream aus.": "This is how the chat looks on stream.",
+"Fürs Bild im Stream gibt es bei den Quellen in OBS „MultiChat“ (Chat) und „MultiChat Zuschauer“ (Zuschauerzahl), einstellbar in den Eigenschaften der Quelle. Oben in OBS merkt sich der „Multichat Dockmanager“ mehrere Dock-Layouts, und unter Einstellungen, Erscheinungsbild stehen die Designs „MultiChat Dark“, „Light“ und „OLED“.": "For your stream, OBS has the sources “MultiChat” (chat) and “MultiChat Viewers” (viewer count). You set them up in the source's properties. At the top of OBS, the “Multichat Dockmanager” remembers several dock layouts, and Settings, Appearance has the themes “MultiChat Dark”, “Light” and “OLED”.",
+"PixelPia hat abonniert": "PixelPia subscribed"
 }

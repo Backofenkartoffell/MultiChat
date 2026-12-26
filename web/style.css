@@ -797,6 +797,42 @@ body:not(.an-dialogs) #tour-spot, body:not(.an-bars) #titlebar { transition: non
 .dock.view-chat main :is(#modes, .modlog), .dock label:has([name=side]) { display: none; }
 @media (max-width: 760px) { .dock.view-chat main[data-side=bottom]:not(.noside) { grid-template-rows: minmax(0, 1fr) 9px 60%; } }
 
+/* Quelle fuer den Stream: nur die Nachrichten, sonst alles durchsichtig oder weg. Neues steht unten. */
+.view-stream, .view-viewers, html:has(> :is(.view-stream, .view-viewers)), .view-stream :is(main, .chat, .chatcol, .logwrap, #log) { background: transparent !important; border: 0; }
+.view-stream > :not(main), .view-stream main > :not(.chat), .view-stream .chat > :not(.chatcol), .view-stream .chatcol > :not(.logwrap), .view-stream .logwrap > :not(#log) { display: none !important; }
+.view-stream main { display: flex; }
+.view-stream .chat { flex: 1; }
+.view-stream #log { overflow: hidden; display: flex; flex-direction: column; padding: 0; outline: none; }
+.view-stream .clip { margin-top: auto; flex: none; }
+.view-stream .msg, .view-stream .msg:hover { background: var(--back); border: 0; padding: .16em .5em; color: var(--ink); line-height: 1.4; }
+.view-stream:not(.no-outline) .msg { text-shadow: 0 0 .08em #000, 0 .04em .1em #000, 0 .06em .2em #000c; }
+.view-stream:not(.no-outline) .msg .logo { filter: drop-shadow(0 0 .06em #000) drop-shadow(0 .04em .08em #000); }
+.view-stream .msg.event { background: linear-gradient(color-mix(in srgb, var(--gift) 30%, transparent) 0 0), var(--back); color: var(--ink); }
+.view-stream .msg .gift { text-shadow: none; }
+.view-stream .msg time, .view-stream .msg .badge { color: inherit; opacity: .8; }
+.view-stream .msg .badge { border-color: currentColor; }
+.view-stream .msg .name { pointer-events: none; margin-right: .35em; }
+.view-stream .msg :is(time, .logo, .gift, .badge) { margin-right: .35em; }
+.view-stream.plain-names .msg .name { color: inherit !important; }
+.view-stream .msg :is(.tools, .quote, .note, .insult, .for-me), .view-stream .msg.gone,
+.view-stream.no-time time, .view-stream.no-icons .msg .logo, .view-stream.no-badges .badge { display: none; }
+.view-stream .body::after { display: none !important; }
+/* Quelle "Zuschauer" */
+.view-viewers > :not(#viewers) { display: none !important; }
+#viewers { flex: 1; display: flex; align-items: center; justify-content: flex-start; font-size: var(--chat); line-height: 1.2; color: var(--ink); font-variant-numeric: tabular-nums; }
+#viewers[hidden] { display: none !important; }
+#viewers.at-center { justify-content: center; }
+#viewers.at-right { justify-content: flex-end; }
+#viewers > * { background: var(--back); padding: .18em .28em; white-space: nowrap; font-weight: 600; }
+#viewers > :first-child { border-radius: .25em 0 0 .25em; padding-left: .45em; }
+#viewers > :last-child { border-radius: 0 .25em .25em 0; padding-right: .45em; }
+#viewers > :only-child { border-radius: .25em; }
+#viewers .logo { width: .85em; height: .85em; margin-right: .25em; vertical-align: -.08em; }
+#viewers .eye { width: 1.05em; height: 1.05em; fill: currentColor; vertical-align: -.17em; }
+.no-icons #viewers .logo { display: none; }
+body:not(.no-outline) #viewers { text-shadow: 0 0 .08em #000, 0 .04em .1em #000, 0 .06em .2em #000c; }
+body:not(.no-outline) #viewers .logo { filter: drop-shadow(0 0 .06em #000) drop-shadow(0 .04em .08em #000); }
+
 /* Startbild: Das Logo erscheint, seine drei Zeilen gleiten wie Chatnachrichten herein, dann gibt es den Chat frei.
    Es sperrt nichts, die Titelleiste liegt darueber. */
 #splash { position: fixed; inset: 0; z-index: 39; display: grid; place-content: center; justify-items: center; gap: 16px; background: var(--page); color: var(--text); pointer-events: none; animation: splash-out calc(.35s * var(--pace, 1)) ease-in calc(1.05s * var(--pace, 1)) both; }
