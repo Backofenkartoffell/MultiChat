@@ -6,7 +6,7 @@
 
 **Twitch, Kick, YouTube und TikTok in einem Chatfenster.** Mitlesen, mitschreiben und moderieren, ohne zwischen Tabs zu springen. Für Windows und Linux.
 
-### [⬇ Für Windows herunterladen](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) · [⬇ Für Linux](#linux) · [Werkzeuge für OBS](https://github.com/Backofenkartoffell/MultiChat-OBS-Tools)
+### [Download für Windows herunterladen](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) · [Download für Linux](#linux) · [Werkzeuge für OBS](https://github.com/Backofenkartoffell/MultiChat-OBS-Tools)
 
 **So geht's los:** Installieren, Kanal eintragen, fertig. **Zum Mitlesen brauchst du keine Anmeldung.**
 
