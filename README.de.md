@@ -276,6 +276,14 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 
 </details>
 
+## Über das Projekt
+
+Ich moderiere einen Multistream und wollte nicht ständig zwischen vier Chats wechseln. So ist MultiChat entstanden.
+
+Ich kann selbst nur wenig programmieren: Rund 98 % des Codes hat KI geschrieben (Claude). Die Ideen und der größte Teil des Designs kommen von mir, und ich probiere neue Versionen selbst aus. Jede Woche versuche ich, Fehler zu finden und neue Ideen einzubauen.
+
+Der Code ist offen, du kannst alles nachlesen. Etwas funktioniert nicht oder fehlt? [Schreib mir](https://github.com/Backofenkartoffell/MultiChat/issues).
+
 ## Datenschutz
 
 - MultiChat läuft nur auf deinem Rechner. Es gibt keinen Server und keine Statistik.

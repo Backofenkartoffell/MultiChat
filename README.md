@@ -276,6 +276,14 @@ The setup is cumbersome because Google requires your own project for it. You don
 
 </details>
 
+## About this project
+
+I moderate a multistream and got tired of jumping between four chats. That's how MultiChat started.
+
+I don't know much about coding: AI (Claude) wrote about 98% of the code. The ideas and most of the design are mine, and I try out new versions myself. Every week I try to find bugs and add new ideas.
+
+The code is open, so you can read all of it. Something broken or missing? [Let me know](https://github.com/Backofenkartoffell/MultiChat/issues).
+
 ## Privacy
 
 - MultiChat only runs on your computer. There is no server and no tracking.
