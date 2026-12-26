@@ -6,7 +6,7 @@
 
 **Twitch, Kick, YouTube and TikTok in one chat window.** Read, chat and moderate without jumping between tabs. For Windows and Linux.
 
-### [⬇ Download for Windows](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) · [⬇ For Linux](#linux) · [Tools for OBS](https://github.com/Backofenkartoffell/MultiChat-OBS-Tools)
+### [Download for Windows](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) · [Download for Linux](#linux) · [Tools for OBS](https://github.com/Backofenkartoffell/MultiChat-OBS-Tools)
 
 **Getting started:** Install, enter a channel, done. **You don't need to sign in to read along.**
 
