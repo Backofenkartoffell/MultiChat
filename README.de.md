@@ -6,7 +6,7 @@
 
 **Twitch, Kick, YouTube und TikTok in einem Chatfenster.** Mitlesen, mitschreiben und moderieren, ohne zwischen Tabs zu springen. Für Windows und Linux.
 
-### [Download für Windows herunterladen](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) · [Download für Linux](#linux) · [Werkzeuge für OBS](https://github.com/Backofenkartoffell/MultiChat-OBS-Tools)
+### [Download für Windows herunterladen](https://github.com/Backofenkartoffel/MultiChat/releases/latest/download/MultiChat-Setup.exe) · [Download für Linux](#linux) · [Werkzeuge für OBS](https://github.com/Backofenkartoffel/MultiChat-OBS-Tools)
 
 **So geht's los:** Installieren, Kanal eintragen, fertig. **Zum Mitlesen brauchst du keine Anmeldung.**
 
@@ -149,11 +149,11 @@ Konten, Zugangsdaten und gelöschte Texte verschwinden, damit im Stream nichts z
 
 ### Windows
 
-[MultiChat-Setup.exe](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) herunterladen und starten. Die Datei ist nicht signiert. Warnt Windows davor, geht es über „Weitere Informationen“ und „Trotzdem ausführen“ weiter.
+[MultiChat-Setup.exe](https://github.com/Backofenkartoffel/MultiChat/releases/latest/download/MultiChat-Setup.exe) herunterladen und starten. Die Datei ist nicht signiert. Warnt Windows davor, geht es über „Weitere Informationen“ und „Trotzdem ausführen“ weiter.
 
 ### Linux
 
-Die passende Datei gibt es bei den [Downloads](https://github.com/Backofenkartoffell/MultiChat/releases/latest).
+Die passende Datei gibt es bei den [Downloads](https://github.com/Backofenkartoffel/MultiChat/releases/latest).
 
 | System | Datei | Installieren |
 |---|---|---|
@@ -171,7 +171,7 @@ Die passende Datei gibt es bei den [Downloads](https://github.com/Backofenkartof
 - **Glas-Design:** Durchsichtig geht fast überall, Milchglas nur, wo der Desktop es anbietet (Pantheon, KDE).
 - **Symbol neben der Uhr:** KDE, Cinnamon und XFCE zeigen es, GNOME nur mit der Erweiterung „AppIndicator“. Ohne Symbol beendet das X die App.
 - **Alte Rechner:** Der Chat braucht kaum Leistung. Video, bewegte Emotes (vor allem von 7TV) und TikTok kosten deutlich mehr, die Emotes lassen sich unter „Chat“ abschalten.
-- **OBS-Dock:** gibt es bisher nur für Windows. Bei Nachfrage kann es auch für Linux gebaut werden, [schreib einfach](https://github.com/Backofenkartoffell/MultiChat/issues).
+- **OBS-Dock:** gibt es bisher nur für Windows. Bei Nachfrage kann es auch für Linux gebaut werden, [schreib einfach](https://github.com/Backofenkartoffel/MultiChat/issues).
 
 </details>
 
@@ -262,7 +262,7 @@ Die Einrichtung ist umständlich, weil Google dafür ein eigenes Projekt verlang
 
 **Für Streamer**
 - **Streaming-Modus** blendet Konten, Zugangsdaten und gelöschte Nachrichten aus, falls das Fenster im Stream zu sehen ist
-- **OBS-Docks** (Windows, OBS 32 oder neuer): Chat, Events und Mod-Protokoll direkt in OBS, dazu der Chat als Quelle für den Stream, ein Manager für Dock-Layouts und drei Designs für OBS, zu installieren in den Einstellungen unter „OBS“ oder [einzeln](https://github.com/Backofenkartoffell/MultiChat-OBS-Tools)
+- **OBS-Docks** (Windows, OBS 32 oder neuer): Chat, Events und Mod-Protokoll direkt in OBS, dazu der Chat als Quelle für den Stream, ein Manager für Dock-Layouts und drei Designs für OBS, zu installieren in den Einstellungen unter „OBS“ oder [einzeln](https://github.com/Backofenkartoffel/MultiChat-OBS-Tools)
 
 <details>
 <summary><b>Tipps zur Bedienung</b></summary>
@@ -282,7 +282,7 @@ Ich moderiere einen Multistream und wollte nicht ständig zwischen vier Chats we
 
 Ich kann selbst nur wenig programmieren: Rund 98 % des Codes hat KI geschrieben (Claude). Die Ideen und der größte Teil des Designs kommen von mir, und ich probiere neue Versionen selbst aus. Jede Woche versuche ich, Fehler zu finden und neue Ideen einzubauen.
 
-Der Code ist offen, du kannst alles nachlesen. Etwas funktioniert nicht oder fehlt? [Schreib mir](https://github.com/Backofenkartoffell/MultiChat/issues).
+Der Code ist offen, du kannst alles nachlesen. Etwas funktioniert nicht oder fehlt? [Schreib mir](https://github.com/Backofenkartoffel/MultiChat/issues).
 
 ## Datenschutz
 
@@ -306,7 +306,7 @@ Der Code ist offen, du kannst alles nachlesen. Etwas funktioniert nicht oder feh
 <details>
 <summary><b>Selbst bauen</b></summary>
 
-**Windows:** Braucht Python 3. `start.bat` startet direkt aus dem Quellcode, `bauen.ps1` baut die Setup-Datei. Für das OBS-Plugin muss das Repo [MultiChat-OBS-Tools](https://github.com/Backofenkartoffell/MultiChat-OBS-Tools) gebaut daneben liegen.
+**Windows:** Braucht Python 3. `start.bat` startet direkt aus dem Quellcode, `bauen.ps1` baut die Setup-Datei. Für das OBS-Plugin muss das Repo [MultiChat-OBS-Tools](https://github.com/Backofenkartoffel/MultiChat-OBS-Tools) gebaut daneben liegen.
 
 ```powershell
 python -m pip install pyinstaller pywebview
@@ -321,6 +321,6 @@ powershell -ExecutionPolicy Bypass -File bauen.ps1
 
 ---
 
-Fragen, Fehler oder Wünsche? [Schreib hier](https://github.com/Backofenkartoffell/MultiChat/issues).
+Fragen, Fehler oder Wünsche? [Schreib hier](https://github.com/Backofenkartoffel/MultiChat/issues).
 
 <sub>MultiChat ist ein privates Projekt und gehört nicht zu Twitch, Kick, YouTube, TikTok, BetterTTV, FrankerFaceZ oder 7TV.</sub>

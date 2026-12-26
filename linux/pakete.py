@@ -26,11 +26,11 @@ Version: {version}
 Section: net
 Priority: optional
 Architecture: all
-Maintainer: Backofenkartoffell <225600480+Backofenkartoffell@users.noreply.github.com>
+Maintainer: Backofenkartoffel <225600480+Backofenkartoffel@users.noreply.github.com>
 Installed-Size: {size}
 Depends: {depends}
 Recommends: gnome-keyring | kwalletmanager, pkexec | policykit-1
-Homepage: https://github.com/Backofenkartoffell/MultiChat
+Homepage: https://github.com/Backofenkartoffel/MultiChat
 Description: Twitch, Kick, YouTube and TikTok chat in one window
  Shows the chats of a streamer in one window and lets you write and
  moderate on Twitch, Kick and YouTube.

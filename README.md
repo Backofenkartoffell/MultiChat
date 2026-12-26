@@ -6,7 +6,7 @@
 
 **Twitch, Kick, YouTube and TikTok in one chat window.** Read, chat and moderate without jumping between tabs. For Windows and Linux.
 
-### [Download for Windows](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) · [Download for Linux](#linux) · [Tools for OBS](https://github.com/Backofenkartoffell/MultiChat-OBS-Tools)
+### [Download for Windows](https://github.com/Backofenkartoffel/MultiChat/releases/latest/download/MultiChat-Setup.exe) · [Download for Linux](#linux) · [Tools for OBS](https://github.com/Backofenkartoffel/MultiChat-OBS-Tools)
 
 **Getting started:** Install, enter a channel, done. **You don't need to sign in to read along.**
 
@@ -149,11 +149,11 @@ Accounts, credentials and deleted messages disappear, so nothing shows up on str
 
 ### Windows
 
-Download [MultiChat-Setup.exe](https://github.com/Backofenkartoffell/MultiChat/releases/latest/download/MultiChat-Setup.exe) and run it. The file is not signed. If Windows warns you about it, continue with “More info” and “Run anyway”.
+Download [MultiChat-Setup.exe](https://github.com/Backofenkartoffel/MultiChat/releases/latest/download/MultiChat-Setup.exe) and run it. The file is not signed. If Windows warns you about it, continue with “More info” and “Run anyway”.
 
 ### Linux
 
-Get the right file from the [downloads](https://github.com/Backofenkartoffell/MultiChat/releases/latest).
+Get the right file from the [downloads](https://github.com/Backofenkartoffel/MultiChat/releases/latest).
 
 | System | File | Install |
 |---|---|---|
@@ -171,7 +171,7 @@ Get the right file from the [downloads](https://github.com/Backofenkartoffell/Mu
 - **Glass theme:** Transparency works almost everywhere, frosted glass only where the desktop offers it (Pantheon, KDE).
 - **Icon next to the clock:** KDE, Cinnamon and XFCE show it, GNOME only with the “AppIndicator” extension. Without the icon, the X quits the app.
 - **Old computers:** The chat needs hardly any power. Video, animated emotes (above all from 7TV) and TikTok need much more. Emotes can be turned off under “Chat”.
-- **OBS dock:** Windows only for now. If there is demand, it can be built for Linux too, [just write](https://github.com/Backofenkartoffell/MultiChat/issues).
+- **OBS dock:** Windows only for now. If there is demand, it can be built for Linux too, [just write](https://github.com/Backofenkartoffel/MultiChat/issues).
 
 </details>
 
@@ -262,7 +262,7 @@ The setup is cumbersome because Google requires your own project for it. You don
 
 **For streamers**
 - **Streaming mode** hides accounts, credentials and deleted messages in case the window is visible on stream
-- **OBS docks** (Windows, OBS 32 or newer): chat, events and mod log right inside OBS, plus the chat as a source for your stream, a manager for dock layouts and three OBS themes, installed in the settings under “OBS” or [on its own](https://github.com/Backofenkartoffell/MultiChat-OBS-Tools)
+- **OBS docks** (Windows, OBS 32 or newer): chat, events and mod log right inside OBS, plus the chat as a source for your stream, a manager for dock layouts and three OBS themes, installed in the settings under “OBS” or [on its own](https://github.com/Backofenkartoffel/MultiChat-OBS-Tools)
 
 <details>
 <summary><b>Tips</b></summary>
@@ -282,7 +282,7 @@ I moderate a multistream and got tired of jumping between four chats. That's how
 
 I don't know much about coding: AI (Claude) wrote about 98% of the code. The ideas and most of the design are mine, and I try out new versions myself. Every week I try to find bugs and add new ideas.
 
-The code is open, so you can read all of it. Something broken or missing? [Let me know](https://github.com/Backofenkartoffell/MultiChat/issues).
+The code is open, so you can read all of it. Something broken or missing? [Let me know](https://github.com/Backofenkartoffel/MultiChat/issues).
 
 ## Privacy
 
@@ -306,7 +306,7 @@ The code is open, so you can read all of it. Something broken or missing? [Let m
 <details>
 <summary><b>Build it yourself</b></summary>
 
-**Windows:** Needs Python 3. `start.bat` runs it straight from the source, `bauen.ps1` builds the setup file. For the OBS plugin, the repo [MultiChat-OBS-Tools](https://github.com/Backofenkartoffell/MultiChat-OBS-Tools) has to be next to it, already built.
+**Windows:** Needs Python 3. `start.bat` runs it straight from the source, `bauen.ps1` builds the setup file. For the OBS plugin, the repo [MultiChat-OBS-Tools](https://github.com/Backofenkartoffel/MultiChat-OBS-Tools) has to be next to it, already built.
 
 ```powershell
 python -m pip install pyinstaller pywebview
@@ -321,6 +321,6 @@ powershell -ExecutionPolicy Bypass -File bauen.ps1
 
 ---
 
-Questions, bugs or ideas? [Write here](https://github.com/Backofenkartoffell/MultiChat/issues).
+Questions, bugs or ideas? [Write here](https://github.com/Backofenkartoffel/MultiChat/issues).
 
 <sub>MultiChat is a private project and is not affiliated with Twitch, Kick, YouTube, TikTok, BetterTTV, FrankerFaceZ or 7TV.</sub>

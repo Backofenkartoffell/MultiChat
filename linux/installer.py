@@ -19,7 +19,7 @@ import urllib.request
 from pathlib import Path
 
 from sprache import tr
-from version import REPO, VERSION
+from version import DOWNLOAD, LATEST, VERSION
 from webview import ui  # legt die GTK-Fassung fest, darum vor gi.repository
 from gi.repository import Gio, GLib, Gtk
 
@@ -63,7 +63,7 @@ def _version(text):
 
 def _latest():
     try:
-        with _get(f"https://api.github.com/repos/{REPO}/releases/latest") as r:
+        with _get(LATEST) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
         if e.code == 404:
@@ -81,7 +81,7 @@ def _from_github():
     for a in d.get("assets", []):
         url, digest = str(a.get("browser_download_url")), str(a.get("digest"))
         if (re.fullmatch(ASSETS[KIND], str(a.get("name"))) and re.fullmatch(r"sha256:[0-9a-f]{64}", digest)
-                and url.startswith(f"https://github.com/{REPO}/releases/download/")):
+                and re.fullmatch(DOWNLOAD, url)):
             return {"version": ".".join(map(str, new)), "url": url, "sha256": digest[7:], "name": a["name"]}
     return None
 

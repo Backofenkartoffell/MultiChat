@@ -18,7 +18,7 @@ from pathlib import Path
 
 import obs
 from sprache import tr
-from version import REPO, VERSION
+from version import DOWNLOAD, LATEST, REPO, VERSION
 
 ASSET = "MultiChat-Setup.exe"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\MultiChat"
@@ -59,7 +59,7 @@ def _version(text):
 def find_update():
     """Neueste Version auf GitHub, oder None wenn diese hier aktuell ist."""
     try:
-        with _get(f"https://api.github.com/repos/{REPO}/releases/latest") as r:
+        with _get(LATEST) as r:
             d = json.load(r)
     except urllib.error.HTTPError as e:
         if e.code == 404:
@@ -71,7 +71,7 @@ def find_update():
     for a in d.get("assets", []):
         url, digest = str(a.get("browser_download_url")), str(a.get("digest"))
         if (a.get("name") == ASSET and re.fullmatch(r"sha256:[0-9a-f]{64}", digest)
-                and url.startswith(f"https://github.com/{REPO}/releases/download/")):
+                and re.fullmatch(DOWNLOAD, url)):
             return {"version": ".".join(map(str, new)), "url": url, "sha256": digest[7:]}
     return None
 

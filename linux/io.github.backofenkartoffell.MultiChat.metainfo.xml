@@ -6,13 +6,13 @@
   <summary xml:lang="de">Chats von Twitch, Kick, YouTube und TikTok in einem Fenster</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>LicenseRef-proprietary</project_license>
-  <developer id="io.github.backofenkartoffell"><name>Backofenkartoffell</name></developer>
+  <developer id="io.github.backofenkartoffell"><name>Backofenkartoffel</name></developer>
   <description>
     <p>Shows the chats of a streamer in one window and lets you write and moderate on Twitch, Kick and YouTube.</p>
     <p xml:lang="de">Zeigt die Chats eines Streamers in einem Fenster. Auf Twitch, Kick und YouTube kannst du auch schreiben und moderieren.</p>
   </description>
   <launchable type="desktop-id">io.github.backofenkartoffell.MultiChat.desktop</launchable>
-  <url type="homepage">https://github.com/Backofenkartoffell/MultiChat</url>
+  <url type="homepage">https://github.com/Backofenkartoffel/MultiChat</url>
   <content_rating type="oars-1.1"><content_attribute id="social-chat">intense</content_attribute></content_rating>
   <releases><release version="@VERSION@" date="@DATUM@"/></releases>
 </component>
